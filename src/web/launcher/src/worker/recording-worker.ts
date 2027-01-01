@@ -9,7 +9,7 @@ interface Program {
   callMain(words: ReadonlyArray<string>): number
   readonly FS: {
     mkdir(path: string): void
-    mount(type: object, options: { readonly files: ReadonlyArray<File> }, path: string): void
+    mount(type: Program["WORKERFS"], options: { readonly files: ReadonlyArray<File> }, path: string): void
   }
   /** Reads from the File itself, piece by piece. */
   readonly WORKERFS: object

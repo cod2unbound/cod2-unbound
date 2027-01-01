@@ -1,3 +1,4 @@
+import { isNode } from "@/lib/targets.ts"
 import { cn } from "cn"
 import { KeyboardIcon, MouseIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
@@ -64,9 +65,7 @@ export function TryKeys({
         },
         () => close(),
         (event) =>
-          event.target instanceof Node &&
-          buttons.current?.contains(event.target) === true &&
-          !(event instanceof KeyboardEvent)
+          isNode(event.target) && buttons.current?.contains(event.target) === true && !("key" in event)
       ),
     []
   )
@@ -82,7 +81,11 @@ export function TryKeys({
     >
       <DialogContent
         showCloseButton={false}
-        className={cn(dialogPanel, sheetPanel, "top-19 w-115 translate-y-0 short-window:top-4")}
+        className={cn(
+          dialogPanel,
+          sheetPanel,
+          "w-115 translate-y-0 dialog-content:inset-bs-19 short-window:dialog-content:inset-bs-4"
+        )}
       >
         <div className={sheetHead}>
           <span aria-hidden className={sheetSymbol}>
@@ -104,7 +107,7 @@ export function TryKeys({
           className="m-0 flex min-h-40 list-none flex-col gap-1.5 rounded-crate border border-input bg-muted p-4 text-control"
         >
           {presses.length === 0 && (
-            <li className="t-sub m-auto">{keys ? "Waiting for a key…" : "Waiting for a button…"}</li>
+            <li className="m-auto t-sub">{keys ? "Waiting for a key…" : "Waiting for a button…"}</li>
           )}
           {presses.map(({ key, code, label }) => (
             <li key={`${code} ${key}`} className="flex items-center gap-2.5 not-first:text-muted-foreground">

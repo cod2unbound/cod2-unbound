@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { ChevronDownIcon, CpuIcon, DownloadIcon, FileTextIcon } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import type { Launcher } from "@/app-state"
 import { useConfirm } from "@/components/confirm"
@@ -36,10 +36,18 @@ const day = (time: number) => new Date(time).toLocaleDateString("en-GB", { day: 
 const count = (n: number) => n + (n === 1 ? " file" : " files")
 const none = "No downloaded maps or mods."
 
+const checkingFiles = {
+  text: "Checking saved files…",
+  state: "none",
+  bytes: 0,
+  folderBytes: 0,
+  busy: true,
+} as const
+
 export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
   const { settings, paired } = launcher
   const confirm = useConfirm()
-  const [files, setFiles] = useState<(FileStatus & { busy?: boolean }) | null>(null)
+  const [files, setFiles] = useState<FileStatus & { busy?: boolean }>(checkingFiles)
   const [kept, setKept] = useState("unknown")
   const [space, setSpace] = useState<Room | null>(null)
   const [own, setOwn] = useState<number | null>(null)
@@ -47,49 +55,61 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
   const [problem, setProblem] = useState("")
   const [downloads, setDownloads] = useState<DownloadReview>({ info: "Checking downloads…", entries: null })
   const [reviewOpen, setReviewOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(true)
   const [limit, setLimit] = useState(settings.storedLimit())
   const checking = useRef<object | null>(null)
   const reviewing = useRef<object | null>(null)
   const direct = document.body.dataset.storage === "direct"
-  const run = async (verify: boolean) => {
-    const current = (checking.current = {})
-    setFiles({ text: "Checking saved files…", state: "none", bytes: 0, folderBytes: 0, busy: true })
-    const result = await checkFiles(verify, paired, () => checking.current === current)
-    if (result && checking.current === current) {
-      setFiles(result)
-    }
+  const check = useCallback(
+    async (verify: boolean) => {
+      const current = (checking.current = {})
+      const result = await checkFiles(verify, paired, () => checking.current === current)
+      if (result && checking.current === current) {
+        setFiles(result)
+      }
+    },
+    [paired]
+  )
+  const run = (verify: boolean) => {
+    setFiles(checkingFiles)
+    return check(verify)
   }
-  const measure = () => {
-    room().then(setSpace)
+  const measure = useCallback(() => {
+    void room().then(setSpace)
     storedItems().then(
       ({ loadouts, media }) => setOwn(loadouts + media),
       () => setOwn(null)
     )
-  }
+  }, [])
   // The downloads list, read when the pane opens and again after a removal.
-  const review = async (remove?: ServerArchive | Array<ServerArchive>) => {
-    const current = (reviewing.current = {})
+  const readDownloads = useCallback(
+    async (remove?: ServerArchive | Array<ServerArchive>) => {
+      const current = (reviewing.current = {})
+      const result = await reviewDownloads(remove, () => reviewing.current === current)
+      if (reviewing.current !== current) {
+        return
+      }
+      setDownloads(result)
+      setBusy(false)
+      if (remove) {
+        measure()
+      }
+    },
+    [measure]
+  )
+  const review = (remove?: ServerArchive | Array<ServerArchive>) => {
     setBusy(true)
-    const result = await reviewDownloads(remove, () => reviewing.current === current)
-    if (reviewing.current !== current) {
-      return
-    }
-    setDownloads(result)
-    setBusy(false)
-    if (remove) {
-      measure()
-    }
+    return readDownloads(remove)
   }
   useEffect(() => {
-    run(false)
-    review()
+    void check(false)
+    void readDownloads()
     measure()
-    persistence().then(setKept)
+    void persistence().then(setKept)
     return () => {
       checking.current = reviewing.current = null
     }
-  }, [])
+  }, [check, readDownloads, measure])
   const entries = downloads.entries || []
   const total = entries.reduce((sum, entry) => sum + entry.bytes, 0)
   const removeOne = async (entry: ServerArchive) => {
@@ -101,7 +121,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
         danger: true,
       })
     ) {
-      review(entry)
+      await review(entry)
     }
   }
   const removeAll = async () => {
@@ -141,13 +161,19 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
         return
       }
     }
-    settings.save(settings.preferences, undefined, { ...settings.page, downloadLimit: value })
+    try {
+      settings.save(settings.preferences, undefined, { ...settings.page, downloadLimit: value })
+      setProblem("")
+    } catch {
+      setProblem("Couldn’t save the download limit. Your previous choice still applies.")
+      return
+    }
     setLimit(value)
     const notice = await trimDownloads(() => settings.storedLimit())
     if (notice) {
       launcher.page.set({ notice })
     }
-    review()
+    await review()
   }
   const removeTitle =
     files && files.bytes > files.folderBytes ? "Remove imported game files" : "Remove the game files"
@@ -172,7 +198,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
     }
     try {
       await Cod2Fs.clearCache()
-      run(false)
+      await run(false)
       measure()
     } catch {
       setFiles({
@@ -223,7 +249,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
           >
             {files?.state === "ok" && <Status>Complete</Status>}
             {files?.state === "bad" && <Status tone="bad">Check</Status>}
-            <Button disabled={files?.busy} onClick={() => run(true)}>
+            <Button disabled={files?.busy} onClick={() => void run(true)}>
               Check Files
             </Button>
           </Row>
@@ -241,7 +267,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               {kept === "kept" && <Status>Kept</Status>}
               {kept === "not-kept" && <Status tone="warn">Not kept</Status>}
               {kept === "not-kept" && (
-                <Button onClick={() => persistence(true).then(setKept)}>Ask to Keep</Button>
+                <Button onClick={() => void persistence(true).then(setKept)}>Ask to Keep</Button>
               )}
             </Row>
           )}
@@ -265,7 +291,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
           )}
           {!direct && files && files.folderBytes > 0 && (
             <Row title={removeTitle} detail={removeDetail}>
-              <Button variant="danger" onClick={removeFiles}>
+              <Button variant="danger" onClick={() => void removeFiles()}>
                 Remove…
               </Button>
             </Row>
@@ -296,7 +322,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
                 Open Library
               </Button>
             )}
-            <Button disabled={!own || saving} onClick={saveOwn}>
+            <Button disabled={!own || saving} onClick={() => void saveOwn()}>
               {saving ? "Saving…" : "Save All to Computer…"}
             </Button>
           </Row>
@@ -310,7 +336,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               disabled={busy}
               onClick={() => {
                 setReviewOpen(true)
-                review()
+                void review()
               }}
             >
               Review…
@@ -331,7 +357,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup
                   value={String(limit)}
-                  onValueChange={(value) => chooseLimit(Number(value))}
+                  onValueChange={(value) => void chooseLimit(Number(value))}
                 >
                   <DropdownMenuRadioItem value="0" closeOnClick>
                     Keep All
@@ -358,7 +384,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
           {(paired || launcher.extended) && <Cod2xFilesRow launcher={launcher} />}
         </Group>
         {problem && (
-          <p role="alert" className="t-help px-1.5 pbs-2 text-negative">
+          <p role="alert" className="px-1.5 pbs-2 t-help text-negative">
             {problem}
           </p>
         )}
@@ -369,7 +395,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
             title="Set up again"
             detail="Walks through setup once more. Your game files, loadouts, recordings and screenshots stay. You can cancel at any step."
           >
-            <Button onClick={setUpAgain}>Set Up Again…</Button>
+            <Button onClick={() => void setUpAgain()}>Set Up Again…</Button>
           </Row>
         </Group>
       </Section>
@@ -387,7 +413,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               variant="danger"
               className="me-auto"
               disabled={!entries.length || busy}
-              onClick={removeAll}
+              onClick={() => void removeAll()}
             >
               Remove All…
             </SheetButton>
@@ -431,7 +457,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
                   <span role="cell" title={entry.handle.name} className="truncate text-control">
                     {entry.handle.name}
                   </span>
-                  <span role="cell" className="t-help text-end tabular-nums">
+                  <span role="cell" className="text-end t-help tabular-nums">
                     {downloadSize(entry.bytes)}
                   </span>
                   <span role="cell" className="t-help tabular-nums">
@@ -443,7 +469,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
                       aria-haspopup="dialog"
                       aria-label={`Remove ${entry.path}`}
                       disabled={busy}
-                      onClick={() => removeOne(entry)}
+                      onClick={() => void removeOne(entry)}
                     >
                       Remove…
                     </SheetButton>
@@ -453,12 +479,12 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
             </div>
           </div>
         ) : (
-          <p role="status" className="t-sub m-0 px-1.5">
+          <p role="status" className="m-0 px-1.5 t-sub">
             {downloads.info === none ? "No maps or mods downloaded yet." : downloads.info}
           </p>
         )}
         {downloads.entries && (
-          <span className="t-help px-1.5">
+          <span className="px-1.5 t-help">
             {count(entries.length)}, {downloadSize(total)}. Both game versions share them. Removing one
             deletes it from this browser.
           </span>

@@ -265,12 +265,12 @@ export function checkReady(
   }
 }
 
+const none = (reason: string) => ({ ids: [], reason })
+
+type RuleSelection = { ids: ReadonlyArray<string>; reason: string | null }
+
 /** The rulesets a server's own words point to, or why they point to none. */
-function identifyRules(
-  facts: ReadonlyMap<string, string>,
-  rules: ConfigRules
-): { ids: ReadonlyArray<string>; reason: string | null } {
-  const none = (reason: string) => ({ ids: [], reason })
+function identifyRules(facts: ReadonlyMap<string, string>, rules: ConfigRules): RuleSelection {
   const protocol = facts.get("protocol")
   if (protocol !== "118" && protocol !== "120") {
     return none("No supported protocol was advertised.")

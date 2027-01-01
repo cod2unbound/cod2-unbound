@@ -56,9 +56,10 @@ export type Renamed =
   | { readonly name: string; readonly problem: null }
   | { readonly name: null; readonly problem: string }
 
+const refused = (problem: string): Renamed => ({ name: null, problem })
+
 /** A file's new name with its ending, or why it can't have it. */
 export function renamedMedia(file: string, typed: string): Renamed {
-  const refused = (problem: string): Renamed => ({ name: null, problem })
   const stem = typed.trim()
   const ending = /^.+(\.[^.]*)$/s.exec(file)?.[1]
   if (stem.startsWith(".")) {

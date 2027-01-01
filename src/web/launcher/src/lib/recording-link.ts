@@ -9,7 +9,7 @@ function site(name: string): boolean {
     name.length <= 253 &&
     labels.length > 1 &&
     labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
-    /^[a-z]{2,63}$/.test(labels.at(-1)!) &&
+    /^[a-z]{2,63}$/.test(labels.at(-1) ?? "") &&
     !/\.(?:arpa|internal|local|localhost|lan|home|onion)$/.test(name)
   )
 }
@@ -29,7 +29,7 @@ export function recordingLink(hash: string) {
       return null
     }
     const path = decodeURIComponent(parts[2])
-    const name = path.split("/").at(-1)!
+    const name = path.split("/").at(-1) ?? ""
     if (
       /[\p{Cc}\p{Cf}]/u.test(path) ||
       path.split("/").some((part) => part === "." || part === "..") ||

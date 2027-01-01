@@ -86,18 +86,20 @@ export interface JumpSource {
 const plain = (name: string): string => name.replaceAll(/\^\d/g, "")
 const sectionLimit = 6
 
+const serverItem = (address: string, name: string, detail: string): JumpItem => ({
+  id: `server-${address}`,
+  section: "Servers",
+  title: plain(name) || address,
+  detail,
+  key: "Join ↩",
+  target: { kind: "server", address },
+})
+
 export function jumpItems(source: JumpSource, typed: string): Array<JumpItem> {
   const query = typed.trim().toLocaleLowerCase()
   const matches = (...fields: ReadonlyArray<string>): boolean =>
     query === "" || fields.some((field) => field.toLocaleLowerCase().includes(query))
-  const serverItem = (address: string, name: string, detail: string): JumpItem => ({
-    id: `server-${address}`,
-    section: "Servers",
-    title: plain(name) || address,
-    detail,
-    key: "Join ↩",
-    target: { kind: "server", address },
-  })
+
   const servers =
     query === ""
       ? source.recent
@@ -147,41 +149,50 @@ export function jumpItems(source: JumpSource, typed: string): Array<JumpItem> {
     query === ""
       ? []
       : [
-          ...settingsPanes
-            .filter(({ label }) => matches(label))
-            .map(({ id, label }): JumpItem => ({
-              id: `pane-${id}`,
-              section: "Settings",
-              title: label,
-              detail: "Settings",
-              key: "",
-              target: { kind: "pane", pane: id },
-            })),
-          ...settingsRows
-            .filter(([title]) => matches(title))
-            .map(([title, pane]): JumpItem => ({
-              id: `row-${title}`,
-              section: "Settings",
-              title,
-              detail: `Settings › ${settingsPanes.find(({ id }) => id === pane)?.label ?? ""}`,
-              key: "",
-              target: { kind: "pane", pane },
-            })),
+          ...settingsPanes.flatMap<JumpItem>(({ id, label }) =>
+            matches(label)
+              ? [
+                  {
+                    id: `pane-${id}`,
+                    section: "Settings",
+                    title: label,
+                    detail: "Settings",
+                    key: "",
+                    target: { kind: "pane", pane: id },
+                  },
+                ]
+              : []
+          ),
+          ...settingsRows.flatMap<JumpItem>(([title, pane]) =>
+            matches(title)
+              ? [
+                  {
+                    id: `row-${title}`,
+                    section: "Settings",
+                    title,
+                    detail: `Settings › ${settingsPanes.find(({ id }) => id === pane)?.label ?? ""}`,
+                    key: "",
+                    target: { kind: "pane", pane },
+                  },
+                ]
+              : []
+          ),
         ]
   return [servers, loadouts, settings, actions(source).filter(({ title }) => matches(title))].flatMap(
     (items) => items.slice(0, sectionLimit)
   )
 }
 
+const item = (title: string, key: string, target: JumpTarget): JumpItem => ({
+  id: `action-${title}`,
+  section: "Actions",
+  title,
+  detail: "",
+  key,
+  target,
+})
+
 function actions({ refreshing, launchKeys, recent }: JumpSource): Array<JumpItem> {
-  const item = (title: string, key: string, target: JumpTarget): JumpItem => ({
-    id: `action-${title}`,
-    section: "Actions",
-    title,
-    detail: "",
-    key,
-    target,
-  })
   const run = (title: string, key: string, action: JumpAction): JumpItem =>
     item(title, key, { kind: "action", action })
   return [

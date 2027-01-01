@@ -23,7 +23,7 @@ HOME = SHARED + tuple(sorted(file.name for file in SCREENS.glob('home*'))) + (
     'CourierPrime-Regular.ttf', 'CourierPrime-Bold.ttf', 'OFL-CourierPrime.txt',
 )
 GAME = SHARED + (
-    'cod2.html', 'cod2.js', 'cod2.wasm', 'cod2-build.txt', 'archive_writer.js',
+    'cod2.html', 'cod2.js', 'cod2.wasm', 'cod2-build.txt', 'game_start.js', 'archive_writer.js',
     'host_clock.js', 'game_host.js', 'touch_controls.js', 'voice_input.js', 'launcher.css',
 )
 

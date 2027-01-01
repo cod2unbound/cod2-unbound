@@ -83,12 +83,10 @@ export function heroSetups(entries: ReadonlyArray<ConfigDirectoryEntry>): Array<
 }
 
 export const styleShelves = (entries: ReadonlyArray<ConfigDirectoryEntry>): Array<ConfigSetupShelf> =>
-  styleFilters
-    .map((filter) => {
-      const matching = entries.filter((entry) => keeps(filter, entry)).sort(featuredFirst)
-      return { filter, entries: matching.slice(0, 10), total: matching.length }
-    })
-    .filter((shelf) => shelf.total > 0)
+  styleFilters.flatMap((filter) => {
+    const matching = entries.filter((entry) => keeps(filter, entry)).sort(featuredFirst)
+    return matching.length ? [{ filter, entries: matching.slice(0, 10), total: matching.length }] : []
+  })
 
 export function eraShelves(
   entries: ReadonlyArray<ConfigDirectoryEntry>
@@ -103,7 +101,9 @@ export function setupTeams(
 ): Array<{ readonly name: string; readonly count: number }> {
   const teams = [...new Set(entries.flatMap((entry) => entry.team || []))]
   return teams
-    .map((name) => ({ name, count: entries.filter((entry) => entry.team === name).length }))
-    .filter((team) => team.count > 1)
+    .flatMap((name) => {
+      const count = entries.filter((entry) => entry.team === name).length
+      return count > 1 ? [{ name, count }] : []
+    })
     .sort((left, right) => right.count - left.count || byName.compare(left.name, right.name))
 }

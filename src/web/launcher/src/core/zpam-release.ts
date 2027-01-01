@@ -1,6 +1,6 @@
 import { isPermittedUrl } from "./import-source.ts"
 import type { JsonValue } from "./json.ts"
-import { member, parseJson } from "./json.ts"
+import { isJsonArray, member, parseJson } from "./json.ts"
 
 // zPAM, the match rules a hosted server can run, as its project publishes it: 4 with CoD2x, 3 with the original game.
 
@@ -15,7 +15,7 @@ export interface ZpamRelease {
 export const zpamProjectUrl = "https://github.com/eyza-cod2/zpam3"
 export const zpamReleasesUrl = "https://api.github.com/repos/eyza-cod2/zpam3/releases?per_page=30"
 
-const items = (value: JsonValue | undefined): ReadonlyArray<JsonValue> => (Array.isArray(value) ? value : [])
+const items = (value: JsonValue | undefined): ReadonlyArray<JsonValue> => (isJsonArray(value) ? value : [])
 
 /** The newest finished release of a line whose archive has the expected name, place, size and checksum. */
 export function newestZpam(line: 3 | 4, listing: Uint8Array): ZpamRelease | null {
@@ -40,12 +40,13 @@ export function newestZpam(line: 3 | 4, listing: Uint8Array): ZpamRelease | null
         typeof asset !== "string" ||
         typeof url !== "string" ||
         typeof digest !== "string" ||
+        typeof bytes !== "number" ||
         !Number.isInteger(bytes)
       ) {
         continue
       }
       const [, major, minor] = /^zpam([34])(\d\d)\.zip$/.exec(asset) ?? []
-      const size = bytes as number
+      const size = bytes
       if (
         major !== String(line) ||
         size < 1 ||

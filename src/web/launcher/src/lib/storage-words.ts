@@ -11,6 +11,7 @@ const refused =
 const patience = 3000
 
 export interface StorageEnvironment {
+  readonly diagnostics?: Pick<Console, "error">
   readonly Cod2Fs: Pick<typeof Cod2Fs, "refusedStorage" | "tryStorage">
 }
 
@@ -33,11 +34,11 @@ async function isFull({ Cod2Fs }: StorageEnvironment): Promise<boolean> {
 
 /** A refusal of the browser's storage as a sentence, and any other error as it is. The console gets the browser's words,
  *  or only the name of the error when it was about a secret. */
-export async function storageError(
-  error: unknown,
+export async function storageError<Cause>(
+  error: Cause,
   env: StorageEnvironment = pageEnv,
   secret = false
-): Promise<unknown> {
+): Promise<Cause | StorageError> {
   if (!(error instanceof DOMException)) {
     return error
   }
@@ -45,7 +46,8 @@ export async function storageError(
   if (!full && error.name !== "SecurityError" && !env.Cod2Fs.refusedStorage(error)) {
     return error
   }
-  console.error("[storage]", secret ? error.name : `${error.name}: ${error.message}`)
+  const diagnostics = env.diagnostics ?? console
+  diagnostics.error("[storage]", secret ? error.name : `${error.name}: ${error.message}`)
   return new StorageError(full || (await isFull(env)) ? noRoom : refused)
 }
 

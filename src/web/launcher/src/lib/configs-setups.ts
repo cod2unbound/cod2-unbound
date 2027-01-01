@@ -415,7 +415,7 @@ export function initials(name: string): string {
   const words = name.match(/[\p{L}\p{N}]+/gu)?.slice(0, 2) ?? []
   return (
     words
-      .map((word) => (/^\d+$/.test(word) ? word : [...word][0]))
+      .map((word) => (/^\d+$/.test(word) ? word : Array.from(word)[0]))
       .join("")
       .toUpperCase() || "?"
   )

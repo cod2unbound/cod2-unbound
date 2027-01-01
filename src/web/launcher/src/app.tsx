@@ -34,7 +34,7 @@ function Contours() {
       height="900"
       viewBox="0 0 1440 900"
       aria-hidden
-      className="pointer-events-none absolute inset-bs-0 inset-s-0 -translate-x-57.5 opacity-50"
+      className="pointer-events-none absolute inset-s-0 inset-bs-0 -translate-x-57.5 opacity-50"
     >
       <g fill="none" stroke="var(--accent)" strokeOpacity="0.07" strokeWidth="1.2">
         <path d="M260 120 C 420 60 620 90 760 150 S 1100 260 1440 180" />
@@ -96,7 +96,7 @@ export function App({
       launcher.servers.notify("")
     }, 8000)
     return () => clearTimeout(timer)
-  }, [notice])
+  }, [launcher, notice])
 
   // Paint the card before navigating. Dismissing it cancels either pending frame.
   useLayoutEffect(() => {
@@ -294,7 +294,7 @@ export function App({
         <output
           role="alert"
           className={cn(
-            "glass fixed inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control",
+            "fixed inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule glass px-4.5 py-2.5 text-control",
             !stopped || page.page !== "home" ? "inset-be-6" : stopper === null ? "inset-be-24" : "inset-be-36"
           )}
         >

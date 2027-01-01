@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { AddButton } from "@/components/configs-import"
 import type { AddActions } from "@/components/configs-import"
@@ -64,7 +64,7 @@ const plainCard =
 function SetupSearch({ setups, onSearch }: { setups: Setups; onSearch: () => void }) {
   const query = useStore(setups, () => setups.state.query)
   return (
-    <label className="glass flex h-11 max-w-70 min-w-40 basis-70 items-center gap-2 rounded-capsule px-3.5 text-tertiary focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring/75 focus-within:outline-solid">
+    <label className="flex h-11 max-w-70 min-w-40 basis-70 items-center gap-2 rounded-capsule glass px-3.5 text-tertiary focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring/75 focus-within:outline-solid">
       <SearchIcon aria-hidden className="size-3.75 shrink-0" />
       <input
         type="search"
@@ -110,7 +110,7 @@ export function SetupsBar({
 function CatalogueStatus({ setups }: { setups: Setups }) {
   const state = useStore(setups)
   return (
-    <div className="glass flex h-11 shrink-0 items-center gap-1.5 rounded-capsule ps-4 pe-1">
+    <div className="flex h-11 shrink-0 items-center gap-1.5 rounded-capsule glass ps-4 pe-1">
       <span role="status" className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
         {setupsStatus(state)}
       </span>
@@ -169,9 +169,9 @@ export function SetupsPage({
       )}
       <header className="flex shrink-0 items-end gap-5">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <h1 className="t-page m-0 truncate">{list?.title ?? "Player Setups"}</h1>
+          <h1 className="m-0 truncate t-page">{list?.title ?? "Player Setups"}</h1>
           {list && (
-            <p role="status" className="t-sub m-0 truncate tabular-nums">
+            <p role="status" className="m-0 truncate t-sub tabular-nums">
               {list.detail}
             </p>
           )}
@@ -195,7 +195,7 @@ export function SetupsPage({
             title={state.problem?.title ?? "The catalogue couldn’t be reached"}
             className="shrink-0 pbs-11 pbe-5"
           >
-            <p role="alert" className="t-sub m-0 max-w-130">
+            <p role="alert" className="m-0 max-w-130 t-sub">
               {state.problem?.text} Your own loadouts, Add a Config and Check a Config work without it.
             </p>
             <Button variant="prominent" onClick={() => void setups.reload()}>
@@ -208,7 +208,7 @@ export function SetupsPage({
       {ready && all.length === 0 && (
         <>
           <Empty title="No setups yet" className="shrink-0 pbs-11 pbe-5">
-            <p className="t-sub m-0">
+            <p className="m-0 t-sub">
               The catalogue doesn’t list any player setups yet. You can still bring in a config of your own.
             </p>
           </Empty>
@@ -225,7 +225,7 @@ export function SetupsPage({
               title={`No setup matches “${state.query.trim()}”`}
               className="shrink-0 py-15 wrap-anywhere"
             >
-              <p className="t-sub m-0">
+              <p className="m-0 t-sub">
                 Try a team, an era or where it was published. Search looks through {all.length} setups.
               </p>
               <Button onClick={() => setups.search("")}>Clear Search</Button>
@@ -261,9 +261,9 @@ export function SavedPage({ setups }: { setups: Setups }) {
   return (
     <section aria-label="Saved" className={discoverBody}>
       <header className="flex shrink-0 flex-col gap-1.5">
-        <h1 className="t-page m-0">Saved</h1>
+        <h1 className="m-0 t-page">Saved</h1>
         {saved.length > 0 && (
-          <p className="t-sub m-0 tabular-nums">
+          <p className="m-0 t-sub tabular-nums">
             {saved.length === 1 ? "1 setup" : `${saved.length} setups`}
           </p>
         )}
@@ -273,7 +273,7 @@ export function SavedPage({ setups }: { setups: Setups }) {
       ) : (
         saved.length === 0 && (
           <Empty title="Nothing saved" className="shrink-0 py-15">
-            <p className="t-sub m-0">
+            <p className="m-0 t-sub">
               {snapshot
                 ? "Players you save appear here, so you can come back to their setups."
                 : "Players you save appear here. The catalogue isn’t available yet, so there’s nothing to show."}
@@ -318,7 +318,7 @@ export function SavedPage({ setups }: { setups: Setups }) {
 function Loading() {
   return (
     <>
-      <p role="status" className="t-sub m-0 -mbs-2 flex items-center gap-2.5">
+      <p role="status" className="m-0 -mbs-2 flex items-center gap-2.5 t-sub">
         <LoaderCircleIcon aria-hidden className="size-3.75 animate-spin text-brand" />
         Getting the catalogue…
       </p>
@@ -334,7 +334,7 @@ function Loading() {
 
 function Footer() {
   return (
-    <footer className="t-help mbs-auto flex shrink-0 items-baseline justify-between gap-4 max-xl:flex-col max-xl:gap-2">
+    <footer className="mbs-auto flex shrink-0 items-baseline justify-between gap-4 t-help max-xl:flex-col max-xl:gap-2">
       <span>
         Setups are collected from public pages and credited to where they were published. Passwords and
         personal details are removed.
@@ -463,7 +463,7 @@ function Hero({
       className="relative h-75 shrink-0 overflow-hidden rounded-art border border-art-edge"
     >
       <HeroScene tone={light ? "day" : "dusk"} className="absolute inset-0" />
-      <div aria-hidden className="art-shade absolute inset-0" />
+      <div aria-hidden className="absolute inset-0 art-shade" />
       {entries.length > 1 && (
         <div className="absolute inset-e-6 inset-bs-6 flex gap-2">
           <Button
@@ -484,11 +484,11 @@ function Hero({
         className="absolute inset-x-7 inset-be-6 flex items-end gap-x-4.5 gap-y-3 @max-xl/page:flex-wrap"
       >
         <Badge name={entry.player} large />
-        <div className="flex min-w-0 flex-1 @max-xl/page:basis-1/2 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 @max-xl/page:basis-1/2">
           <span className="eyebrow text-art-eyebrow">
             Featured setup{entry.styleTags[0] !== undefined && ` · ${entry.styleTags[0]}`}
           </span>
-          <h2 className="stencil m-0 truncate text-setup text-art-heading">
+          <h2 className="m-0 truncate stencil text-setup text-art-heading">
             <bdi>{entry.player}</bdi>
           </h2>
           <p className="m-0 truncate text-interface text-art-text italic">
@@ -555,7 +555,7 @@ function SetupCard({
               />
             )}
           </span>
-          <span className="t-help truncate">
+          <span className="truncate t-help">
             <bdi>{team ?? "No team listed"}</bdi> · {era}
           </span>
         </span>
@@ -575,7 +575,7 @@ function SetupCard({
           </span>
         )}
         {note !== null && (
-          <span className="t-help truncate tabular-nums">
+          <span className="truncate t-help tabular-nums">
             <bdi>{note}</bdi>
           </span>
         )}
@@ -660,7 +660,7 @@ function Shelf({ shelf: { filter, entries, total } }: { shelf: ConfigSetupShelf 
       </div>
       <ul
         ref={row}
-        className="-ms-0.5 -me-6 mbs-0 mbe-0 flex list-none gap-3.5 overflow-x-auto p-0.5 pe-6 no-scrollbar"
+        className="-ms-0.5 -me-6 mbs-0 mbe-0 no-scrollbar flex list-none gap-3.5 overflow-x-auto p-0.5 pe-6"
       >
         {entries.map((entry) => (
           <li key={entry.id} className="flex w-62.5 shrink-0">
@@ -730,7 +730,7 @@ function Filters({
       </nav>
       {orders.length > 1 && (
         <>
-          <span aria-hidden className="t-help ms-auto">
+          <span aria-hidden className="ms-auto t-help">
             Order
           </span>
           <PopUp
@@ -756,7 +756,7 @@ function Promo({
   eyebrow: string
   title: string
   text: string
-  children: React.ReactNode
+  children: ReactNode
 }) {
   return (
     <div className="relative flex min-w-0 flex-1 flex-col items-start gap-2 overflow-hidden rounded-panel border border-border bg-card p-5">
@@ -767,7 +767,7 @@ function Promo({
       />
       <span className="eyebrow text-xs">{eyebrow}</span>
       <h2 className="m-0 text-xl leading-interface font-bold text-heading">{title}</h2>
-      <p className="t-sub m-0 mbe-1.5 max-w-90">{text}</p>
+      <p className="m-0 mbe-1.5 max-w-90 t-sub">{text}</p>
       {children}
     </div>
   )

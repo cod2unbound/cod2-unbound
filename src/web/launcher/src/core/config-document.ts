@@ -327,7 +327,7 @@ export class ConfigDocument {
       diagnostics.push({ kind: "commandBufferOverflow" })
     }
 
-    for (let start = 0, after = 0; start < end; start = after) {
+    for (let start = 0, after: number; start < end; start = after) {
       let scan = start
       let quoted = false
       for (; scan < end; scan++) {
@@ -500,7 +500,11 @@ export class ConfigDocument {
 
   #replaceValue(index: number, first: number, spelling: Uint8Array, value: Uint8Array): ConfigDocument {
     const command = this.commands[index]
-    const span = { start: command.tokens[first].span.start, end: command.tokens.at(-1)!.span.end }
+    const last = command.tokens.at(-1)
+    if (!last || !command.tokens[first]) {
+      throw new ConfigEditError("lossyEdit")
+    }
+    const span = { start: command.tokens[first].span.start, end: last.span.end }
     if (
       command.splitAtLimit ||
       command.comments.some((comment) => comment.start < span.end && span.start < comment.end)
@@ -538,7 +542,8 @@ export class ConfigDocument {
         const command = this.commands[row.index]
         const name = command.tokens[1].text
         if ("key" in target) {
-          return command.kind === "setting" || keyNumber(name)! > target.key
+          const number = keyNumber(name)
+          return command.kind === "setting" || (number !== null && number > target.key)
         }
         return command.kind === "setting" && name.toLowerCase() > target.setting
       })
@@ -659,7 +664,7 @@ export class ConfigDocument {
     const { bytes, commands } = this
     const rows: Array<CanonicalLine> = []
     let index = 0
-    for (let start = 0, end = 0; start < bytes.length; start = end) {
+    for (let start = 0, end: number; start < bytes.length; start = end) {
       const lineBreak = lineBreakIn(bytes, start)
       const contentEnd = lineBreak < 0 ? bytes.length : lineBreak
       const span = commands[index]?.span

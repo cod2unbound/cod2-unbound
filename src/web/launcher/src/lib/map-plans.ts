@@ -1,3 +1,4 @@
+import { blobBytes } from "../core/bytes.ts"
 import type { RecordingAnswer } from "../core/recording-facts.ts"
 import { readPlan } from "../core/recording-places.ts"
 import type { MapPlan } from "../core/recording-places.ts"
@@ -90,7 +91,7 @@ export class MapPlans {
       return drawn
     }
     // Without room for it the map is only drawn again the next time.
-    await cache.put(address, new Response(answer.output as Uint8Array<ArrayBuffer>)).catch(() => undefined)
+    await cache.put(address, new Response(blobBytes(answer.output))).catch(() => undefined)
     const all = await cache.keys().catch(() => [])
     await Promise.all(all.slice(0, Math.max(0, all.length - mostKept)).map((old) => cache.delete(old))).catch(
       () => undefined

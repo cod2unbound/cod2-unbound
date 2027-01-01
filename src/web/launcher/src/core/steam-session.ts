@@ -29,7 +29,7 @@ const Type = {
 export const SteamResult = { ok: 1, accessDenied: 15, expired: 27, fileNotFound: 9, rateLimit: 84 } as const
 
 /** Steam said no. `result` is its own number for the reason. */
-export class SteamRefusal extends Error {
+export class SteamRefusalError extends Error {
   override readonly name = "SteamRefusal"
   readonly result: number
   constructor(result: number) {
@@ -116,7 +116,7 @@ export class SteamSession {
       // One after the other: a packed message must not be overtaken by the next.
       this.#reading = this.#reading
         .then(() => this.#take(message))
-        .catch((error) =>
+        .catch((error: unknown) =>
           this.#end(error instanceof Error ? error : new SteamConnectionError("Steam’s answer can’t be read"))
         )
     }
@@ -175,7 +175,7 @@ export class SteamSession {
     )
     const result = answer.result(1, 2)
     if (result !== SteamResult.ok) {
-      throw new SteamRefusal(result)
+      throw new SteamRefusalError(result)
     }
     const key = plain(answer.bytes(3))
     if (key.length !== 32 || answer.number(2) !== depot) {
@@ -201,7 +201,7 @@ export class SteamSession {
     }
     const found = parts.flatMap((part) => part.messages(1)).find((entry) => entry.number(1) === app)
     if (!found?.has(5)) {
-      throw new SteamRefusal(SteamResult.fileNotFound)
+      throw new SteamRefusalError(SteamResult.fileNotFound)
     }
     return utf8Text(found.bytes(5)).replace(/\0+$/, "")
   }
@@ -214,7 +214,7 @@ export class SteamSession {
     )
     const code = answer.big(1)
     if (code === 0n) {
-      throw new SteamRefusal(SteamResult.accessDenied)
+      throw new SteamRefusalError(SteamResult.accessDenied)
     }
     return code
   }
@@ -291,7 +291,7 @@ export class SteamSession {
           then(value)
         }
       const failed = settled(reject)
-      this.#waiting.set(job, { type: answer, done: settled(resolve), failed, ...(more ? { more } : {}) })
+      this.#waiting.set(job, { type: answer, done: settled(resolve), failed, ...(more && { more }) })
       this.#send(type, body, job, method).catch(failed)
     })
   }
@@ -376,7 +376,7 @@ export class SteamSession {
       const answer = new WireMessage(body)
       const result = answer.result(1, 2)
       if (result !== SteamResult.ok) {
-        this.#logon?.failed(new SteamRefusal(result))
+        this.#logon?.failed(new SteamRefusalError(result))
         return
       }
       this.#steamId = header.big(1)
@@ -391,7 +391,7 @@ export class SteamSession {
       return
     }
     if (type === Type.loggedOff) {
-      this.#end(new SteamRefusal(new WireMessage(body).result(1, 2)))
+      this.#end(new SteamRefusalError(new WireMessage(body).result(1, 2)))
       return
     }
     const waiting = this.#waiting.get(header.big(11))
@@ -401,7 +401,7 @@ export class SteamSession {
     // Steam puts the result of a call into the header. It is missing when there is nothing to say against it.
     const result = header.result(13, SteamResult.ok)
     if (type === Type.response && result !== SteamResult.ok) {
-      waiting.failed(new SteamRefusal(result))
+      waiting.failed(new SteamRefusalError(result))
       return
     }
     const answer = new WireMessage(body)
@@ -459,3 +459,5 @@ function sleep(time: number, signal: AbortSignal): Promise<void> {
     signal.addEventListener("abort", stop, { once: true })
   })
 }
+
+export { SteamRefusalError as SteamRefusal }

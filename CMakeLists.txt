@@ -284,7 +284,7 @@ set_target_properties(cod2 PROPERTIES SUFFIX ".html"
 
 # the browser-side loader sits next to cod2.html (shell.html loads it as a sibling).
 include(src/web/game_launch.cmake)
-set(WEB_ASSETS archive_writer.js player_key.js host_clock.js hosted_assets.js cod2_fs.js game_config.js game_transport.js game_host.js touch_controls.js voice_input.js launcher.css)
+set(WEB_ASSETS game_start.js archive_writer.js player_key.js host_clock.js hosted_assets.js cod2_fs.js game_config.js game_transport.js game_host.js touch_controls.js voice_input.js launcher.css)
 foreach(asset IN LISTS WEB_ASSETS)
   configure_file("${COD2_SRC_DIR}/web/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()

@@ -16,7 +16,7 @@ import { gameTypes, hostedMaps } from "./hosted-server.ts"
 import { isMapName } from "./hosting-config.ts"
 import { IwdDirectory } from "./iwd-directory.ts"
 import type { JsonValue } from "./json.ts"
-import { isObject, member, parseJson } from "./json.ts"
+import { isObject, isJsonArray, member, parseJson } from "./json.ts"
 import { cleanLine, firstCharacters, withoutColors } from "./text.ts"
 
 // Which archives and mod folders a hosted server can take, and what is in them. Nothing here copies a file.
@@ -149,16 +149,19 @@ function checkArchiveName(name: string, folder?: string): void {
   }
 }
 
-const inFolder = (names: ReadonlyArray<string>, folder: string, ending: string): ReadonlyArray<string> =>
-  [
-    ...new Set(
-      names
-        .map((name) => name.toLowerCase())
-        .filter((name) => name.startsWith(folder) && name.endsWith(ending))
-        .map((name) => name.slice(folder.length, -ending.length))
-        .filter(isMapName)
-    ),
-  ].toSorted(compareText)
+const inFolder = (names: ReadonlyArray<string>, folder: string, ending: string): ReadonlyArray<string> => {
+  const found = new Set<string>()
+  for (const entry of names) {
+    const name = entry.toLowerCase()
+    if (name.startsWith(folder) && name.endsWith(ending)) {
+      const stem = name.slice(folder.length, -ending.length)
+      if (isMapName(stem)) {
+        found.add(stem)
+      }
+    }
+  }
+  return [...found].sort(compareText)
+}
 
 const mapsIn = (archive: IwdDirectory): ReadonlyArray<string> =>
   inFolder(archive.names, "maps/mp/", ".d3dbsp")
@@ -252,7 +255,7 @@ export async function inspectMod(
   let [bytes, archiveBytes, title] = [0, 0, ""]
   for await (const { path, file } of files) {
     const parts = path.split("/")
-    const leaf = parts.at(-1)!
+    const leaf = parts.at(-1) ?? ""
     if (parts.some((part) => part.startsWith("."))) {
       continue
     }
@@ -318,7 +321,7 @@ async function modTitle(file: Blob): Promise<string> {
 }
 
 /** The question before a file takes the place of one with the same name. */
-export const replaceQuestion = (file: HostedFile, there: HostedFile): { title: string; message: string } => ({
+export const replaceQuestion = (file: HostedFile, there: HostedFile) => ({
   title: `Replace “${file.name}” on this server?`,
   message:
     `This server already has ${file.kind === "mod" ? "a mod folder" : "a file"} with that name. ` +
@@ -400,13 +403,13 @@ export function readHostedContent(data: Uint8Array): HostedContent {
   }
   const files = member(record, "version") === 1 ? member(record, "files") : null
   const seen = new Set<string>()
-  return (Array.isArray(files) ? files : []).map(savedFile).filter((file) => {
+  return (isJsonArray(files) ? files : []).map(savedFile).filter((file): file is HostedFile => {
     if (file === null || seen.has(hostedFileId(file))) {
       return false
     }
     seen.add(hostedFileId(file))
     return true
-  }) as HostedContent
+  })
 }
 
 function savedFile(value: JsonValue): HostedFile | null {
@@ -416,7 +419,7 @@ function savedFile(value: JsonValue): HostedFile | null {
   }
   const size = (name: string): number => {
     const found = member(value, name)
-    return Number.isSafeInteger(found) ? Math.max(0, found as number) : 0
+    return typeof found === "number" && Number.isSafeInteger(found) ? Math.max(0, found) : 0
   }
   const [kind, name, copied, archives] = [
     member(value, "kind"),

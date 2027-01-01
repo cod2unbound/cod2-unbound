@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { useEffect, useId, useState } from "react"
+import { useId, useState } from "react"
 
 import type { Launcher } from "@/app-state"
 import { useConfirm } from "@/components/confirm"
@@ -45,13 +45,13 @@ export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: (
             title="Settings of this page"
             detail="Returns everything in this window to how it started. Loadouts, recordings, screenshots and your CD key stay."
           >
-            <Button variant="danger" onClick={reset}>
+            <Button variant="danger" onClick={() => void reset()}>
               Reset Settings…
             </Button>
           </Row>
         </Group>
         {problem && (
-          <p role="alert" className="t-help px-1.5 pbs-2 text-negative">
+          <p role="alert" className="px-1.5 pbs-2 t-help text-negative">
             {problem}
           </p>
         )}
@@ -83,11 +83,11 @@ export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: (
 
 function Logs({ onProblem }: { onProblem: (problem: string) => void }) {
   const [copied, setCopied] = useState("")
-  const withLog = async (use: (log: File) => void | Promise<void>) => {
+  const withLog = async (action: (log: File) => void | Promise<void>) => {
     const log = await lastLog()
     onProblem(log ? "" : "There’s no game log yet. Launch the game once, then try again.")
     if (log) {
-      await use(log)
+      await action(log)
     }
   }
   return (
@@ -95,12 +95,12 @@ function Logs({ onProblem }: { onProblem: (problem: string) => void }) {
       title="Logs"
       detail="What the game wrote the last time it ran, without passwords, keys and addresses."
     >
-      <Button onClick={() => withLog((log) => saveToComputer(log, "CoD2 Unbound game log.txt"))}>
+      <Button onClick={() => void withLog((log) => saveToComputer(log, "CoD2 Unbound game log.txt"))}>
         Save to Computer…
       </Button>
       <Button
         onClick={() =>
-          withLog(async (log) =>
+          void withLog(async (log) =>
             setCopied((await copyText(withoutColors(await logEnd(log)))) ? "Copied" : "Couldn’t Copy")
           )
         }
@@ -114,29 +114,14 @@ function Logs({ onProblem }: { onProblem: (problem: string) => void }) {
 /* One option a line. What the game can't take is said while it is typed, and the last lines it could take stay. */
 function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
   const saved = useStore(settings, () => settings.preferences.extraOptions)
-  const [text, setText] = useState(saved)
-  const [problem, setProblem] = useState("")
+  const [draft, setDraft] = useState({ saved, text: saved, problem: "" })
   const help = useId()
-  useEffect(() => {
-    setText(saved)
-    setProblem("")
-  }, [saved])
-  const change = (next: string) => {
-    setText(next)
-    try {
-      GameLaunch.launchOptions(next)
-      setProblem("")
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : "The game can’t take these options.")
-    }
+  if (draft.saved !== saved) {
+    setDraft({ saved, text: saved, problem: "" })
   }
-  const save = (next: string) => {
-    try {
-      settings.save({ ...settings.preferences, extraOptions: next })
-    } catch {
-      /* The line under the field says why. */
-    }
-  }
+  const { text, problem } = draft
+  const change = (next: string) => setDraft({ saved, text: next, problem: settings.optionProblem(next) })
+  const save = (next: string) => setDraft({ saved, text: next, problem: settings.saveOptions(next) })
   return (
     <Section title="Extra launch options">
       <div className="flex flex-col gap-2.5 rounded-panel border bg-card px-4 py-3.5">
@@ -151,7 +136,7 @@ function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
           onChange={(event) => change(event.target.value)}
           onBlur={() => save(text)}
           className={cn(
-            "h-24 resize-none rounded-field border border-input bg-field px-3 py-2.5 font-mono text-control leading-normal text-foreground outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75",
+            "h-24 resize-none rounded-field border border-input bg-field px-3 py-2.5 font-mono text-control leading-normal text-foreground outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-ring/75 focus-visible:outline-solid",
             problem && "border-negative"
           )}
         />
@@ -159,7 +144,7 @@ function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
           <span id={help} className="t-help">
             {problem ? (
               <span role="alert" className="text-negative">
-                {problem} Your last valid options still apply.
+                {problem} Your last saved options still apply.
               </span>
             ) : (
               "Passed to the game when it starts, one per line. For experts: a wrong option can stop the game from starting."
@@ -168,7 +153,6 @@ function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
           <Button
             disabled={text === ""}
             onClick={() => {
-              change("")
               save("")
             }}
           >

@@ -132,7 +132,7 @@ export function CheckupPage({
           <FileTextIcon aria-hidden className="size-5.5 shrink-0 text-primary" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 className="m-0 text-intro font-panel text-heading">See how your own games ran</h2>
-            <p className="t-sub m-0">
+            <p className="m-0 t-sub">
               Match summaries record how each game ran: smoothness, ping and pauses. They stay in this
               browser.{" "}
               {match
@@ -182,17 +182,17 @@ export function CheckupPage({
       ))}
       {report.suggestions.length === 0 && applied.length === 0 && !report.unresolvedScripts && (
         <Empty title={hidden > 0 ? "Nothing else to suggest" : empty.title} className="py-8">
-          {hidden === 0 && <p className="t-sub m-0 max-w-120">{empty.text}</p>}
+          {hidden === 0 && <p className="m-0 max-w-120 t-sub">{empty.text}</p>}
         </Empty>
       )}
       {hidden > 0 && (
-        <div className="t-sub flex shrink-0 items-center gap-3 px-1">
+        <div className="flex shrink-0 items-center gap-3 px-1 t-sub">
           {hidden === 1 ? "1 suggestion" : `${hidden} suggestions`} set aside for now.
           <Button onClick={() => checkup.showAgain(current, ruleset)}>Show Again</Button>
         </div>
       )}
 
-      <footer className="t-help mbs-auto flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 px-1 pbs-2">
+      <footer className="mbs-auto flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 px-1 pbs-2 t-help">
         <span className="flex items-center gap-2">
           <LockIcon aria-hidden className="size-3.25" />
           Locked settings are never suggested.
@@ -225,7 +225,7 @@ function DialCard({ label, value, status, tone, text, share }: Dial) {
       <Status tone={tone} icon={icons[tone]} circle={false}>
         {status}
       </Status>
-      <p className="t-help m-0 min-h-8.5 flex-1">{text}</p>
+      <p className="m-0 min-h-8.5 flex-1 t-help">{text}</p>
       <svg aria-hidden className="h-2 w-full rounded-sm bg-track">
         {share !== null && <rect width={`${share}%`} height="100%" className={fills[tone]} />}
       </svg>
@@ -259,7 +259,7 @@ function SuggestionCard({
     <article aria-label={title} className={cn(card, top && "border-selection-stroke")}>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <h3 className="t-panel m-0">{title}</h3>
+          <h3 className="m-0 t-panel">{title}</h3>
           {top && <Badge variant="accent">Top suggestion</Badge>}
         </div>
         <Button variant="quiet" onClick={onLater}>
@@ -272,7 +272,7 @@ function SuggestionCard({
           Apply
         </Button>
       </div>
-      <p className="t-sub m-0">{plain(why)}</p>
+      <p className="m-0 t-sub">{plain(why)}</p>
       <p className="m-0 flex items-start gap-2 text-control leading-help">
         <EyeIcon aria-hidden className="mbs-0.5 size-3.75 shrink-0 text-primary" />
         <span>

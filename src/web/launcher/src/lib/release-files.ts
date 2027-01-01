@@ -18,7 +18,7 @@ export interface ReleaseRequest {
 }
 
 /** The site offers another version by now. */
-export class ReleaseReplaced extends Error {}
+export class ReleaseReplacedError extends Error {}
 
 export function askSite(
   path: string,
@@ -38,7 +38,7 @@ function refusal(status: number, { title, version }: ReleaseFile): Error {
     case 404:
       return Error(`This site can’t pass on ${title}’s download.`)
     case 410:
-      return new ReleaseReplaced(
+      return new ReleaseReplacedError(
         `${title} ${version} isn’t offered any more. Try again to get the newest version.`
       )
     case 429:
@@ -67,19 +67,23 @@ export async function getReleaseFile(
       throw refusal(reply.status, release)
     }
     const reader = reply.body.getReader()
-    for (let { done, value } = await reader.read(); !done; { done, value } = await reader.read()) {
-      received += value!.length
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
+      }
+      received += value.length
       if (received > bytes) {
         await reader.cancel()
         throw Error(`The download is larger than ${title} ${version}, so it wasn’t kept.`)
       }
-      chunks.push(value!)
+      chunks.push(value)
       request.onBytes(received)
     }
   } catch (error) {
     // The browser's own words for a lost connection mean nothing to a player. The site also breaks off a wrong file.
     if (error instanceof TypeError) {
-      throw Error(`${title}’s download broke off. Check your connection and try again.`)
+      throw Error(`${title}’s download broke off. Check your connection and try again.`, { cause: error })
     }
     throw error
   }
@@ -92,3 +96,5 @@ export async function getReleaseFile(
   }
   return file
 }
+
+export { ReleaseReplacedError as ReleaseReplaced }

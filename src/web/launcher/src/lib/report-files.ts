@@ -1,3 +1,4 @@
+import { parseJson, isObject, isJsonArray } from "../core/json.ts"
 import type { ProblemReport, ReportFile, ReportInput } from "../core/problem-report.ts"
 import { problemReport } from "../core/problem-report.ts"
 import { configNames, configPasswords } from "../core/problem-report-blanker.ts"
@@ -102,13 +103,11 @@ interface SavedServer {
 async function hosted(
   env: GatherEnvironment
 ): Promise<{ readonly records: ReadonlyArray<SavedServer>; readonly servers: ReportInput["servers"] }> {
-  const list: unknown = JSON.parse(env.localStorage.getItem(`${env.GameLaunch.scope}hosting`) ?? "[]")
-  const records = (Array.isArray(list) ? list : []).filter(
-    (server): server is SavedServer =>
-      typeof server === "object" &&
-      server !== null &&
-      typeof server.id === "string" &&
-      typeof server.name === "string"
+  const list = parseJson(env.localStorage.getItem(`${env.GameLaunch.scope}hosting`) ?? "[]")
+  const records = (isJsonArray(list) ? list : []).flatMap((server) =>
+    isObject(server) && typeof server.id === "string" && typeof server.name === "string"
+      ? [{ id: server.id, name: server.name }]
+      : []
   )
   const store = new env.HostedPasswords()
   const servers = await Promise.all(

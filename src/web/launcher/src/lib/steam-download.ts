@@ -1,3 +1,4 @@
+import { lookup } from "../core/lookup.ts"
 // Fetches a player's own Call of Duty 2 from Steam into this browser: a code to scan, what the account may have, the
 // sign-out, and then the files. The site only carries sealed bytes (tools/web/steam_relay.py). Nothing about the
 // account is stored, and the sign-in has ended before the first file is fetched.
@@ -12,7 +13,7 @@ import { newestLists, readList } from "../core/steam-content.ts"
 import { steamApp, steamParts, wantedFiles } from "../core/steam-game.ts"
 import { SteamDownloadError } from "./steam-offer.ts"
 import type { SteamTrouble } from "./steam-offer.ts"
-import { SteamConnectionError, SteamRefusal, SteamResult, SteamSession } from "../core/steam-session.ts"
+import { SteamConnectionError, SteamRefusalError, SteamResult, SteamSession } from "../core/steam-session.ts"
 
 export interface SteamProgress {
   /** Bytes of the game that are here and checked, of all. */
@@ -48,7 +49,9 @@ export type FileWorker = Pick<Worker, "postMessage" | "terminate" | "onmessage" 
 
 const filesAtOnce = 4
 const lockName = "cod2-steam-download"
-const endings: Readonly<Record<number, SteamTrouble>> = { 4001: "full", 4002: "another", 4003: "unreachable" }
+const endings = { 4001: "full", 4002: "another", 4003: "unreachable" } as const satisfies Readonly<
+  Record<number, SteamTrouble>
+>
 
 const newWorker = (): FileWorker => new Worker(new URL("../worker/steam-worker.ts", import.meta.url))
 
@@ -91,7 +94,7 @@ function webPipe(address: string): Promise<BytePipe> {
       if (opened) {
         pipe.closed?.()
       } else {
-        reject(new SteamDownloadError(endings[code] ?? "unreachable"))
+        reject(new SteamDownloadError(lookup(endings, code) ?? "unreachable"))
       }
     })
   })
@@ -100,6 +103,14 @@ function webPipe(address: string): Promise<BytePipe> {
 interface Plan {
   readonly files: ReadonlyArray<WantedFile>
   readonly keys: ReadonlyMap<number, Uint8Array<ArrayBuffer>>
+}
+
+function partKey(keys: Plan["keys"], part: number) {
+  const key = keys.get(part)
+  if (!key) {
+    throw new SteamDownloadError("unreachable")
+  }
+  return key
 }
 
 /** Signs in, asks for what the files need, and signs out again whatever happened in between. */
@@ -118,11 +129,11 @@ async function askSteam(
     try {
       await session.signInByCode("CoD2 Unbound", events.code, signal)
     } catch (error) {
-      if (error instanceof SteamRefusal && error.result === SteamResult.expired) {
+      if (error instanceof SteamRefusalError && error.result === SteamResult.expired) {
         throw new SteamDownloadError("expired", error)
       }
       if (
-        error instanceof SteamRefusal &&
+        error instanceof SteamRefusalError &&
         (error.result === SteamResult.fileNotFound || error.result === SteamResult.accessDenied)
       ) {
         throw new SteamDownloadError("cancelled", error)
@@ -136,7 +147,7 @@ async function askSteam(
       try {
         keys.set(part, await session.depotKey(steamApp, part))
       } catch (error) {
-        throw error instanceof SteamRefusal ? new SteamDownloadError("notOwned", error) : error
+        throw error instanceof SteamRefusalError ? new SteamDownloadError("notOwned", error) : error
       }
       signal.throwIfAborted()
     }
@@ -158,7 +169,7 @@ async function askSteam(
       if (!reply.ok) {
         throw new SteamDownloadError("unreachable")
       }
-      lists.set(part, await readList(await reply.blob(), part, list, await aesKey(keys.get(part)!)))
+      lists.set(part, await readList(await reply.blob(), part, list, await aesKey(partKey(keys, part))))
     }
     return { files: wantedFiles(lists, env.store.wanted), keys }
   } finally {
@@ -210,7 +221,7 @@ async function fetchFiles(
       }
       const job: FileJob = {
         file,
-        key: keys.get(part)!,
+        key: partKey(keys, part),
         pieces: `${env.site}piece/${part}/`,
         folder: env.store.directory,
       }
@@ -262,7 +273,7 @@ export function downloadFromSteam(
       }
       if (
         error instanceof SteamConnectionError ||
-        error instanceof SteamRefusal ||
+        error instanceof SteamRefusalError ||
         error instanceof TypeError
       ) {
         throw new SteamDownloadError("stopped", error)

@@ -1,6 +1,6 @@
 import { cn } from "cn"
-import { useEffect, useState } from "react"
-import type * as React from "react"
+import { useCallback } from "react"
+import type { ReactNode } from "react"
 
 import { GameName, Scene } from "@/components/parts"
 import type { Side } from "@/core/recording-places"
@@ -61,20 +61,19 @@ export function SideMark({
 }
 
 /** A name in the page's own color. */
-export const FileName = ({ children }: { children: React.ReactNode }) => (
-  <bdi className="font-mono">{children}</bdi>
-)
+export const FileName = ({ children }: { children: ReactNode }) => <bdi className="font-mono">{children}</bdi>
 
-/** An address for a picture while a component shows it. */
-export function usePicture(file: File): string | null {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    const address = URL.createObjectURL(file)
-    setUrl(address)
-    return () => {
-      setUrl(null)
-      URL.revokeObjectURL(address)
-    }
-  }, [file])
-  return url
+/** Each mounted image owns one URL. Swapping the file or removing the image releases it. */
+export function usePicture(file: File) {
+  return useCallback(
+    (image: HTMLImageElement | null) => {
+      if (!image) {
+        return undefined
+      }
+      const address = URL.createObjectURL(file)
+      image.src = address
+      return () => URL.revokeObjectURL(address)
+    },
+    [file]
+  )
 }

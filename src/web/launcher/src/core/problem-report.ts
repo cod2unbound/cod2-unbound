@@ -1,4 +1,4 @@
-import { compareText, latin1, sameBytes, utf8Bytes, utf8Text } from "./bytes.ts"
+import { blobBytes, compareText, latin1, sameBytes, utf8Bytes, utf8Text } from "./bytes.ts"
 import { safePassword, serverConfigName } from "./hosting-config.ts"
 import { IwdDirectory } from "./iwd-directory.ts"
 import { carriesKey, passwordsIn } from "./log-filter.ts"
@@ -74,7 +74,7 @@ function configText(data: Uint8Array): string {
 }
 
 /** A log's last bytes, from a whole line on. */
-function endOf(data: Uint8Array): { text: string; cut: boolean } {
+function endOf(data: Uint8Array) {
   if (data.length <= logLimit) {
     return { text: utf8Text(data), cut: false }
   }
@@ -126,6 +126,9 @@ function factsText({ details, keyStored, archives }: ReportInput): string {
   ].join("\n")
 }
 
+const newest = (files: ReadonlyArray<ReportFile>): ReadonlyArray<ReportFile> =>
+  files.toSorted((left, right) => compareText(right.name, left.name)).slice(0, sessionLimit)
+
 /** Builds the file and reads it back. Rejects with the signal's reason when the player cancels. */
 export async function problemReport(
   input: ReportInput,
@@ -133,7 +136,9 @@ export async function problemReport(
 ): Promise<ProblemReport> {
   // A breath lets the page draw the step and hear Cancel.
   const breathe = async (): Promise<void> => {
-    await new Promise((resolve) => setTimeout(resolve))
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve)
+    })
     signal?.throwIfAborted()
   }
   const step = (place: number): Promise<void> => {
@@ -224,8 +229,7 @@ export async function problemReport(
   }
 
   await step(2)
-  const newest = (files: ReadonlyArray<ReportFile>): ReadonlyArray<ReportFile> =>
-    files.toSorted((left, right) => compareText(right.name, left.name)).slice(0, sessionLimit)
+
   const logs = [
     ...newest(input.logs).map((file) => ({ folder: "logs/game/", file })),
     ...servers.flatMap((server) =>
@@ -252,7 +256,7 @@ export async function problemReport(
   const data = await zipFile(entries)
 
   await step(4)
-  const directory = await IwdDirectory.open(new Blob([data as Uint8Array<ArrayBuffer>]))
+  const directory = await IwdDirectory.open(new Blob([blobBytes(data)]))
   for (const entry of entries) {
     const text = await directory?.text(entry.name, Number.MAX_SAFE_INTEGER)
     if (typeof text !== "string" || !sameBytes(utf8Bytes(text), entry.data)) {

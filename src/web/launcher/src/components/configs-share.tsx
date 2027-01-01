@@ -129,7 +129,7 @@ function Form({
           onChange={(event) => sharing.rename(event.target.value)}
         />
         {problem !== null && (
-          <span id="share-name-problem" role="status" className="t-help ps-4 text-negative">
+          <span id="share-name-problem" role="status" className="ps-4 t-help text-negative">
             {problem}
           </span>
         )}
@@ -235,7 +235,7 @@ function Preview({
                 <bdi className="min-w-0 flex-1 truncate" title={shown}>
                   {shown}
                 </bdi>
-                <span className="t-help w-47.5 shrink-0 text-end font-sans">{because}</span>
+                <span className="w-47.5 shrink-0 text-end font-sans t-help">{because}</span>
               </li>
             ))}
           </ul>
@@ -276,13 +276,13 @@ function Sent({ sheet: { name, url, recorded }, onClose }: { sheet: Sheeted; onC
       {url !== null && (
         <p
           aria-label="Request address"
-          className="m-0 rounded-well border border-input bg-sunken px-3.5 py-3 font-mono text-xs leading-relaxed text-address select-text wrap-anywhere"
+          className="m-0 rounded-well border border-input bg-sunken px-3.5 py-3 font-mono text-xs leading-relaxed wrap-anywhere text-address select-text"
         >
           {url.replace("https://", "")}
         </p>
       )}
       {recorded ? (
-        <p className="t-help m-0 ps-1.5">
+        <p className="m-0 ps-1.5 t-help">
           To take it back, choose Stop Sharing from this loadout’s menu. No reason is asked for.
         </p>
       ) : (

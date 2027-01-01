@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/copy"
 import { cn } from "cn"
 import { RadioTowerIcon, LinkIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
@@ -115,7 +116,7 @@ export function HostPanel({ state, actions }: { state: HostState; actions: HostA
 /* Over the game while its own menu is open: a bar that says who can join, and one sheet to open the match or to look
    after it. The game page makes the frame as small as the bar, so that the rest of the menu stays in reach. */
 function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
-  const [sheet, setSheet] = useState(false)
+  const [sheet, setSheet] = useState(!!state.startFailed)
   const [ask, setAsk] = useState(false)
   const bar = useRef<HTMLDivElement>(null)
   // Manage pins the bar on focus and disappears when it folds. Return from the
@@ -130,10 +131,12 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   const [pinned, setPinned] = useState(false)
   const alert = state.notice === "lost" || state.keysSilent
   // Roster polls must not keep restarting the timer. A manual choice lasts until sharing changes.
-  useEffect(() => {
+  const [previous, setPrevious] = useState({ open, alert, notice: state.notice })
+  if (previous.open !== open || previous.alert !== alert || previous.notice !== state.notice) {
+    setPrevious({ open, alert, notice: state.notice })
     setExpanded(true)
     setPinned(false)
-  }, [open, alert, state.notice])
+  }
   useEffect(() => {
     if (pinned || held || wide || over || !expanded) {
       return
@@ -143,11 +146,13 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   }, [open, alert, state.notice, pinned, held, wide, over, expanded])
 
   // The player asked for a server that others can reach: say at once that they can't.
-  useEffect(() => {
+  const [failed, setFailed] = useState(state.startFailed)
+  if (failed !== state.startFailed) {
+    setFailed(state.startFailed)
     if (state.startFailed) {
       setSheet(true)
     }
-  }, [state.startFailed])
+  }
   useEffect(() => actions.wide(wide), [actions, wide])
   useEffect(() => {
     const element = bar.current
@@ -191,7 +196,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
             aria-label="Who can join this match"
             onPointerEnter={() => setHeld(true)}
             onPointerLeave={() => setHeld(false)}
-            className="glass flex flex-col items-end gap-1 rounded-panel bg-glass-solid p-1 shadow-none!"
+            className="flex flex-col items-end gap-1 rounded-panel glass bg-glass-solid p-1 shadow-none!"
           >
             {(expanded || over) && (
               <span role="status" className="px-3 py-1 text-end text-control">
@@ -200,7 +205,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
             )}
             <div className="flex items-center gap-1">
               {over ? (
-                <Button size="md" onClick={actions.dismiss}>
+                <Button size="md" onClick={() => actions.dismiss()}>
                   OK
                 </Button>
               ) : (
@@ -255,12 +260,12 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
         <DialogContent
           finalFocus={toggle}
           showCloseButton={false}
-          className={cn(dialogPanel, sheetPanel, "max-h-dialog overflow-y-auto")}
+          className={cn(dialogPanel, sheetPanel, "overflow-y-auto max-h-dialog")}
         >
           {open ? (
             <Manage state={state} actions={actions} onStop={stop} />
           ) : (
-            <LetIn state={state} onOpen={actions.open} />
+            <LetIn state={state} onOpen={(listed, password) => actions.open(listed, password)} />
           )}
         </DialogContent>
       </Dialog>
@@ -331,25 +336,17 @@ function Ended({ ended, actions }: { ended: NonNullable<HostState["ended"]>; act
 }
 
 export function CopyButton({ text, label, size }: { text: string; label: string; size?: "md" }) {
-  const [copied, setCopied] = useState("")
+  const [copied, setCopied] = useState<{ text: string; ok: boolean } | null>(null)
   useEffect(() => {
     if (!copied) {
       return
     }
-    const timer = setTimeout(() => setCopied(""), 2000)
+    const timer = setTimeout(() => setCopied(null), 2000)
     return () => clearTimeout(timer)
   }, [copied])
   return (
-    <Button
-      size={size}
-      onClick={() =>
-        navigator.clipboard?.writeText(text).then(
-          () => setCopied(text),
-          () => {}
-        )
-      }
-    >
-      <span role="status">{copied === text ? "Copied" : label}</span>
+    <Button size={size} onClick={() => void copyText(text).then((ok) => setCopied({ text, ok }))}>
+      <span role="status">{copied?.text === text ? (copied.ok ? "Copied" : "Couldn’t Copy") : label}</span>
     </Button>
   )
 }
@@ -530,7 +527,7 @@ function Manage({ state, actions, onStop }: { state: HostState; actions: HostAct
           size="md"
           className={sheetButton}
           disabled={!state.rotation || state.rotating}
-          onClick={actions.nextMap}
+          onClick={() => actions.nextMap()}
         >
           Next Map
         </Button>

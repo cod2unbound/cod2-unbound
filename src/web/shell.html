@@ -5,6 +5,7 @@
 #if PTHREADS
   <meta name="cod2-threads" content="required">
 #endif
+  <meta name="cod2-engine-record" content="COD2_ENGINE_RECORD">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Call of Duty 2 (Web)</title>
   <link rel="stylesheet" href="launcher.css">
@@ -80,6 +81,7 @@
   <script src="touch_controls.js"></script>
   <script src="voice_input.js"></script>
   <script src="cod2_fs.js"></script>
+  <script src="game_start.js"></script>
   <script>
   (function () {
     'use strict';
@@ -154,7 +156,7 @@
       if (window.Module) Module.arguments = GAME_ARGS;
     }
 
-    const engineRecord = 'COD2_ENGINE_RECORD';
+    const engineRecord = document.querySelector('meta[name="cod2-engine-record"]').content;
     const saveLog = document.getElementById('saveLog');
     // Console lines and status details can contain private values. Keep only
     // fixed event names and elapsed times, even for an unrecognized error.
@@ -434,71 +436,16 @@
     // export-end
 
     function setupHome() {
-      if (!homeReady) homeReady = acquireHome().catch(error => {
+      if (!homeReady) homeReady = GameStart.acquireHome(async () => {
+        opfsHome = await GameStart.mountHome(Module, isWasmfsBuild() ? undefined : FS, FS_HOMEPATH);
+      }, detail => {
+        if (detail) setMsg('Waiting for the other game tab to close…');
+        globalThis.cod2StartCard?.send({detail});
+      }, () => Module.homeMounted?.()).catch(error => {
         homeReady = null;
         throw error;
       });
       return homeReady;
-    }
-
-    function acquireHome() {
-      if (!navigator.locks) {
-        return Promise.reject(new Error('This browser needs Web Locks to protect saved player profiles.'));
-      }
-      return new Promise((resolve, reject) => {
-        let waited = false;
-        const notice = setTimeout(() => {
-          waited = true;
-          setMsg('Waiting for the other game tab to close…');
-          globalThis.cod2StartCard?.send({detail:'The game is running in another tab. It starts here when you quit it there.'});
-        }, 500);
-        // All profiles share active.txt. Keep ownership through the final game writes.
-        navigator.locks.request('cod2-player-home', async () => {
-          clearTimeout(notice);
-          if (waited) globalThis.cod2StartCard?.send({detail:undefined});
-          await mountHome();
-          resolve();
-          Module.homeMounted?.();
-          // The browser releases this lock when it destroys the document.
-          await new Promise(() => {});
-        }).catch(error => {
-          clearTimeout(notice);
-          reject(error);
-        });
-      });
-    }
-
-    async function mountHome() {
-      if (isWasmfsBuild()) {
-        // Surface a storage denial before the WasmFS worker starts its mount.
-        let root;
-        try {
-          root = await navigator.storage.getDirectory();
-        } catch (error) {
-          if (error?.name === 'QuotaExceededError') throw error;
-          throw new Error('Could not open browser storage for game files and profiles. Allow site storage in this browser, then reload.');
-        }
-        const status = await new Promise(resolve => {
-          Module['opfsMounted'] = resolve;
-          const error = Module._cod2_mount_opfs();
-          if (error) resolve(error);
-        });
-        delete Module['opfsMounted'];
-        if (status !== 0) throw new DOMException('Could not mount browser storage (' + status + ').', 'UnknownError');
-        // A synchronous WasmFS call on the page can block Safari's OPFS worker.
-        opfsHome = await root.getDirectoryHandle('home', {create: true});
-        await Cod2Fs.discardAbandonedProfileWrites(opfsHome);
-      } else {
-        mkdirTree(FS_HOMEPATH);
-        FS.mount(FS.filesystems.IDBFS, {autoPersist: true}, FS_HOMEPATH);
-        try {
-          await new Promise((resolve, reject) =>
-            FS.syncfs(true, error => error ? reject(error) : resolve()));
-        } catch (error) {
-          FS.unmount(FS_HOMEPATH);
-          throw error;
-        }
-      }
     }
 
     // The game worker reads the selected files. Only the player home uses OPFS.
@@ -726,7 +673,7 @@
     }
     document.getElementById('retry').onclick = () => location.reload();
     const loadError = 'Could not load the game files. Check your connection and restart the client.';
-    if (typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' ||
+    if (typeof GameStart === 'undefined' || typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' ||
         typeof HostedAssets.download !== 'function' || typeof PlayerKeyStore === 'undefined' ||
         typeof CoD2GameTransport === 'undefined' || !voiceInput || typeof Cod2Fs === 'undefined') {
       window.Module = {noInitialRun: true};
@@ -1163,722 +1110,59 @@
       };
     }
 
-    let localServerRunning = false;
-    let hostGeneration = 0;
-    // A server in this tab that others can join through the site's relay, and
-    // the page's own words about servers over the game.
-    let gameHost;
-    function serverLink(address) {
-      const url = new URL(gameLaunch.home);
-      url.search = '';
-      url.hash = 'join=' + address;
-      return url.href;
-    }
-    function gameCommand(line) {
-      if (!Module._cod2_web_command) return false;
-      Module.ccall('cod2_web_command', null, ['string'], [line]);
-      return true;
-    }
-    function prepareHosting() {
-      if (!gameLaunch?.home || hostedHostRelay || location.protocol !== 'https:') return;
-      // This tab's own note. A reload ends the match, and nothing else would say so.
-      const note = gameLaunch.scope + 'shared';
-      let shared = false;
-      try { shared = !!sessionStorage.getItem(note); sessionStorage.removeItem(note); }
-      catch { /* Only the notice after a reload is lost. */ }
-      const reloaded = shared && gameLaunch.reloaded;
-      if (reloaded) CoD2HostedServer.told(gameLaunch.scope);
-      const savedServer = globalThis.cod2HostedServer;
-      gameHost = new CoD2GameHost({
-        transport, command:gameCommand, kickPlayer:(id, session) => Module._cod2_web_kick?.(id, session),
-        matchAddress:(...ip) => Module._cod2_web_match_address?.(...ip),
-        matchFiles:(address, names) => Module._cod2_web_match_files &&
-          Module.ccall('cod2_web_match_files', null, ['string', 'string'], [address, names]),
-        archives:savedServer && (() => savedServer.archives()),
-        // export-begin: codx
-        edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
-        // export-end
-        link:serverLink, notice:reloaded ? 'reloaded' : '', start:savedServer ? {listed:!!savedServer.server.listed} : null,
-        names:savedServer?.server.names,
-        changed({phase}) {
-          if (!leavingPage) {
-            try { phase === 'open' ? sessionStorage.setItem(note, '1') : sessionStorage.removeItem(note); }
-            catch { /* As above. */ }
-          }
-          enableBackgroundHost();
-          panel.show();
-        },
-      });
-      // During play the page draws nothing over the game.
-      const panel = globalThis.cod2HostPanel = new CoD2HostPanel({
-        home:gameLaunch.home, control:gameHost, closed:() => canvas.focus(),
-        free:() => connectionState === 8 && !gameWantsMouse && acceptsGameInput(),
-        menu:() => connectionState < 3 && !gameWantsMouse && acceptsGameInput(),
-        leave(url) {
-          leavingFor = url;
-          // The game saves the profile and closes itself, then goes on to the page.
-          if (!gameCommand('quit')) location.replace(url || gameLaunch.home);
-        },
-      });
-    }
-    function hostRelayState(generation, state) {
-      const host = transport.workerHost;
-      if (!host || generation !== hostGeneration) return;
-      host.ready = state === 1;
-      host.failed = state < 0;
-      if (host.ready) {
-        enableBackgroundHost();
-        return;
-      }
-      transport.onDisconnect();
-      const notice = document.getElementById('hostError');
-      notice.textContent = state === 0 ? 'The hosting relay disconnected.' :
-        'Could not open the multiplayer port. Check that the local hosting relay is running.';
-      notice.hidden = false;
-    }
-    async function localServerState(running, startWorker) {
-      localServerRunning = running;
-      if (!hostedHostRelay) {
-        // A page that is being left ends its server too, and the launcher tells about that.
-        const saved = globalThis.cod2HostedServer;
-        if (!leavingPage) {
-          if (!running && saved?.ran && !saved.over && saved.broken?.map) serverStuck();
-          else saved?.running(running);
-        }
-        gameHost?.serverRunning(running);
-        return;
-      }
-      const generation = ++hostGeneration;
-      const notice = document.getElementById('hostError');
-      notice.hidden = true;
-      if (!running) {
-        transport.close();
-        return;
-      }
-      try {
-        const address = new URL(hostedHostRelay, location.href);
-        if (startWorker && !transport.suspended && location.hostname === '127.0.0.1' &&
-            address.hostname === '127.0.0.1' && /^wss?:$/.test(address.protocol)) {
-          const workerURL = new URL(address);
-          const match = address.pathname === '/host' && crypto.randomUUID?.();
-          if (match) workerURL.searchParams.set('match', match);
-          if (startWorker(workerURL.href, generation)) {
-            transport.close();
-            transport.workerHost = {
-              ready:false, stop:() => Module._cod2_web_stop_host(generation),
-              leave() {
-                if (!match) return;
-                const endpoint = new URL('/host', address);
-                endpoint.protocol = address.protocol === 'wss:' ? 'https:' : 'http:';
-                endpoint.searchParams.set('match', match);
-                fetch(endpoint, {method:'POST', keepalive:true, credentials:'omit', redirect:'error'})
-                  .catch(() => {});
-              }
-            };
-            return;
-          }
-        }
-        await transport.host(address);
-        if (generation !== hostGeneration) return;
-        enableBackgroundHost();
-        transport.socket.addEventListener('close', () => {
-          if (generation !== hostGeneration) return;
-          notice.textContent = 'The hosting relay disconnected.';
-          notice.hidden = false;
-        }, {once: true});
-      } catch (error) {
-        if (generation !== hostGeneration) return;
-        notice.textContent = 'Could not open the multiplayer port. ' + error.message;
-        notice.hidden = false;
-      }
-    }
-
+    const hosting = GameStart.installHosting({
+      transport,
+      get engine() { return Module; },
+      get launch() { return gameLaunch; },
+      get relay() { return hostedHostRelay; },
+      get savedServer() { return globalThis.cod2HostedServer; },
+      // export-begin: codx
+      get edition() { return Module._cod2_set_local_identity ? 'cod2x' : 'stock'; },
+      // export-end
+      get leaving() { return connection.leaving; },
+      get connectionState() { return connectionState; },
+      get wantsMouse() { return input.wantsMouse; },
+      acceptsGameInput,
+      enableBackgroundHost() { enableBackgroundHost(); },
+      focus() { canvas.focus(); },
+      leaveFor(url) { leavingFor = url; },
+      serverStuck,
+      showPanel(options) { return globalThis.cod2HostPanel = new CoD2HostPanel(options); }
+    });
+    const {serverLink, gameCommand, prepareHosting, hostRelayState, localServerState} = hosting;
     let connectionState = 0;
     // The server this player is on, until the game joins another or leaves.
     let joinedServer;
     // The one that just ended for this player. The game often hears of the end
     // before the relay says why.
     let endedServer;
-    let backgroundClock;
-    function stopBackgroundClock() {
-      backgroundClock?.terminate();
-      backgroundClock = null;
-    }
-    function needsBackgroundClock() {
-      return document.hidden && !failed && !transport.suspended && transport.connected &&
-        (transport.hosting || connectionState >= 3);
-    }
-    function enableBackgroundHost() {
-      if (!needsBackgroundClock()) { stopBackgroundClock(); return; }
-      if (backgroundClock) return;
-      backgroundClock = new Worker('host_clock.js');
-      backgroundClock.onmessage = event => {
-        if (event.target !== backgroundClock) return;
-        if (!needsBackgroundClock()) { stopBackgroundClock(); return; }
-        Module._Sys_WebFrame();
-      };
-      backgroundClock.postMessage(null);
-    }
-    let leavingPage = false;
-    let disconnectPending = false;
-    let retryDisconnectFrame = false;
-    let disconnectTimeout;
-    function requestDisconnect(leaving) {
-      // The pthread build queues a frame. Keep the existing socket usable
-      // until the engine has written its own final packets on that frame.
-      transport.suspended = true;
-      disconnectPending = retryDisconnectFrame = true;
-      // Release a stalled socket, but only the game thread can allow a new
-      // route. Otherwise a late disconnect could go to a different peer.
-      disconnectTimeout = setTimeout(() => transport.close(), 2000);
-      Module._cod2_web_connection_event(leaving ? 1 : 0);
-      Module._Sys_WebFrame();
-    }
-    function finishDisconnect() {
-      if (!disconnectPending) return;
-      clearTimeout(disconnectTimeout);
-      disconnectPending = retryDisconnectFrame = false;
-      transport.close();
-      transport.suspended = leavingPage || failed;
-    }
-    window.addEventListener('pageshow', () => {
-      leavingPage = false;
-      transport.suspended = disconnectPending || failed;
-      if (disconnectPending && !failed) Module._Sys_WebFrame();
-      enableBackgroundHost();
+    const connection = GameStart.installConnection({
+      transport,
+      get engine() { return Module; },
+      get connectionState() { return connectionState; },
+      get failed() { return failed; },
+      get localServerRunning() { return hosting.running; },
+      get joinedServer() { return joinedServer; },
+      get endedServer() { return endedServer; },
+      set endedServer(server) { endedServer = server; },
+      leaveHosted() { globalThis.cod2HostedServer?.leave(); },
+      resetVoice() { voiceInput.reset(); },
+      routePlace() { return Module._cod2_web_route_place && UTF8ToString(Module._cod2_web_route_place()) || undefined; },
+      leaveHost() { hosting.control?.leave(); },
+      lostHost() { hosting.control?.disconnected(); },
+      serverEnded(reason, address) { globalThis.cod2HostPanel?.serverEnded(reason, serverLink(address)); }
     });
-    window.addEventListener('pagehide', event => {
-      if (leavingPage) return;
-      leavingPage = true;
-      // First, because Firefox can stop this function before its end.
-      globalThis.cod2HostedServer?.leave();
-      // Safari can freeze both the worker and our timeout in its back/forward
-      // cache. Give the local relay its own deadline for this match only.
-      if (event?.persisted) transport.workerHost?.leave();
-      voiceInput.reset();
-      stopBackgroundClock();
-      transport.leavePlace(Module._cod2_web_route_place && UTF8ToString(Module._cod2_web_route_place()) || undefined);
-      transport.suspended = true;
-      if (disconnectPending) { /* Its last packets are on their way. */ }
-      else if (!failed && connectionState >= 3 && transport.connected)
-        requestDisconnect(true);
-      else
-        transport.close();
-      gameHost?.leave();
-    });
-    transport.onDisconnect = () => {
-      voiceInput.reset();
-      stopBackgroundClock();
-      if (localServerRunning) gameHost?.disconnected();
-      // A listen server and its local player communicate through engine loopback.
-      if (!failed && !transport.suspended && connectionState >= 3 && !localServerRunning) {
-        requestDisconnect(false);
-        if (joinedServer) globalThis.cod2HostPanel?.serverEnded(transport.ending, serverLink(joinedServer));
-      } else if (!failed && !transport.suspended && !localServerRunning && connectionState < 3 && endedServer &&
-                 transport.ending !== 'offline' && performance.now() - endedServer.time < 5000)
-        globalThis.cod2HostPanel?.serverEnded(transport.ending, serverLink(endedServer.address));
-      endedServer = null;
-    };
+    const {stopBackgroundClock, enableBackgroundHost, finishDisconnect, backgroundFrameComplete} = connection;
 
-    let gameWantsMouse = false;
     let touchCapture;
-    let rawMouse = false;
-    let movementBindings;
-    let captureAttempt = null;
-    function cancelCaptureAttempt() {
-      if (captureAttempt?.timer != null) clearTimeout(captureAttempt.timer);
-      captureAttempt = null;
-    }
-    function captureFocused(selectionKey) {
-      // Keyboard spawns can precede the first pointer event, even on retry.
-      return document.hasFocus() &&
-        (selectionKey ? document.activeElement === canvas : canvas.matches(':hover'));
-    }
-    function requestCapture(attempt, raw) {
-      if (attempt !== captureAttempt || !gameWantsMouse || !acceptsGameInput() ||
-          document.hidden || document.pointerLockElement || !canvas.requestPointerLock) return;
-      function refused() {
-        if (attempt !== captureAttempt) return;
-        attempt.onError = null;
-        attempt.asking = false;
-        if (raw) return requestCapture(attempt, false);
-        if (attempt.retried) {
-          // A quick selection may have ended before the worker requested
-          // capture. Keep one chance to retry on a new play gesture.
-          if (!attempt.fromMenu) cancelCaptureAttempt();
-          return;
-        }
-        // After Escape the browser can refuse even a fresh click for a second.
-        attempt.retried = true;
-        attempt.timer = setTimeout(() => {
-          if (attempt !== captureAttempt) return;
-          attempt.timer = null;
-          if (!captureFocused(attempt.selectionKey) || (attempt.activation && !attempt.activation.isActive))
-            return cancelCaptureAttempt();
-          requestCapture(attempt, rawMouse);
-        }, 1100);
-      }
-      attempt.asking = true;
-      try {
-        const result = raw ? canvas.requestPointerLock({unadjustedMovement:true}) : canvas.requestPointerLock();
-        if (result) result.catch(refused);
-        else attempt.onError = refused; // Event-only implementations.
-      } catch {
-        refused();
-      }
-    }
-    // The raw mouse setting changed while the game has the mouse. The browser can
-    // change a capture it already gave. If it refuses, that capture stays.
-    function changeCapture() {
-      try { canvas.requestPointerLock(rawMouse ? {unadjustedMovement:true} : undefined)?.catch(() => {}); }
-      catch { /* The capture stays as it was. */ }
-    }
-    function rememberPlayGesture(selectionKey = false, pointerId) {
-      // Wait for the game worker to confirm that the menu or console closed.
-      if (connectionState !== 8 || !acceptsGameInput() || !document.hasFocus() || document.hidden) return;
-      cancelCaptureAttempt();
-      // A slow first frame can delay the worker for seconds. Keep the gesture
-      // only while the browser grants transient activation, with a hard cap.
-      const activation = navigator.userActivation;
-      captureAttempt = {menu:true, activation, selectionKey, pointerId,
-        timer:setTimeout(cancelCaptureAttempt, activation?.isActive ? 5000 : 500)};
-    }
-    canvas.addEventListener('pointerdown', event => {
-      if (!event.isTrusted || document.pointerLockElement) return;
-      cancelCaptureAttempt();
-      if (!gameWantsMouse) {
-        if (event.button === 0 && event.pointerType === 'mouse') rememberPlayGesture(false, event.pointerId);
-        return;
-      }
-      // When the menu is already closed, this click belongs to the browser.
-      // Cancel the matching mouse events before SDL sees a bound action.
-      if (event.pointerType === 'mouse' && event.button === 0 && canvas.requestPointerLock && acceptsGameInput()) {
-        event.preventDefault();
-        canvas.focus({preventScroll:true});
-      }
-      captureAttempt = {};
-      requestCapture(captureAttempt, rawMouse);
-    });
-    // Safari can refuse the game worker's request even during transient
-    // activation. If the selection is still held, retry within its release.
-    canvas.addEventListener('pointerup', event => {
-      if (!event.isTrusted || event.pointerType !== 'mouse' || event.button !== 0 ||
-          !captureAttempt?.retried || captureAttempt.pointerId !== event.pointerId ||
-          connectionState !== 8 || !captureFocused(false)) return;
-      cancelCaptureAttempt();
-      captureAttempt = {};
-      requestCapture(captureAttempt, rawMouse);
-    });
-    canvas.addEventListener('pointerleave', cancelCaptureAttempt);
-    document.addEventListener('pointerlockerror', () => captureAttempt?.onError?.());
-    // Match SDL's keypad aliases with Num Lock off. Keypad Enter shares
-    // keyCode 13, so the worker gives it its own slot in the movement map.
-    function movementKey(event) {
-      if (event.location === 3) {
-        if (event.code === 'NumpadEnter') return 255;
-        if (event.code === 'NumpadDecimal') return 110;
-        if (/^Numpad[0-9]$/.test(event.code)) return 96 + Number(event.code[6]);
-      }
-      return event.keyCode;
-    }
-    function waitForMovement() {
-      cancelCaptureAttempt();
-      if (gameWantsMouse && movementBindings && connectionState === 8)
-        captureAttempt = {fromMenu:true, retried:true, movement:movementBindings};
-    }
-    // A recording from the launcher. The game holds it at its first picture
-    // while this page still needs its click.
-    let recordingWaits = false;
-    let toldFreesMouse = false;
-    const watchRecording = document.getElementById('watchRecording');
-    const watchButton = document.getElementById('watchButton');
-    const freesMouse = document.getElementById('freesMouse');
-    function recordingStarted() {
-      recordingWaits = !navigator.userActivation?.hasBeenActive;
-      return recordingWaits;
-    }
-    function watchNow() {
-      recordingWaits = false;
-      watchRecording.hidden = true;
-      Module._cod2_web_watch();
-      canvas.focus();
-    }
-    watchButton.onclick = watchNow;
-    function showRecording(state) {
-      if (!recordingWaits) return;
-      // A click while it was loading was enough.
-      if (state === 8 && navigator.userActivation?.hasBeenActive) return watchNow();
-      watchRecording.hidden = state !== 8;
-      if (state === 8) watchButton.focus();
-    }
-    // The free camera has the mouse to itself. Say once how to get it back.
-    function tellFreesMouse(captured) {
-      if (!captured) return void (freesMouse.hidden = true);
-      if (toldFreesMouse) return;
-      toldFreesMouse = true;
-      freesMouse.hidden = false;
-      setTimeout(() => { freesMouse.hidden = true; }, 8000);
-    }
-
-    // The game says so before it asks for the mouse.
-    let recordingCamera = false;
-    function setGameMouseCapture(wanted, raw, movement) {
-      gameWantsMouse = wanted;
-      const rawChanged = raw !== rawMouse;
-      rawMouse = raw;
-      if (wanted && rawChanged && document.pointerLockElement === canvas) changeCapture();
-      globalThis.cod2HostPanel?.show();
-      movementBindings = wanted ? movement : undefined;
-      if (touchCapture) return touchCapture(wanted);
-      if (wanted && captureAttempt?.escape) return waitForMovement();
-      if (wanted && captureAttempt?.menu) {
-        const {activation, selectionKey, pointerId} = captureAttempt;
-        cancelCaptureAttempt();
-        if (activation && !activation.isActive) return;
-        if (connectionState === 8 && captureFocused(selectionKey)) {
-          captureAttempt = {fromMenu:true, selectionKey, activation, pointerId, movement};
-          requestCapture(captureAttempt, rawMouse);
-        }
-      }
-      // The free camera is chosen with a key as well, and takes the mouse back
-      // when the bar has gone. If the browser refuses, a movement key asks again.
-      if (wanted && recordingCamera && !captureAttempt && !document.pointerLockElement && document.activeElement === canvas) {
-        captureAttempt = {fromMenu:true, selectionKey:true, movement};
-        requestCapture(captureAttempt, rawMouse);
-      }
-      if (!wanted) {
-        cancelCaptureAttempt();
-        cancelUnlockEscape();
-      }
-      if (!wanted && document.pointerLockElement === canvas) document.exitPointerLock();
-    }
-
-    // SDL can turn an absolute cursor position into a large relative delta
-    // between pointer release and the game opening its menu. Once capture
-    // works, keep free movement in menus and captured movement in play.
-    let usedPointerLock = false;
-    // A captured cursor can jump across the window in one report. Hold
-    // only a clear outlier after several small movements. A second fast
-    // report confirms a flick, so deliver both to SDL in their original order.
-    const recentMotion = [];
-    let pendingMotion, replayMotion;
-    function clearMotion() {
-      recentMotion.length = 0;
-      pendingMotion = null;
-    }
-    window.addEventListener('mousemove', event => {
-      if (event === replayMotion || event.target !== canvas) return;
-      if (!gameWantsMouse) {
-        clearMotion();
-        if (document.pointerLockElement === canvas) event.stopPropagation();
-        return;
-      }
-      if (document.pointerLockElement !== canvas) {
-        clearMotion();
-        if (usedPointerLock) event.stopPropagation();
-        return;
-      }
-      const now = event.timeStamp;
-      const size = Math.max(Math.abs(event.movementX || 0), Math.abs(event.movementY || 0));
-      if (!size) return;
-      while (recentMotion.length && now - recentMotion[0].at > 100) recentMotion.shift();
-      if (pendingMotion) {
-        const previous = pendingMotion;
-        pendingMotion = null;
-        if (now - previous.timeStamp <= 40 && size >= 64) {
-          replayMotion = new MouseEvent('mousemove', previous);
-          canvas.dispatchEvent(replayMotion);
-          replayMotion = null;
-          clearMotion();
-        }
-      }
-      if (size >= 384 && recentMotion.length >= 3 && recentMotion.every(m => size > 8 * m.size)) {
-        pendingMotion = event;
-        event.stopPropagation();
-        return;
-      }
-      recentMotion.push({at:now, size});
-    }, {capture:true, passive:true, signal:inputEvents.signal});
-
-    window.addEventListener('keydown', event => startCard.press(event), {capture:true, signal:inputEvents.signal});
-
-    let hadPointerLock = false;
-    let escapePressed = false;
-    let escapeReleaseArmed = false;
-    let unlockEscape;
-    function cancelUnlockEscape() {
-      if (unlockEscape != null) clearTimeout(unlockEscape);
-      unlockEscape = null;
-    }
     function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
-    // Keep side-button navigation outside the game. A release can be off canvas.
-    const sideButtons = new Set();
-    function sideButton(event) {
-      const {button, type} = event;
-      if (!event.isTrusted || (button !== 3 && button !== 4)) return;
-      const release = type === 'mouseup' && sideButtons.has(button);
-      if (!release && (event.target !== canvas || !acceptsGameInput())) return;
-      event.preventDefault();
-      if (type === 'mousedown' && !sideButtons.has(button)) {
-        sideButtons.add(button);
-        Module._cod2_web_side_button(button, 1);
-      } else if (release) {
-        sideButtons.delete(button);
-        Module._cod2_web_side_button(button, 0);
-      }
-    }
-    function releaseSideButtons() {
-      for (const button of sideButtons) Module._cod2_web_side_button(button, 0);
-      sideButtons.clear();
-    }
-    inputEvents.signal.addEventListener('abort', () => sideButtons.clear());
-    for (const type of ['mousedown', 'mouseup', 'auxclick'])
-      window.addEventListener(type, sideButton, {capture:true, signal:inputEvents.signal});
-    for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) {
-      window.addEventListener(type, event => voiceInput.input(event, type.endsWith('down')),
-        {capture:true, signal:inputEvents.signal});
-    }
-    document.addEventListener('keydown', event => {
-      const menuKey = !gameWantsMouse && !document.pointerLockElement && event.target === canvas &&
-          event.isTrusted && !event.repeat && !event.isComposing && !event.altKey && !event.ctrlKey &&
-          !event.metaKey && !event.shiftKey;
-      if (menuKey) {
-        const selectionKey = event.key === 'Enter' || /^[0-9]$/.test(event.key);
-        if (selectionKey || event.code === 'Backquote' || event.key === '`' || event.key === '~')
-          rememberPlayGesture(selectionKey);
-      }
-      // Safari can reject both asynchronous requests. A trusted movement
-      // key can restore mouse look without swallowing the player's first step.
-      if (gameWantsMouse && captureAttempt?.fromMenu && captureAttempt.retried &&
-          event.target === canvas && event.isTrusted && !event.repeat && !event.isComposing &&
-          !event.altKey && !event.ctrlKey && !event.metaKey && connectionState === 8 &&
-          captureAttempt.movement?.[movementKey(event)] && captureFocused(true)) {
-        cancelCaptureAttempt();
-        captureAttempt = {};
-        requestCapture(captureAttempt, rawMouse);
-      }
-      // SDL receives Tab, but the browser can move focus before the game handles it.
-      if (event.key === 'Tab' && event.target === canvas && acceptsGameInput() &&
-          !event.altKey && !event.ctrlKey && !event.metaKey)
-        event.preventDefault();
-      if (event.key === 'Escape') {
-        // A held Escape must not cancel the first press's pending mouse
-        // capture. Stop repeats before SDL, leaving browser exit available.
-        if (event.repeat && acceptsGameInput()) {
-          event.stopPropagation();
-          return;
-        }
-        escapeReleaseArmed = false;
-        cancelCaptureAttempt();
-        cancelUnlockEscape();
-        // Escape does not grant activation. Wait for the worker to resume
-        // play, then use a movement key instead of requiring a mouse click.
-        if (menuKey && connectionState === 8 && acceptsGameInput() && !document.hidden && captureFocused(true))
-          captureAttempt = {escape:true, timer:setTimeout(cancelCaptureAttempt, 500)};
-        escapePressed = true;
-      }
-    }, true);
-    document.addEventListener('keyup', event => {
-      if (event.key !== 'Escape') return;
-      // Safari can consume the first Escape down after capture but leave
-      // the mouse locked. Only fill in that missing press, never a normal
-      // SDL press or an unlock already handled by pointerlockchange.
-      const missed = escapeReleaseArmed && event.isTrusted && event.target === canvas;
-      escapeReleaseArmed = false;
-      escapePressed = false;
-      // With Options open, Safari can also take the next Escape down
-      // to leave fullscreen. The game still needs that press to resume.
-      const captured = gameWantsMouse && document.pointerLockElement === canvas;
-      const menu = !gameWantsMouse && !document.pointerLockElement && document.fullscreenElement;
-      if (missed && (captured || menu) &&
-          connectionState === 8 && !document.hidden && captureFocused(true) && acceptsGameInput())
-        Module._cod2_web_escape();
-    }, true);
-    document.addEventListener('pointerlockchange', () => {
-      cancelCaptureAttempt();
-      cancelUnlockEscape();
-      const locked = document.pointerLockElement === canvas;
-      if (locked && (!gameWantsMouse || !acceptsGameInput())) {
-        document.exitPointerLock();
-        return;
-      }
-      tellFreesMouse(locked && recordingCamera);
-      const openedMenu = hadPointerLock && !locked && !gameWantsMouse && !!document.fullscreenElement;
-      escapeReleaseArmed = !escapePressed && (locked || openedMenu);
-      clearMotion();
-      if (locked) usedPointerLock = true;
-      else {
-        releaseSideButtons();
-        voiceInput.reset();
-      }
-      if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && !fullscreenAsking && acceptsGameInput()) {
-        // Chrome can run a zero-delay timer between unlocking the mouse and
-        // reporting blur. Give the tab switch one frame at 60 Hz to cancel
-        // this fallback. A real Escape key still reaches SDL immediately.
-        unlockEscape = setTimeout(() => {
-          unlockEscape = null;
-          if (!document.hidden && document.hasFocus() && !document.pointerLockElement &&
-              gameWantsMouse && acceptsGameInput()) {
-            // Closing a quick message leaves capture enabled in the worker.
-            // There is no new capture request. A normal menu cancels this
-            // retry as soon as the worker releases the mouse.
-            waitForMovement();
-            Module._cod2_web_escape();
-          }
-        }, 16);
-      }
-      if (hadPointerLock && !locked) refreshHiddenCursor();
-      hadPointerLock = locked;
-      if (fullscreenTries) goFullscreen();
-    });
-    function refreshHiddenCursor() {
-      // WebKit can keep the system arrow when the loading panel disappears
-      // or restore it after pointer lock or fullscreen ends. A single frame
-      // can finish before the arrow reappears.
-      canvas.dataset.unlocking = '';
-      requestAnimationFrame(() => setTimeout(() => {
-        delete canvas.dataset.unlocking;
-      }, 250));
-    }
-    function clearGameKeys() {
-      escapeReleaseArmed = false;
-      cancelCaptureAttempt();
-      cancelUnlockEscape();
-      releaseSideButtons();
-      voiceInput.reset();
-      escapePressed = false;
-      if (acceptsGameInput()) Module._cod2_web_input_blur();
-    }
-    window.addEventListener('blur', clearGameKeys);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) clearGameKeys(); });
-    document.addEventListener('paste', event => {
-      if (!acceptsGameInput() || document.activeElement !== canvas) return;
-      const line = event.clipboardData?.getData('text/plain')?.split(/[\r\n\t]/, 1)[0];
-      if (!line) return;
-      event.preventDefault();
-      for (const c of line.slice(0, 255)) Module._cod2_web_paste_char(c.codePointAt(0));
-    });
-
-    const fullscreenButton = document.getElementById('enterFullscreen');
-    // A Native picture made before full screen is granted has the size the browser gives for the screen, and some
-    // browsers make that one up: Brave tells every site another screen. Once full screen is on, the page has the true
-    // size, and the picture takes it where it is, in the menu, in a match and while this tab runs a server.
-    let toldScreen = null, screenTimer;
-    function trueScreen() {
-      if (!toldScreen || failed || !document.fullscreenElement) return;
-      const {width, height} = toldScreen, scale = window.devicePixelRatio || 1;
-      toldScreen = null;
-      if (Math.abs(window.innerWidth * scale - width) > 1 || Math.abs(window.innerHeight * scale - height) > 1)
-        Module._cod2_web_fit_display();
-    }
-    // The page can change its size a few more times on the way to full screen. Leaving it ends the wait.
-    function lookAtScreen() {
-      clearTimeout(screenTimer);
-      if (toldScreen && document.fullscreenElement) screenTimer = setTimeout(trueScreen, 500);
-    }
-    window.addEventListener('resize', lookAtScreen, {signal:inputEvents.signal});
-    // A page gets full screen only from the player's own click or key. With r_fullscreen 1 the first one in the game
-    // asks for it, and after Esc has left it the next one does. The button is there only once the browser has refused.
-    // r_fullscreen stays 1 then: a 0 that a later video restart brings is the player's.
-    let fullscreenWanted = false, fullscreenRefused = false, fullscreenAsking = false;
-    let fullscreenTries = 0, fullscreenTimer, gamePress = null;
-    function offerFullscreen() {
-      fullscreenButton.hidden = failed || inputEvents.signal.aborted || !document.fullscreenEnabled || !!document.fullscreenElement ||
-        !fullscreenWanted || !fullscreenRefused || !!document.pointerLockElement;
-    }
-    document.addEventListener('pointerlockchange', offerFullscreen, {signal:inputEvents.signal});
-    // Full screen uses up the gesture, so what the same click or key does to the mouse goes first. A menu row can take
-    // the game a moment to answer.
-    function goFullscreen(waited = false) {
-      clearTimeout(fullscreenTimer);
-      const attempt = captureAttempt, active = navigator.userActivation?.isActive !== false;
-      const busy = attempt && (attempt.asking || attempt.timer != null && !attempt.escape && !(attempt.menu && waited));
-      if (busy && active && --fullscreenTries > 0) {
-        fullscreenTimer = setTimeout(() => goFullscreen(true), 250);
-        return;
-      }
-      fullscreenTries = 0;
-      if (active && acceptsGameInput() && !document.hidden) enterFullscreen();
-    }
-    function askForMouse() {
-      if (touchCapture || document.pointerLockElement || captureAttempt) return;
-      waitForMovement();
-      if (captureAttempt) requestCapture(captureAttempt, rawMouse);
-    }
-    async function enterFullscreen() {
-      if (!fullscreenWanted || fullscreenAsking || !document.fullscreenEnabled || document.fullscreenElement) return;
-      // The gesture is used up then. The browser can still give the mouse; if not, a movement key asks again.
-      if (captureAttempt?.menu) captureAttempt.activation = null;
-      fullscreenAsking = true;
-      try { await document.documentElement.requestFullscreen(); } catch { /* Refused. */ }
-      fullscreenAsking = false;
-      const granted = !!document.fullscreenElement;
-      if (failed || !fullscreenWanted) {
-        if (granted) await document.exitFullscreen();
-        return;
-      }
-      fullscreenButton.textContent = fullscreenRefused && !granted ? 'Try Full Screen Again' : 'Full Screen';
-      fullscreenRefused = !granted;
-      offerFullscreen();
-      if (!granted) return;
-      canvas.focus();
-      askForMouse(); // A browser can free it on the way.
-      await navigator.keyboard?.lock?.(['Escape']).catch(() => {});
-    }
-    fullscreenButton.onclick = enterFullscreen;
-    // The page's own buttons, panels and bars are not the game, and neither is a press that only ends on the picture.
-    function pressedGame() {
-      if (!fullscreenWanted || document.fullscreenElement || !document.fullscreenEnabled) return;
-      // A browser that refuses isn't asked again with every step and shot.
-      if (fullscreenRefused && document.pointerLockElement) return;
-      askForMouse();
-      fullscreenTries = 16;
-      goFullscreen();
-    }
-    const intoGame = event => event.isTrusted && !startCard.active;
-    window.addEventListener('pointerdown', event => {
-      gamePress = intoGame(event) && event.target === canvas && event.button === 0 ? event.pointerId : null;
-    }, {signal:inputEvents.signal});
-    // On release: the game has the press by then, and the page doesn't change its size under it.
-    window.addEventListener('pointerup', event => {
-      const whole = gamePress !== null && gamePress === event.pointerId && event.target === canvas;
-      gamePress = null;
-      if (whole && intoGame(event)) pressedGame();
-    }, {signal:inputEvents.signal});
-    // Esc leaves full screen, and the F keys and shortcuts are the browser's.
-    window.addEventListener('keydown', event => {
-      if (event.key === 'Escape') {
-        clearTimeout(fullscreenTimer);
-        fullscreenTries = 0;
-      }
-      if (intoGame(event) && event.target === canvas && !event.repeat && !event.isComposing &&
-          !event.altKey && !event.ctrlKey && !event.metaKey && !/^(?:Escape|F\d+)$/.test(event.key)) pressedGame();
-    }, {signal:inputEvents.signal});
-    // The renderer calls this whenever it starts.
-    function configureFullscreen(wanted) {
-      toldScreen = Module.toldWidth ? {width:Module.toldWidth, height:Module.toldHeight} : null;
-      Module.toldWidth = 0;
-      fullscreenWanted = wanted;
-      if (!wanted) fullscreenRefused = false;
-      offerFullscreen();
-      if (!wanted && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    }
-    // A runtime abort can show Reload without ever reaching gameQuit.
-    inputEvents.signal.addEventListener('abort', () => {
-      setGameMouseCapture(false, false);
-      watchRecording.hidden = freesMouse.hidden = true;
-      configureFullscreen(false);
-    });
-    document.addEventListener('fullscreenchange', () => {
-      lookAtScreen();
-      if (document.fullscreenElement) return;
-      navigator.keyboard?.unlock?.();
-      offerFullscreen();
-      if (!acceptsGameInput() || document.hidden || document.pointerLockElement) return;
-      refreshHiddenCursor();
-      // Safari briefly blurs the window during exit. Wait for a focused,
-      // bound movement key before requesting capture again.
-      waitForMovement();
+    const input = GameStart.installInput({
+      canvas, signal:inputEvents.signal, voiceInput, startCard, acceptsGameInput,
+      get engine() { return Module; },
+      get connectionState() { return connectionState; },
+      get failed() { return failed; },
+      get touchCapture() { return touchCapture; },
+      showHost() { globalThis.cod2HostPanel?.show(); }
     });
 
     // ---- emscripten Module ---------------------------------------------
@@ -1888,24 +1172,13 @@
       noInitialRun: true,
       enableBackgroundHost,
       connectionEventComplete: finishDisconnect,
-      backgroundFrameComplete() {
-        Module.serverFrame?.();
-        // An older frame already past the event check can coalesce our wakeup.
-        if (retryDisconnectFrame) {
-          retryDisconnectFrame = false;
-          Module._Sys_WebFrame();
-        } else backgroundClock?.postMessage(null);
-      },
+      backgroundFrameComplete,
       prepareHosting,
       localServerState,
       hostRelayState,
-      serverReport: (rotation, roster) => gameHost?.reported(rotation, roster),
+      serverReport: (rotation, roster) => hosting.control?.reported(rotation, roster),
       renderFrame: frameMeter(),
-      setGameMouseCapture,
-      recordingStarted,
-      recordingCamera(on) { recordingCamera = on; },
-      showRecording,
-      configureFullscreen,
+      ...input.callbacks,
       fitCanvas,
       gameTransport: transport,
       rememberPlayerKey(value) {
@@ -1951,12 +1224,11 @@
         stopBackgroundClock();
         // Quit from the menu ends the server without another frame.
         globalThis.cod2HostedServer?.running(false);
-        ++hostGeneration;
+        hosting.quit();
         globalThis.cod2HostPanel?.remove();
-        document.getElementById('hostError').hidden = true;
         document.getElementById('frameMeter').hidden = true;
         transport.suspended = true;
-        if (disconnectPending) finishDisconnect();
+        if (connection.pending) finishDisconnect();
         else transport.close();
         canvas.style.display = 'none';
         overlay.style.display = 'grid';
@@ -2105,7 +1377,7 @@
         globalThis.cod2HostPanel?.show();
         canvas.focus();
         Module.showRecording?.(state);
-        if (revealingGame) refreshHiddenCursor();
+        if (revealingGame) input.refreshHiddenCursor();
       },
       onAbort: startupError,
       canvas: canvas,
@@ -2125,84 +1397,16 @@
       }
     };
 
-    async function currentBuild() {
-      const response = await HostedAssets.download('cod2-build.txt', {
-        cache:'no-store', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(10000)
-      });
-      if (!response.ok) throw Error('Could not check the game build. Reload to try again.');
-      const record = (await response.text()).trim();
-      if (!/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(record))
-        throw Error('The game build record is incomplete. Reload to try again.');
-      return record === engineRecord;
-    }
-
-    async function verifiedFile(name, expected) {
-      const response = await HostedAssets.download(name, {cache:'no-cache', credentials:'omit', redirect:'error'});
-      if (!response.ok) throw Error('Could not load ' + name + '. Reload to try again.');
-      const bytes = await response.arrayBuffer();
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-      const actual = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
-      if (actual !== expected) throw Error(name + ' does not match this build. Reload to get the current files.');
-      return bytes;
-    }
-
-    function checkGraphics() {
-      // Getting a context on the game canvas would prevent transfer to the worker.
-      const probe = document.createElement('canvas');
-      probe.width = probe.height = 1;
-      let gl;
-      try {
-        gl = probe.getContext('webgl2', {alpha:false, antialias:false, powerPreference:'high-performance'});
-      } catch { /* A browser may throw instead of returning null. */ }
-      if (!gl || gl.isContextLost())
-        throw Error('WebGL 2 is unavailable. Enable graphics acceleration or use a browser with WebGL 2, then reload.');
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-    }
-
-    async function loadEngine() {
-      // Reading the launch request changes nothing until it is committed, so the card can open before the checks.
-      try { globalThis.cod2StartCard?.open(GameLaunch.prepare()?.home); } catch { /* The page's own panel reports it below. */ }
-      if (!globalThis.crypto?.subtle)
-        throw Error('Game file verification requires HTTPS or localhost.');
-      if (!await currentBuild()) throw Error('This page is out of date. Reload to get the current game.');
-      // A rejected worker transfer can leave the runtime waiting forever.
-      if (!globalThis.crossOriginIsolated && document.querySelector('meta[name="cod2-threads"]'))
-        throw Error('This build needs shared memory. The host must enable cross-origin isolation before you reload.');
-      checkGraphics();
-      const [js, wasm] = engineRecord.split('.');
-      const [script, binary] = await Promise.all([
-        verifiedFile('cod2.js', js), verifiedFile('cod2.wasm', wasm)
-      ]);
-      gameLaunch = GameLaunch.prepare();
-      if (gameLaunch && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches &&
-          !matchMedia('(hover: hover)').matches && sessionStorage.getItem(gameLaunch.scope + 'touch') === '1') {
+    GameStart.loadEngine(engineRecord, Module, home => globalThis.cod2StartCard?.open(home), (request, touch) => {
+      gameLaunch = request;
+      if (touch) {
         touchCapture = TouchControls.install({scope:gameLaunch.scope, canvas, module:Module,
           command:gameCommand, accepts:acceptsGameInput, signal:inputEvents.signal});
       }
       // export-begin: app
       if (gameLaunch) keepRecord();
       // export-end
-      // A second URL fetch for a pthread could straddle a site update.
-      // All workers use the same verified script as the page.
-      const source = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));
-      Module.mainScriptUrlOrBlob = source;
-      Module.wasmBinary = new Uint8Array(binary);
-      const element = document.createElement('script');
-      element.src = source;
-      document.head.appendChild(element);
-      let checked = performance.now();
-      document.addEventListener('visibilitychange', async function checkBuild() {
-        if (document.hidden || performance.now() - checked < 60000) return;
-        checked = performance.now();
-        try {
-          if (!await currentBuild()) {
-            document.getElementById('buildNotice').hidden = false;
-            document.removeEventListener('visibilitychange', checkBuild);
-          }
-        } catch { /* An offline check must never end a match. */ }
-      });
-    }
-    loadEngine().catch(startupError);
+    }).catch(startupError);
   })();
   </script>
   <!-- The generated script stays inert. Start only the verified bytes below. -->

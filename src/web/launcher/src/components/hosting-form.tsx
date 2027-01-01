@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useId, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { Choice } from "@/components/choice"
 import { fieldInput, switchLook } from "@/components/controls"
@@ -67,7 +67,7 @@ function PopUp({
   onChoose: (id: string) => void
   disabled?: boolean
   describedBy?: string
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
   const chosen = title ?? options.find((option) => option.id === value)?.title ?? value
   return (
@@ -172,10 +172,10 @@ export function HostingForm({
             {isNew ? "New server" : server.name || "My Server"}
           </h1>
           {/* A narrow page has no room for it beside the buttons. */}
-          <span className="t-help hidden @max-4xl:block">{hint}</span>
+          <span className="hidden t-help @max-4xl:block">{hint}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
-          <span className="t-help max-w-80 truncate @max-4xl:hidden">{hint}</span>
+          <span className="max-w-80 truncate t-help @max-4xl:hidden">{hint}</span>
           {running ? (
             <Button variant="prominent" size="md" onClick={() => hosting.edit(null)}>
               Done
@@ -212,11 +212,15 @@ export function HostingForm({
             )}
             {phase.why === "error" || phase.why === "start" || phase.why === "map" ? (
               <Button
-                onClick={async () => {
-                  const log = await hosting.log(server)
-                  if (log) {
-                    saveFile(log)
-                  }
+                onClick={() => {
+                  void hosting
+                    .log(server)
+                    .then((log) => {
+                      if (log) {
+                        saveFile(log)
+                      }
+                    })
+                    .catch(() => hosting.notify("Couldn’t save the server log. Try again."))
                 }}
               >
                 Download Log
@@ -546,7 +550,8 @@ function MatchSettings({ hosting, server, update, onFiles }: SettingsProps & { o
 function ZpamRows({ hosting, server, update }: SettingsProps) {
   useStore(hosting)
   const zpam = hosting.zpam(server)
-  useEffect(() => void hosting.lookUpZpam(server), [hosting, server.engine])
+  const { engine } = server
+  useEffect(() => void hosting.lookUpZpam({ engine }), [hosting, engine])
   if (zpam.at === "missing") {
     const size = zpam.bytes
       ? `${fileSize(zpam.bytes)} with its map pack, from`

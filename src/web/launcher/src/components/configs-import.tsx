@@ -23,7 +23,7 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactElement, ReactNode } from "react"
 
 import { PopUp, Segments } from "@/components/configs-parts"
 import { useConfirm } from "@/components/confirm"
@@ -75,10 +75,7 @@ export interface AddActions {
 }
 
 /** The file field and the clipboard behind every Add a Config, once for the page. */
-export function useAdd(
-  configs: Configs,
-  importer: Importer
-): { actions: AddActions; field: React.ReactNode } {
+export function useAdd(configs: Configs, importer: Importer) {
   const picker = useRef<HTMLInputElement>(null)
   const paste = async () => {
     let text: string
@@ -144,7 +141,7 @@ export function AddMenu({
 }: {
   importer: Importer
   actions: AddActions
-  trigger: React.ReactElement
+  trigger: ReactElement
 }) {
   return (
     <DropdownMenu>
@@ -284,7 +281,7 @@ export function DropArea({ importer, disabled }: { importer: Importer; disabled:
       >
         <DownloadIcon aria-hidden strokeWidth={1.2} className="size-11 text-brand" />
         <span className="stencil text-page tracking-stencil text-heading">Drop to review</span>
-        <p className="t-sub m-0 max-w-105">
+        <p className="m-0 max-w-105 t-sub">
           A config opens in the review first. Nothing changes until you choose Import. A recording goes to
           your Library. Files are read in this browser only.
         </p>
@@ -350,7 +347,7 @@ function LinkSheet({
               <ExternalLinkIcon aria-hidden />
             </a>
           )}
-          {empty && <span className="t-help me-auto">Paste or type a link to review it.</span>}
+          {empty && <span className="me-auto t-help">Paste or type a link to review it.</span>}
           <SheetButton onClick={() => importer.close()}>Cancel</SheetButton>
           {shut ? (
             <SheetButton
@@ -411,13 +408,13 @@ function LinkSheet({
           </span>
         )}
         {shut && (
-          <span className="t-help ps-7.25">
+          <span className="ps-7.25 t-help">
             Open the link in a new tab, save the file, then choose it here.
           </span>
         )}
       </form>
       {!shut && (
-        <ul className="t-help m-0 flex list-none flex-col gap-1.5 ps-2">
+        <ul className="m-0 flex list-none flex-col gap-1.5 ps-2 t-help">
           {[
             "A file on the web, starting with https://",
             "A GitHub file or gist, from github.com or gist.github.com",
@@ -537,7 +534,7 @@ function FolderSheet({ importer }: { importer: Importer }) {
                 ))}
               </Group>
             </RadioGroup>
-            <span className="t-help ps-1.5 wrap-anywhere">
+            <span className="ps-1.5 t-help wrap-anywhere">
               Looked in: {look.folder}.
               {look.cut &&
                 " The folder is very full, so the search ended early. Choose the profile’s own folder to look there."}
@@ -545,7 +542,7 @@ function FolderSheet({ importer }: { importer: Importer }) {
           </>
         ) : (
           <Empty title="No profiles found" className="px-5 py-6.5">
-            <p className="t-sub m-0 wrap-anywhere">
+            <p className="m-0 t-sub wrap-anywhere">
               There is no player profile in the folder “{look.folder}”. Choose the folder that holds your Call
               of Duty 2 install, its players folder, or one profile.
             </p>
@@ -577,7 +574,7 @@ function ProfileRow({
       <Icon aria-hidden className="size-4.25 shrink-0 text-muted-foreground" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.75">
         <span className="truncate text-sm font-semibold">{backup ? `${name}, backup of ${day}` : name}</span>
-        <span className={cn("t-help truncate", inUse && !backup && "text-positive")}>
+        <span className={cn("truncate t-help", inUse && !backup && "text-positive")}>
           {backup
             ? `Backup copy · ${file}`
             : inUse
@@ -590,8 +587,8 @@ function ProfileRow({
   )
 }
 
-const Reading = ({ children }: { children: React.ReactNode }) => (
-  <p role="status" className="t-sub m-0 flex items-center justify-center gap-2.5 py-10">
+const Reading = ({ children }: { children: ReactNode }) => (
+  <p role="status" className="m-0 flex items-center justify-center gap-2.5 py-10 t-sub">
     <LoaderCircleIcon aria-hidden className="size-4 animate-spin" />
     {children}
   </p>
@@ -617,7 +614,7 @@ function reviewTitle({ from, name }: ImportReview): string {
       : "Review this config"
 }
 
-function Chip({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
+function Chip({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <span className="inline-flex h-6.5 shrink-0 items-center gap-2 rounded-capsule border border-button-stroke bg-button px-3 text-xs font-medium text-chip-text">
       <Icon aria-hidden className="size-3.5 text-chip-icon" />
@@ -748,7 +745,7 @@ export function ReviewSheet({
               onPick={(value) => importer.setMode(value)}
               disabled={phase === "applying"}
             />
-            <p className="t-sub m-0 min-w-0 flex-1">{reviewSummary(items)}</p>
+            <p className="m-0 min-w-0 flex-1 t-sub">{reviewSummary(items)}</p>
             <Button variant="quiet" aria-pressed={details} onClick={() => setDetails(!details)}>
               {details ? "Hide Details" : "Show Details"}
             </Button>
@@ -758,7 +755,7 @@ export function ReviewSheet({
           {phase === "loading" && <Reading>Reading and checking every line…</Reading>}
           {phase === "failed" && (
             <Empty title="Couldn’t read it" className="py-12">
-              <p role="alert" className="t-sub m-0 max-w-110 wrap-anywhere">
+              <p role="alert" className="m-0 max-w-110 t-sub wrap-anywhere">
                 {problem}
               </p>
             </Empty>
@@ -775,7 +772,7 @@ export function ReviewSheet({
               )}
               {items.length === 0 ? (
                 <Empty title="Nothing to import" className="py-12">
-                  <p className="t-sub m-0">This config has no settings or key bindings to bring in.</p>
+                  <p className="m-0 t-sub">This config has no settings or key bindings to bring in.</p>
                 </Empty>
               ) : (
                 <Lines
@@ -791,7 +788,7 @@ export function ReviewSheet({
           )}
         </div>
         <footer className="flex shrink-0 items-center gap-2">
-          <span role="status" className="t-help me-auto">
+          <span role="status" className="me-auto t-help">
             {ready &&
               (blocked ??
                 (into
@@ -892,7 +889,7 @@ function Lines({
               aria-hidden
               className={cn("size-3.75", everything ? "text-negative" : "text-caution")}
             />
-            <h3 className="t-sec m-0 flex-1 text-heading">Needs your OK</h3>
+            <h3 className="m-0 flex-1 t-sec text-heading">Needs your OK</h3>
             <span className="t-help tabular-nums">
               {ticked === 0 ? "Left out unless you tick them" : `${ticked} of ${risky.length} ticked`}
             </span>
@@ -908,7 +905,7 @@ function Lines({
               >
                 <Tick item={item} disabled={disabled} onToggle={onToggle} />
                 <span className="flex min-w-0 flex-col gap-0.75">
-                  <span className="text-sm leading-panel font-semibold text-heading wrap-anywhere">
+                  <span className="text-sm leading-panel font-semibold wrap-anywhere text-heading">
                     {item.title}
                   </span>
                   {item.detail !== null && <span className="t-help wrap-anywhere">{item.detail}</span>}
@@ -947,8 +944,8 @@ function LineGroup({
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <div className="flex justify-between gap-3 px-1.5">
-        <h3 className="t-label m-0">{title}</h3>
-        <span className="t-help text-end tabular-nums">{note}</span>
+        <h3 className="m-0 t-label">{title}</h3>
+        <span className="text-end t-help tabular-nums">{note}</span>
       </div>
       <Group inGlass>
         {items.map((item) => {
@@ -1016,7 +1013,7 @@ function Tick({
 /** The line as it is written, with the loadout's own one that it replaces. */
 function Exact({ item: { exact, previous, section, risky } }: { item: ReviewItem }) {
   return (
-    <bdi className="font-mono text-xs leading-help whitespace-pre-wrap text-muted-foreground wrap-anywhere">
+    <bdi className="font-mono text-xs leading-help wrap-anywhere whitespace-pre-wrap text-muted-foreground">
       {previous === null || risky ? (
         exact
       ) : section.kind === "protected" ? (

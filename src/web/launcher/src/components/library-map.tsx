@@ -1,3 +1,5 @@
+import { isElement } from "@/lib/targets.ts"
+import { lookup } from "../core/lookup.ts"
 import { Popover } from "@base-ui/react/popover"
 import { cn } from "cn"
 import {
@@ -16,8 +18,8 @@ import {
   SkipBackIcon,
   SkipForwardIcon,
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
-import type * as React from "react"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react"
 
 import { choiceRow, PopUp, Segments } from "@/components/configs-parts"
 import type { Option } from "@/components/configs-parts"
@@ -85,7 +87,7 @@ interface MapProps {
   readonly followed: number | null
   readonly onFollow: (player: number | null) => void
   /** Kills, Players or Map. */
-  readonly chooser: React.ReactNode
+  readonly chooser: ReactNode
   readonly onWatch: (time: number) => void
 }
 
@@ -133,10 +135,10 @@ interface HeatChoice {
 }
 
 const isTyping = (target: EventTarget | null): boolean =>
-  target instanceof Element &&
+  isElement(target) &&
   target.closest("input:not([type=range]), textarea, select, [role=menu], [role=dialog]") !== null
 const isControl = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.closest("button, a") !== null
+  isElement(target) && target.closest("button, a") !== null
 
 function ReadyMap({
   facts,
@@ -186,12 +188,6 @@ function ReadyMap({
     }
   }, [clock, places])
 
-  const step = useRef<(event: KeyboardEvent) => void>(() => undefined)
-  useEffect(() => {
-    const press = (event: KeyboardEvent) => step.current(event)
-    addEventListener("keydown", press)
-    return () => removeEventListener("keydown", press)
-  }, [])
   const [size, setSize] = useState<{ readonly step: "larger" | "smaller" | "whole"; readonly count: number }>(
     { step: "whole", count: 0 }
   )
@@ -201,13 +197,7 @@ function ReadyMap({
     }
     setSize({ step: next, count: size.count + 1 })
   }
-  if (!places || !index) {
-    return null
-  }
-
-  const marks = index.players(time)
-  const roundIndex = index.roundAt(time)
-  const round = facts.parts[part]?.rounds[roundIndex]?.number ?? null
+  const marks = index?.players(time) ?? []
   const inOrder = sides.flatMap((side) =>
     marks.filter((mark) => mark.side === side).map(({ player }) => player)
   )
@@ -222,11 +212,16 @@ function ReadyMap({
       setHidden(new Set([...hidden].filter((id) => id !== player)))
     }
   }
-  step.current = (event) => {
+  const changeSpeed = (by: number) =>
+    clock.setSpeed(speeds[speeds.findIndex(({ value }) => value === speed) + by]?.value ?? speed)
+  const step = useEffectEvent((event: KeyboardEvent) => {
+    if (!places || !index) {
+      return
+    }
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) {
       return
     }
-    const run = (
+    const run = lookup(
       {
         "0": () => resize("whole"),
         ...(heat === null && {
@@ -241,16 +236,25 @@ function ReadyMap({
           "+": () => changeSpeed(1),
           "=": () => changeSpeed(1),
         }),
-      } as Readonly<Record<string, (() => void) | undefined>>
-    )[event.key]
+      },
+      event.key
+    )
     if (!run) {
       return
     }
     event.preventDefault()
     run()
+  })
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => step(event)
+    addEventListener("keydown", press)
+    return () => removeEventListener("keydown", press)
+  }, [])
+  if (!places || !index) {
+    return null
   }
-  const changeSpeed = (by: number) =>
-    clock.setSpeed(speeds[speeds.findIndex(({ value }) => value === speed) + by]?.value ?? speed)
+  const roundIndex = index.roundAt(time)
+  const round = facts.parts[part]?.rounds[roundIndex]?.number ?? null
   const showHeat = (on: boolean) => {
     clock.pause()
     setHeat(on ? { kind: "places", of: null, round: null } : null)
@@ -265,7 +269,7 @@ function ReadyMap({
             index={index}
             names={plain}
             plan={plan}
-            isUpper={isUpper && plan?.upstairs != null}
+            isUpper={isUpper && plan?.upstairs !== undefined && plan.upstairs !== null}
             hidden={hidden}
             followed={heat ? null : followed}
             heat={heat}
@@ -273,7 +277,7 @@ function ReadyMap({
             size={size}
             onFollow={follow}
           />
-          <div className="absolute start-5 top-5 flex items-center gap-2">
+          <div className="absolute start-5 inset-bs-5 flex items-center gap-2">
             <div className={cn(plate, "p-0.75")}>
               <Segments
                 isPlain
@@ -304,7 +308,7 @@ function ReadyMap({
             )}
           </div>
           {plan?.upstairs && (
-            <div className={cn(plate, "absolute end-5 top-5 p-0.75")}>
+            <div className={cn(plate, "absolute end-5 inset-bs-5 p-0.75")}>
               <Segments
                 isPlain
                 label="Floor"
@@ -320,7 +324,7 @@ function ReadyMap({
           <div
             role="group"
             aria-label="Size of the map"
-            className={cn(plate, "absolute end-5 bottom-5 flex flex-col p-0.5")}
+            className={cn(plate, "absolute end-5 inset-be-5 flex flex-col p-0.5")}
           >
             <Button
               variant="icon"
@@ -505,7 +509,7 @@ function ReadyMap({
                 )
               })}
             </div>
-            {about && <p className="t-help m-0 shrink-0 px-2.5 pbs-2 pbe-1">{footWord(about, !isWide)}</p>}
+            {about && <p className="m-0 shrink-0 px-2.5 pbs-2 pbe-1 t-help">{footWord(about, !isWide)}</p>}
           </>
         )}
       </section>
@@ -624,8 +628,7 @@ function Stage({
   /** What the last drawing of the ground showed. It is drawn again only when that changes. */
   const drawn = useRef("")
   const pictureId = useRef<{ of: HTMLCanvasElement | null; id: number }>({ of: null, id: 0 })
-  const draw = useRef<() => void>(() => undefined)
-  draw.current = () => {
+  const draw = useCallback(() => {
     if (!size || !whole || size.width === 0 || size.height === 0) {
       return
     }
@@ -676,30 +679,44 @@ function Stage({
         drawing.current.names
       )
     }
-  }
+  }, [
+    size,
+    whole,
+    clock,
+    followed,
+    index,
+    picture,
+    theme,
+    plan,
+    heat,
+    added,
+    isDotted,
+    names,
+    isUpper,
+    hidden,
+    pointed,
+  ])
+  const drawFrame = useEffectEvent(draw)
   // Another map or another size of the window starts with all of the map again.
   useEffect(() => {
     view.current = whole
   }, [whole])
-  useEffect(() => {
+  const resize = useEffectEvent((step: typeof asked.step) => {
     if (!whole || !size || !view.current) {
       return
     }
-    if (asked.step === "whole") {
-      view.current = whole
-    } else {
-      view.current = zoomed(view.current, asked.step === "larger" ? 1.5 : 1 / 1.5, whole, size)
-    }
-    draw.current()
-  }, [asked])
-  useEffect(() => {
-    draw.current()
+    view.current =
+      step === "whole" ? whole : zoomed(view.current, step === "larger" ? 1.5 : 1 / 1.5, whole, size)
   })
-  useEffect(() => clock.onFrame(() => draw.current()), [clock])
+  useEffect(() => {
+    resize(asked.step)
+  }, [asked])
+  useEffect(() => draw(), [draw, asked])
+  useEffect(() => clock.onFrame(() => drawFrame()), [clock])
   // A screen of another kind, or the window moved to one.
   useEffect(() => {
     const screen = matchMedia(`(resolution: ${devicePixelRatio}dppx)`)
-    const again = () => draw.current()
+    const again = () => drawFrame()
     screen.addEventListener("change", again)
     return () => screen.removeEventListener("change", again)
   }, [])
@@ -722,13 +739,13 @@ function Stage({
         size,
         { x: event.offsetX, y: event.offsetY }
       )
-      draw.current()
+      drawFrame()
     }
     canvas.addEventListener("wheel", turn, { passive: false })
     return () => canvas.removeEventListener("wheel", turn)
   }, [whole, size])
 
-  const under = ({ clientX, clientY, currentTarget }: React.PointerEvent): number | null => {
+  const under = ({ clientX, clientY, currentTarget }: ReactPointerEvent): number | null => {
     const box = currentTarget.getBoundingClientRect()
     return (
       drawing.current.spots
@@ -772,7 +789,7 @@ function Stage({
           }
           drag.current = { x: event.clientX, y: event.clientY, isMoving: true }
           view.current = moved(view.current, right, below, bounds)
-          draw.current()
+          draw()
         }}
         onPointerLeave={() => setPointed(null)}
         onPointerCancel={() => {
@@ -894,7 +911,7 @@ function Feed({
     return null
   }
   return (
-    <ul className="pointer-events-none absolute start-5 bottom-4 m-0 flex list-none flex-col gap-0.75 p-0 text-xs">
+    <ul className="pointer-events-none absolute start-5 inset-be-4 m-0 flex list-none flex-col gap-0.75 p-0 text-xs">
       {recent.map((kill) => {
         const place = index.part.kills.indexOf(kill),
           words = kills[place]
@@ -927,7 +944,7 @@ function Feed({
 function MapNote({ text }: { text: string | null }) {
   return (
     text !== null && (
-      <div role="status" className="pointer-events-none absolute inset-x-16 bottom-3.5 flex justify-center">
+      <div role="status" className="pointer-events-none absolute inset-x-16 inset-be-3.5 flex justify-center">
         <p className="m-0 flex max-w-107.5 items-center gap-2.5 rounded-panel border border-glass-stroke bg-glass px-4 py-2.5 text-control leading-copy backdrop-blur-glass">
           <InfoIcon aria-hidden className="size-4.25 shrink-0 text-brand" />
           {text}
@@ -955,7 +972,7 @@ function Keys() {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner className="isolate z-50 outline-none" side="top" align="end" sideOffset={12}>
-          <Popover.Popup aria-label="Keys" className="glass rounded-panel px-4 py-3.5 text-xs outline-none">
+          <Popover.Popup aria-label="Keys" className="rounded-panel glass px-4 py-3.5 text-xs outline-none">
             <h3 className="m-0 pbe-2.5 text-interface font-semibold text-heading">Keys</h3>
             <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-1.25">
               {keys.map(([key, what]) => (
@@ -980,6 +997,8 @@ const tickTone: Readonly<Record<Side, string>> = {
   none: "fill-tertiary",
 }
 
+const middle = (piece: Segment): number => (piece.start + piece.end) / 2
+
 function TimeLine({
   pieces,
   parts,
@@ -998,7 +1017,7 @@ function TimeLine({
   const at = (moment: number): string => `${((moment - start) / whole) * 100}%`
   const hasRounds = pieces.some(({ round }) => round !== null)
   // A number needs a fiftieth of the line. The one of this moment is always there, and its neighbors make room.
-  const middle = (piece: Segment): number => (piece.start + piece.end) / 2
+
   const now = pieces.find((piece) => time >= piece.start && time < piece.end)
   const hasRoom = (piece: Segment): boolean =>
     piece === now ||
@@ -1034,7 +1053,7 @@ function TimeLine({
           max={end}
           step={1}
           value={time}
-          className="time-line peer m-0 h-full w-full cursor-pointer"
+          className="peer m-0 time-line h-full w-full cursor-pointer"
           onChange={(event) => clock.seek(event.target.valueAsNumber)}
         />
         <span
@@ -1193,7 +1212,7 @@ function HeatSide({
   onPick: (heat: HeatChoice) => void
 }) {
   const { part } = index
-  const choice = (of: HeatOf, className: string, children: React.ReactNode) => {
+  const choice = (of: HeatOf, className: string, children: ReactNode) => {
     const isOn = JSON.stringify(of) === JSON.stringify(heat.of)
     return (
       <li key={JSON.stringify(of)} className={row} aria-current={isOn ? "true" : undefined}>
@@ -1211,7 +1230,7 @@ function HeatSide({
   return (
     <>
       <div className="shrink-0 px-2.5 pbe-1.5">
-        <h3 className="t-label m-0 pbe-1.5">Show</h3>
+        <h3 className="m-0 pbe-1.5 t-label">Show</h3>
         <Segments
           label="What to add up"
           value={heat.kind}
@@ -1222,7 +1241,7 @@ function HeatSide({
           ]}
           onPick={(kind) => onPick({ ...heat, kind })}
         />
-        <h3 className="t-label m-0 pbs-3">Of</h3>
+        <h3 className="m-0 pbs-3 t-label">Of</h3>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <ul className="m-0 list-none p-0">{choice(null, "", "Everyone")}</ul>
@@ -1284,11 +1303,11 @@ function Legend({
     >
       <p className="m-0 flex items-center gap-2.5 text-control">
         <span className="text-muted-foreground">Less</span>
-        <span aria-hidden className="heat-ramp h-2.5 w-30 shrink-0 rounded-capsule" />
+        <span aria-hidden className="h-2.5 w-30 shrink-0 rounded-capsule heat-ramp" />
         <span className="text-muted-foreground">More</span>
         <span className="truncate ps-2.5">{shows}</span>
       </p>
-      <p className="t-help m-0 truncate">{lacks}</p>
+      <p className="m-0 truncate t-help">{lacks}</p>
     </div>
   )
 }

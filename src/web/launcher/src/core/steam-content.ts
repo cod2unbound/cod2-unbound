@@ -48,7 +48,7 @@ export function newestLists(description: string): ReadonlyMap<number, bigint> {
       path.pop()
       name = null
     } else if (name === null) {
-      name = text!
+      name = text ?? null
     } else {
       // appinfo / depots / <part> / manifests / public / gid, or public itself in the older form.
       const [, depots, part, manifests, branch] = path
@@ -143,14 +143,18 @@ function readPieces(entry: WireMessage): Array<SteamPiece> {
 
 async function openName(text: string, key: CryptoKey): Promise<string> {
   const sealed = latin1Bytes(atob(text.replaceAll(/\s/g, "")))
-  return utf8Text((await openSealed(key, sealed!)).plain)
+  if (!sealed) {
+    throw new PackedError("Invalid file name")
+  }
+  return utf8Text((await openSealed(key, sealed)).plain)
 }
 
 /** Whether a name stays in the game's own folder. */
 const safePath = (path: string): boolean =>
   path.length > 0 &&
   path.length < 260 &&
-  !/[:\u0000-\u001f]/.test(path) &&
+  !path.includes(":") &&
+  !/[^\u0020-\uffff]/.test(path) &&
   path.split("/").every((part) => part !== "" && !/^\.+$/.test(part))
 
 /** Decrypts, unpacks and checks one piece. */

@@ -9,8 +9,9 @@
     "check": "node scripts/build.mjs --check",
     "tokens": "node scripts/tokens.mjs",
     "typecheck": "tsc --noEmit",
-    "format": "oxfmt --write .",
-    "lint:ox": "oxlint --deny-warnings"
+    "format": "oxfmt --threads 2 --write .",
+    "lint": "oxlint --threads 2 --deny-warnings",
+    "format:check": "oxfmt --threads 2 --check ."
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

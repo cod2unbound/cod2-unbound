@@ -68,7 +68,7 @@ export function RemoveAllSheet({
       )
     )
     // Without the part that knows the records, the sheet can only say that it doesn't know.
-    loadPart(() => import("@/components/configs"))
+    void loadPart(() => import("@/components/configs"))
       .then(({ sharedSetups }) => sharedSetups())
       .catch(() => null)
       .then((count) => setShared({ count, said: [], busy: false }))
@@ -84,10 +84,18 @@ export function RemoveAllSheet({
       return
     }
     setShared({ ...shared, said: [], busy: true })
-    const { takeBackSetups } = await loadPart(() => import("@/components/configs"))
-    const { left, said } = await takeBackSetups()
-    launcher.page.set({ recordsChanged: launcher.page.state.recordsChanged + 1 })
-    setShared({ count: left, said, busy: false })
+    try {
+      const { takeBackSetups } = await loadPart(() => import("@/components/configs"))
+      const { left, said } = await takeBackSetups()
+      launcher.page.set({ recordsChanged: launcher.page.state.recordsChanged + 1 })
+      setShared({ count: left, said, busy: false })
+    } catch {
+      setShared({
+        ...shared,
+        said: ["Couldn’t stop sharing. Check your connection and try again."],
+        busy: false,
+      })
+    }
   }
 
   const remove = async () => {
@@ -180,7 +188,7 @@ export function RemoveAllSheet({
                 Start Setup
               </SheetButton>
             ) : (
-              <SheetButton autoFocus onClick={remove}>
+              <SheetButton autoFocus onClick={() => void remove()}>
                 Try Again
               </SheetButton>
             )}
@@ -228,7 +236,7 @@ export function RemoveAllSheet({
           <SheetButton
             variant="danger"
             disabled={!items || !shared || shared.busy || running || !!server || saving}
-            onClick={remove}
+            onClick={() => void remove()}
           >
             Remove Everything
           </SheetButton>
@@ -248,23 +256,24 @@ export function RemoveAllSheet({
       )}
       <Group inGlass>
         {items === null && !problem && (
-          <p role="status" className="t-sub m-0 px-4 py-2.5">
+          <p role="status" className="m-0 px-4 py-2.5 t-sub">
             Looking at what is stored…
           </p>
         )}
-        {rows
-          .filter(({ there }) => there)
-          .map(({ title, value, save: canSave }) => (
-            <div key={title} className="flex min-h-9 items-center gap-3.5 px-4 py-1.5 text-control">
-              <span className="flex-1">{title}</span>
-              <span className="text-muted-foreground tabular-nums">{value}</span>
-              {canSave && (
-                <SheetButton size="sm" disabled={saving} onClick={save}>
-                  {saving ? "Saving…" : "Save to Computer…"}
-                </SheetButton>
-              )}
-            </div>
-          ))}
+        {rows.map(
+          ({ there, title, value, save: canSave }) =>
+            there && (
+              <div key={title} className="flex min-h-9 items-center gap-3.5 px-4 py-1.5 text-control">
+                <span className="flex-1">{title}</span>
+                <span className="text-muted-foreground tabular-nums">{value}</span>
+                {canSave && (
+                  <SheetButton size="sm" disabled={saving} onClick={() => void save()}>
+                    {saving ? "Saving…" : "Save to Computer…"}
+                  </SheetButton>
+                )}
+              </div>
+            )
+        )}
       </Group>
       {lastFour && (
         <Group inGlass>
@@ -310,7 +319,7 @@ export function RemoveAllSheet({
         </Banner>
       )}
       {problem && (
-        <p role="alert" className="t-help m-0 px-1.5 text-negative">
+        <p role="alert" className="m-0 px-1.5 t-help text-negative">
           {problem}
         </p>
       )}

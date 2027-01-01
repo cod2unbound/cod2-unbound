@@ -8,7 +8,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { useMemo } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { GuidedControl } from "@/components/configs-controls"
 import { groupBlurb, groupIcon } from "@/components/configs-groups"
@@ -105,7 +105,7 @@ export function Settings(props: Props) {
       </div>
       <nav
         aria-label={expert ? "Setting groups and filters" : "Setting groups"}
-        className="flex w-46 shrink-0 flex-col gap-1 overflow-y-auto p-1 -m-1 max-xl:w-40 @max-xl/page:hidden"
+        className="-m-1 flex w-46 shrink-0 flex-col gap-1 overflow-y-auto p-1 max-xl:w-40 @max-xl/page:hidden"
       >
         {data.catalog.data.groups.map(({ id, title }) => {
           const Icon = groupIcon(id)
@@ -125,7 +125,7 @@ export function Settings(props: Props) {
         {expert && (
           <>
             <hr className="mx-3 mbs-2.5 mbe-3 h-px w-auto border-0 bg-separator" />
-            <span className="t-label px-3 pbe-1.5">Filters</span>
+            <span className="px-3 pbe-1.5 t-label">Filters</span>
             {filters.map(([id, title, Icon]) => (
               <button
                 key={id}
@@ -147,7 +147,7 @@ export function Settings(props: Props) {
       {expert ? (
         <Expert {...props} rules={rules} changed={changed} onChange={change} />
       ) : (
-        <Guided {...props} rules={rules} onChange={change} />
+        <Guided {...props} rules={rules} onChange={(edit) => void change(edit)} />
       )}
     </div>
   )
@@ -161,7 +161,7 @@ function Guided({
   running,
   rules,
   onChange,
-}: Props & { rules: RuleBook | null; onChange: (change: Change) => unknown }) {
+}: Props & { rules: RuleBook | null; onChange: (change: Change) => void }) {
   const { group } = useStore(view)
   const { document, metadata } = current
   const title = data.catalog.data.groups.find(({ id }) => id === group)?.title ?? ""
@@ -215,7 +215,7 @@ function Guided({
           )
         })}
       </Group>
-      <p className="t-help m-0 px-1.5">
+      <p className="m-0 px-1.5 t-help">
         Changes save to this loadout as you make them. Undo anytime from History.
       </p>
     </section>
@@ -223,10 +223,7 @@ function Guided({
 }
 
 /** The words for a setting whose own summary says too little about a browser or about what the control shows. */
-function guidedWords(
-  { setting: { name, title, summary } }: ConfigSettingSpec,
-  dpi: number | null
-): { title: string; detail: string } {
+function guidedWords({ setting: { name, title, summary } }: ConfigSettingSpec, dpi: number | null) {
   if (name === "m_pitch") {
     return { title: "Invert up and down", detail: "Moving the mouse forward looks down." }
   }
@@ -249,6 +246,9 @@ function guidedWords(
   return { title, detail: summary }
 }
 
+const names = (specs: ReadonlyArray<ConfigSettingSpec>) =>
+  new Set(specs.map(({ setting }) => setting.name.toLowerCase()))
+
 function Expert({
   configs,
   view,
@@ -262,10 +262,10 @@ function Expert({
 }: Props & {
   rules: RuleBook | null
   changed: ReadonlyArray<ConfigSettingSpec>
-  onChange: (change: Change) => Promise<unknown>
+  onChange: (change: Change) => Promise<void | null>
 }) {
   const { group, filter, text, compare, rules: chosen, found } = useStore(view)
-  const { loadouts } = useStore(configs)
+  const { loadouts, saving } = useStore(configs)
   const { document, metadata, profile } = current
   const { dialect } = document
   const sections = useMemo(
@@ -273,8 +273,7 @@ function Expert({
     [list, group, filter, document, metadata]
   )
   const broken = useMemo(() => rules?.broken(list.specs, document) ?? [], [rules, list, document])
-  const names = (specs: ReadonlyArray<ConfigSettingSpec>) =>
-    new Set(specs.map(({ setting }) => setting.name.toLowerCase()))
+
   const titleOf = (id: string) => data.catalog.data.groups.find((known) => known.id === id)?.title ?? id
   const others = loadouts.filter(({ id, problem }) => id !== profile.id && problem === null)
   const other = compare?.partial || others.some(({ id }) => id === compare?.id) ? compare : null
@@ -379,24 +378,32 @@ function Expert({
         </Button>
       </div>
       <GroupHeading title={heading.title} detail={heading.detail}>
-        <span className="t-help shrink-0 whitespace-nowrap tabular-nums">{heading.count}</span>
+        <span className="shrink-0 t-help whitespace-nowrap tabular-nums">{heading.count}</span>
       </GroupHeading>
       {text ? (
         <TextEditor
           key={profile.id}
+          profileId={profile.id}
+          saving={saving}
           document={document}
           catalog={data.catalog}
           disabled={running}
           changed={names(changed)}
           broken={names(broken)}
-          onChange={onChange}
+          onChange={async (change) => {
+            const result = await onChange(change)
+            if (result === null) {
+              await configs.refresh()
+            }
+            return result
+          }}
         />
       ) : (
         <Rows grouped={filter !== null}>
           {sections.map(({ group: id, specs }) => (
             <section key={id} aria-label={titleOf(id)}>
               {filter !== null && (
-                <h3 className="t-sec m-0 flex justify-between px-1.5 pbe-2">
+                <h3 className="m-0 flex justify-between px-1.5 pbe-2 t-sec">
                   {titleOf(id)}
                   <span className="t-help font-normal tabular-nums">{count(specs.length)}</span>
                 </h3>
@@ -420,7 +427,7 @@ function Expert({
           ))}
           {sections.length === 0 && (
             <Empty title="All clear">
-              <p className="t-sub m-0 max-w-100">
+              <p className="m-0 max-w-100 t-sub">
                 {filter === "locked"
                   ? "Nothing is locked. Lock a setting to keep imports and Check-up away from it."
                   : "Everything here matches the game’s defaults."}
@@ -433,7 +440,7 @@ function Expert({
   )
 }
 
-function Rows({ grouped, children }: { grouped: boolean; children: React.ReactNode }) {
+function Rows({ grouped, children }: { grouped: boolean; children: ReactNode }) {
   return (
     <div
       className={cn(

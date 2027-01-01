@@ -408,11 +408,11 @@ test('a direct join shows the game once its download screen is ready', () => {
   let focused = false, refreshes = 0;
   const state = shell.slice(shell.indexOf('clientState: function'),shell.indexOf('onAbort: startupError'));
   const client = runInNewContext('({' + state + '})', {
-    refreshHiddenCursor() {
+    input:{refreshHiddenCursor() {
       assert.equal(overlay.style.display,'none');
       assert.equal(focused,true);
       refreshes++;
-    },
+    }},
     overlay, canvas:{focus() { focused = true; }}, Module:{}, failed:false, gameLaunch:{}, joinedServer:null,
     transport:{workerRoute:{}}, voiceInput:{reset() {}}, enableBackgroundHost() {}, setMsg() {},
   });

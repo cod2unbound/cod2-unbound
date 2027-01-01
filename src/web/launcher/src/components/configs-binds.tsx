@@ -1,7 +1,8 @@
+import { isHtmlElement } from "@/lib/targets.ts"
 import { cn } from "cn"
 import { InfoIcon, SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { ChainEditor, ChainList, useChains } from "@/components/configs-chains"
 import { Segments } from "@/components/configs-parts"
@@ -303,7 +304,7 @@ function List({
   words: ChainWords
   current: ConfigProfileRead
   owned: ReturnType<typeof readChains>
-  children: React.ReactNode
+  children: ReactNode
 }) {
   const wide = useWide()
   const bench = useChains({ configs, view, catalog, words, current, mac, ...owned })
@@ -336,7 +337,7 @@ function List({
       ) {
         return
       }
-      if (event.target instanceof HTMLElement && event.target.matches("input, textarea")) {
+      if (isHtmlElement(event.target) && event.target.matches("input, textarea")) {
         return
       }
       event.preventDefault()
@@ -373,10 +374,10 @@ function List({
           {groups.map(({ group, rows }, index) => (
             <section key={group} aria-label={roleNames[group]}>
               <div className="flex gap-2 ps-1.5 pe-5 pbe-2">
-                <h2 className="t-sec m-0 flex-1">{roleNames[group]}</h2>
+                <h2 className="m-0 flex-1 t-sec">{roleNames[group]}</h2>
                 {index === 0 &&
                   ["Primary", "Second"].map((title) => (
-                    <span key={title} aria-hidden className="t-label w-23 text-center">
+                    <span key={title} aria-hidden className="w-23 text-center t-label">
                       {title}
                     </span>
                   ))}
@@ -399,7 +400,7 @@ function List({
           ))}
           {others.length > 0 && (
             <section aria-label="Other binds">
-              <h2 className="t-sec m-0 px-1.5 pbe-2">Other binds</h2>
+              <h2 className="m-0 px-1.5 pbe-2 t-sec">Other binds</h2>
               <Group>
                 {others.map((entry) => (
                   <div key={entry.key} className="flex min-h-11 items-center gap-2 px-5 py-2">
@@ -437,13 +438,13 @@ function List({
           )}
           {groups.length === 0 && others.length === 0 && (
             <Empty title="Nothing found">
-              <p className="t-sub m-0">No action or key matches. Try a word like “lean” or a key like “F”.</p>
+              <p className="m-0 t-sub">No action or key matches. Try a word like “lean” or a key like “F”.</p>
             </Empty>
           )}
         </div>
         <p
           role="status"
-          className={cn("t-help m-0 min-h-4 shrink-0 px-1.5", changer.waiting && "text-brand")}
+          className={cn("m-0 min-h-4 shrink-0 px-1.5 t-help", changer.waiting && "text-brand")}
         >
           {changer.waiting
             ? "Press a key or click a mouse button. Esc cancels."

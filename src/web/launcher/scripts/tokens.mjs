@@ -4,11 +4,28 @@
 // The token file is never edited here: a new version of the design system is copied over it, then this runs.
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
-import { fileURLToPath } from "node:url"
 
 const root = new URL("../", import.meta.url)
 const source = new URL("design-tokens.json", root)
 const target = new URL("src/styles/tokens.css", root)
+
+const block = (selector, lines) =>
+  selector + " {\n" + lines.map((line) => "  " + line + "\n").join("") + "}\n"
+
+const value = (text) => {
+  if (typeof text !== "string" || /[;{}]/.test(text)) {
+    throw Error("Unexpected token value: " + text)
+  }
+  // Preserve the design file as supplied. Emit lengths relative to the browser's root type size.
+  return text.replaceAll(/(\d+(?:\.\d+)?)px\b/g, (_, length) => Number(length) / 16 + "rem")
+}
+
+const name = (value) => {
+  if (!/^[a-z][a-z0-9-]*$/.test(value)) {
+    throw Error("Unexpected token name: " + value)
+  }
+  return value
+}
 
 export function render(bytes) {
   const tokens = JSON.parse(bytes)
@@ -17,21 +34,7 @@ export function render(bytes) {
   if (themes.join() !== "dark,light") {
     throw Error("Expected the dark and light themes, in that order.")
   }
-  const name = (value) => {
-    if (!/^[a-z][a-z0-9-]*$/.test(value)) {
-      throw Error("Unexpected token name: " + value)
-    }
-    return value
-  }
-  const value = (text) => {
-    if (typeof text !== "string" || /[;{}]/.test(text)) {
-      throw Error("Unexpected token value: " + text)
-    }
-    // Preserve the design file as supplied. Emit lengths relative to the browser's root type size.
-    return text.replaceAll(/(\d+(?:\.\d+)?)px\b/g, (_, length) => Number(length) / 16 + "rem")
-  }
-  const block = (selector, lines) =>
-    selector + " {\n" + lines.map((line) => "  " + line + "\n").join("") + "}\n"
+
   const colours = (theme) =>
     tokens.color.tokens.map((token) => `--${name(token.name)}: ${value(token.value[theme])};`)
   const shadows = (theme) =>
@@ -52,7 +55,7 @@ export function render(bytes) {
   ].join("\n")
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === import.meta.filename) {
   const css = render(readFileSync(source))
   if (process.argv.includes("--check")) {
     let current = ""
@@ -62,12 +65,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       /* Reported below. */
     }
     if (current !== css) {
-      console.error("src/styles/tokens.css differs from design-tokens.json. Run: node scripts/tokens.mjs")
+      process.stderr.write(
+        "src/styles/tokens.css differs from design-tokens.json. Run: node scripts/tokens.mjs" + "\n"
+      )
       process.exit(1)
     }
-    console.log("tokens.css matches design-tokens.json")
+    process.stdout.write("tokens.css matches design-tokens.json" + "\n")
   } else {
     writeFileSync(target, css)
-    console.log("wrote src/styles/tokens.css")
+    process.stdout.write("wrote src/styles/tokens.css" + "\n")
   }
 }

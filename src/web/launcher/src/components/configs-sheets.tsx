@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { PencilIcon, PlusIcon } from "lucide-react"
 import { useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { PopUp } from "@/components/configs-parts"
 import {
@@ -39,11 +39,11 @@ function NameSheet({
 }: {
   title: string
   detail: string
-  icon: React.ReactNode
+  icon: ReactNode
   action: string
   start: string
   taken: ReadonlyArray<string>
-  children?: React.ReactNode
+  children?: ReactNode
   onDone: (name: string) => void
   onClose: () => void
 }) {
@@ -61,7 +61,11 @@ function NameSheet({
     >
       <DialogContent
         showCloseButton={false}
-        className={cn(dialogPanel, sheetPanel, "top-19 w-115 translate-y-0 short-window:top-4")}
+        className={cn(
+          dialogPanel,
+          sheetPanel,
+          "w-115 translate-y-0 dialog-content:inset-bs-19 short-window:dialog-content:inset-bs-4"
+        )}
       >
         <form
           className="flex flex-col gap-4"
@@ -101,7 +105,7 @@ function NameSheet({
             <span
               id="loadout-name-note"
               role="status"
-              className={cn("t-help me-auto wrap-anywhere", wrong && "text-negative")}
+              className={cn("me-auto t-help wrap-anywhere", wrong && "text-negative")}
             >
               {problem}
             </span>

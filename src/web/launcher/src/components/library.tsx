@@ -17,7 +17,7 @@ import {
   XIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import weaponList from "../../../../../launcher/Resources/WeaponNames.json"
 
@@ -181,9 +181,13 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
     }
   }, [demos, recording, status])
   // What was said, and what was chosen, belongs to the place it was about.
-  useEffect(() => {
+  const [place, setPlace] = useState({ shown, recording })
+  if (place.shown !== shown || place.recording !== recording) {
+    setPlace({ shown, recording })
     setChosen(null)
     setSavesStatistics(false)
+  }
+  useEffect(() => {
     library.moved(recording)
   }, [shown, recording])
 
@@ -311,7 +315,7 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
               <div
                 role="toolbar"
                 aria-label={shown === "demos" ? "Chosen recordings" : "Chosen screenshots"}
-                className="glass flex h-11 shrink-0 items-center gap-2 rounded-capsule ps-4 pe-1.5"
+                className="flex h-11 shrink-0 items-center gap-2 rounded-capsule glass ps-4 pe-1.5"
               >
                 <span role="status" className="text-control whitespace-nowrap tabular-nums">
                   {picked.length} chosen{picked.length > 0 && ` · ${totalSize(picked)}`}
@@ -383,8 +387,8 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
         <main className="flex min-h-0 flex-1 flex-col px-6">
           <header className="flex shrink-0 items-end justify-between gap-5 ps-4 pbs-1 pbe-4.5">
             <div className="flex min-w-0 flex-col gap-1.5">
-              <h1 className="t-page m-0">{title}</h1>
-              <p className="t-sub m-0">{sub}</p>
+              <h1 className="m-0 t-page">{title}</h1>
+              <p className="m-0 t-sub">{sub}</p>
             </div>
             {shown === "matches" && matches.length > 0 && (
               <Status tone="none" className="font-normal" icon={<LockIcon aria-hidden />}>
@@ -393,14 +397,14 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
             )}
           </header>
           {status === "loading" && (
-            <p role="status" className="t-sub m-0 flex items-center justify-center gap-2 pbs-42">
+            <p role="status" className="m-0 flex items-center justify-center gap-2 pbs-42 t-sub">
               <LoaderCircleIcon aria-hidden className="size-4 animate-spin" />
               Opening your Library…
             </p>
           )}
           {status === "failed" && (
             <Empty title="Library unavailable" className="pbs-32">
-              <p className="t-sub m-0 max-w-105">
+              <p className="m-0 max-w-105 t-sub">
                 Your recordings and screenshots couldn’t be read. Check that this browser may keep data for
                 this site, then try again.
               </p>
@@ -528,7 +532,7 @@ function Note({
   tone: "ok" | "bad" | "tip"
   text: string
   onClose: () => void
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
   return (
     <Banner
@@ -586,7 +590,7 @@ const FindServer = () => (
 
 const connections: Record<
   MatchConnection,
-  { readonly tone: "ok" | "warn" | "none"; readonly icon: React.ReactNode }
+  { readonly tone: "ok" | "warn" | "none"; readonly icon: ReactNode }
 > = {
   Steady: { tone: "ok", icon: true },
   "Some dips": { tone: "warn", icon: true },
@@ -611,7 +615,7 @@ function Matches({
   if (history === "off") {
     return (
       <Empty title="Match summaries are off" className="pbs-32">
-        <p className="t-sub m-0 max-w-105">
+        <p className="m-0 max-w-105 t-sub">
           Turn them on to see how each match ran. They stay in this browser.
         </p>
         <div className="mbs-2">{turnOn}</div>
@@ -621,7 +625,7 @@ function Matches({
   if (history === "empty") {
     return (
       <Empty title="No matches yet" className="pbs-32">
-        <p className="t-sub m-0 max-w-105">
+        <p className="m-0 max-w-105 t-sub">
           After each match the game notes how it ran, so Check-up can advise you. Play one and it shows up
           here.
         </p>
@@ -819,7 +823,7 @@ function Demos({
   if (demos.length === 0) {
     return (
       <Empty title="No recordings" className="pbs-32">
-        <p className="t-sub m-0 max-w-105">
+        <p className="m-0 max-w-105 t-sub">
           Record a match, then watch it back{features.jumpsInRecordings && " from any point"}. You can also
           drop a recording from your computer on this page.
         </p>
@@ -911,7 +915,7 @@ function Demos({
           )
         })}
       </ul>
-      <p className="t-help m-0 max-w-215 px-1.5 pbs-4">
+      <p className="m-0 max-w-215 px-1.5 pbs-4 t-help">
         {demos.length === 1 ? "1 recording" : `${demos.length} recordings`}, {totalSize(demos)}, kept in this
         browser. Clearing this site’s data deletes them, so save the ones you want to keep to your computer. A
         recording you drop on this page is added here.
@@ -939,7 +943,7 @@ function Screenshots({
   if (screenshots.length === 0) {
     return (
       <Empty title="No screenshots" className="pbs-32">
-        <p className="t-sub m-0 max-w-105">
+        <p className="m-0 max-w-105 t-sub">
           Take one in a match with F12. It appears here when you come back.
         </p>
         <FindServer />
@@ -953,7 +957,7 @@ function Screenshots({
           <Screenshot key={shot.name} shot={shot} actions={actions} chosen={chosen} onChoose={onChoose} />
         ))}
       </ul>
-      <p className="t-help m-0 px-1.5 pbs-4">
+      <p className="m-0 px-1.5 pbs-4 t-help">
         Click a screenshot to see it large. Right-click for Copy Image, Save to Computer and Delete. They are
         kept in this browser until you delete them or clear this site’s data.
       </p>
@@ -973,8 +977,8 @@ function Screenshot({
   chosen: Chosen
   onChoose: (chosen: Chosen) => void
 }) {
-  const url = usePicture(shot.file)
-  const [undrawn, setUndrawn] = useState(false)
+  const picture = usePicture(shot.file)
+  const [undrawn, setUndrawn] = useState<File | null>(null)
   const title = titleOf(shot)
   const date = stamp(shot.file.lastModified)
   return (
@@ -991,14 +995,14 @@ function Screenshot({
       >
         <span className="relative block aspect-4/3">
           <MapScene map={shot.mapHint ?? shot.name} className="absolute inset-0" />
-          {url !== null && !undrawn && (
+          {undrawn !== shot.file && (
             <img
-              src={url}
+              ref={picture}
               alt=""
               loading="lazy"
               decoding="async"
               className="absolute inset-0 size-full bg-crate object-contain"
-              onError={() => setUndrawn(true)}
+              onError={() => setUndrawn(shot.file)}
             />
           )}
         </span>
@@ -1013,7 +1017,7 @@ function Screenshot({
             name={shot.name}
             chosen={chosen}
             onChoose={onChoose}
-            className="absolute inset-bs-3 inset-s-3"
+            className="absolute inset-s-3 inset-bs-3"
           />
         ) : (
           <button

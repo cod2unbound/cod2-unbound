@@ -97,7 +97,7 @@ function NumberField({
         check={(text) => numberText(spec, text)}
         onCommit={onSet}
       />
-      {(unit || aligned) && <span className="t-help w-14">{unit}</span>}
+      {(unit || aligned) && <span className="w-14 t-help">{unit}</span>}
     </>
   )
 }

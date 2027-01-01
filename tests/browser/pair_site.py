@@ -32,6 +32,8 @@ class PairedSite(unittest.TestCase):
     def test_isolated_targets(self):
         (self.cod2x / 'cod2.worker.js').write_text('worker')
         self.pair()
+        for edition in ('stock', 'cod2x'):
+            self.assertEqual((self.output / edition / 'game_start.js').read_text(), 'game_start.js')
         page = (self.output / 'index.html').read_text()
         self.assertIn('data-layout="paired"', page)
         self.assertIn('data-edition=""', page)

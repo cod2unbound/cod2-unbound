@@ -11,14 +11,22 @@ type DroppedItem = Pick<DataTransferItem, "webkitGetAsEntry"> & {
 }
 type Dropped = { handle: FileSystemDirectoryHandle | FileSystemFileHandle | null } | { files: Array<File> }
 
+function directory(entry: FileSystemEntry): entry is FileSystemDirectoryEntry {
+  return entry.isDirectory && "createReader" in entry
+}
+
+function regularFile(entry: FileSystemEntry): entry is FileSystemFileEntry {
+  return !entry.isDirectory && "file" in entry
+}
+
 const inside = async (folder: FileSystemDirectoryEntry): Promise<Array<FileSystemEntry>> => {
   const reader = folder.createReader()
   const found: Array<FileSystemEntry> = []
   for (;;) {
     // A long folder comes in parts, and an empty part is the end.
-    const part = await new Promise<Array<FileSystemEntry>>((resolve, reject) =>
+    const part = await new Promise<Array<FileSystemEntry>>((resolve, reject) => {
       reader.readEntries(resolve, reject)
-    )
+    })
     if (part.length === 0) {
       return found
     }
@@ -41,14 +49,16 @@ async function listed(folder: FileSystemDirectoryEntry): Promise<Array<File>> {
   const walk = async (entries: ReadonlyArray<FileSystemEntry>, path: string): Promise<void> => {
     for (const entry of entries) {
       const at = `${path}/${entry.name}`
-      if (entry.isDirectory) {
-        await walk(await inside(entry as FileSystemDirectoryEntry), at)
-      } else {
-        const file = await new Promise<File>((resolve, reject) =>
-          (entry as FileSystemFileEntry).file(resolve, reject)
-        )
+      if (directory(entry)) {
+        await walk(await inside(entry), at)
+      } else if (regularFile(entry)) {
+        const file = await new Promise<File>((resolve, reject) => {
+          entry.file(resolve, reject)
+        })
         // Only a folder field fills this in by itself.
         files.push(Object.defineProperty(file, "webkitRelativePath", { value: at }))
+      } else {
+        throw new DOMException("Cannot read the dropped entry", "NotReadableError")
       }
     }
   }
@@ -62,7 +72,7 @@ export function droppedFolder(item: DroppedItem | undefined): Promise<Dropped> {
     return item.getAsFileSystemHandle().then((handle) => ({ handle }))
   }
   const entry = item?.webkitGetAsEntry?.()
-  return entry?.isDirectory
-    ? listed(entry as FileSystemDirectoryEntry).then((files) => ({ files }))
+  return entry && directory(entry)
+    ? listed(entry).then((files) => ({ files }))
     : Promise.resolve({ handle: null })
 }

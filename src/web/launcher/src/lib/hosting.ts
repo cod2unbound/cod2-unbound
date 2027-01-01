@@ -1,3 +1,5 @@
+import type { JsonValue } from "../core/json.ts"
+import { isObject, isJsonArray, parseJson } from "../core/json.ts"
 /* Servers > Hosting: the servers a player keeps in this browser. The list is in plain storage and never holds a
  * password; those are encrypted, by server (HostedPasswords). Every change reads the stored list first, so two tabs
  * can edit different servers. Nothing is contacted before a server starts, but for zPAM's list of releases once a
@@ -34,7 +36,7 @@ import { HostedFiles, inspectSource } from "./hosting-files.ts"
 import type { HostingSource, StoredFiles } from "./hosting-files.ts"
 import type { HostActions, HostState } from "../components/host-panel.tsx"
 import { findZpam, getZpam } from "./hosting-zpam.ts"
-import { ReleaseReplaced } from "./release-files.ts"
+import { ReleaseReplacedError } from "./release-files.ts"
 import { StorageError, saving, wordsOf } from "./storage-words.ts"
 
 /** The games a browser can host for others. The game page and the relay keep the same list. */
@@ -43,7 +45,7 @@ export const hostEngines: ReadonlyArray<GameEdition> = ["original", "cod2x"]
 const hostedGames = {
   original: { edition: "stock", name: "Original 1.3", extended: false },
   cod2x: { edition: "cod2x", name: "CoD2x", extended: true },
-} as const satisfies Record<GameEdition, unknown>
+} as const satisfies Record<GameEdition, { edition: "stock" | "cod2x"; name: string; extended: boolean }>
 export type HostedGame = (typeof hostedGames)[GameEdition]
 /** How a server starts: in the player's game, so Start opens it. When a server runs beside the game, this is what changes. */
 export const hostStart = {
@@ -164,7 +166,7 @@ interface Environment {
   location: Pick<Location, "hash" | "href">
   navigator: { locks?: Pick<LockManager, "query"> }
   fetch: typeof fetch
-  setTimeout: (task: () => void, delay: number) => unknown
+  setTimeout: (task: () => void, delay: number) => void
 }
 interface Options {
   env?: Environment
@@ -174,7 +176,7 @@ interface Options {
   /** The games this site has. A server of another one would start as something else than it says. */
   games?: ReadonlyArray<GameEdition>
   /** Whether the game runs in another tab. The two would write to the same player files, so a server here has to wait. */
-  gameTab?: { readonly state: { readonly running: boolean }; subscribe(listener: () => void): unknown }
+  gameTab?: { readonly state: { readonly running: boolean }; subscribe(listener: () => void): void }
 }
 
 const empty: HostedContent = []
@@ -185,17 +187,18 @@ const stopped: HostPhase = { at: "stopped" }
 /** The lock that a running server's page holds (src/web/game_host.js). */
 const runLock = "cod2-hosting:"
 /** zPAM 4 is made for CoD2x, 3 for the original game. */
-const zpamLine = (server: HostedServer): ZpamLine => (server.engine === "cod2x" ? 4 : 3)
+const zpamLine = (server: Pick<HostedServer, "engine">): ZpamLine => (server.engine === "cod2x" ? 4 : 3)
+
+const text = (field: unknown, fallback: string, limit: number) =>
+  typeof field === "string" ? field.slice(0, limit) : fallback
 
 /* One saved server, or null when it is not one. A value this version doesn't know becomes the default. */
-function readServer(value: unknown): SavedServer | null {
-  if (!value || typeof value !== "object") {
+function readServer(saved: JsonValue): SavedServer | null {
+  if (!isObject(saved)) {
     return null
   }
-  const saved: Partial<Record<keyof SavedServer, unknown>> = value
   const { joinPassword: _join, adminPassword: _admin, ...base } = newHostedServer("", "original")
-  const text = (field: unknown, fallback: string, limit: number) =>
-    typeof field === "string" ? field.slice(0, limit) : fallback
+
   if (typeof saved.id !== "string" || !/^[\w-]{1,64}$/.test(saved.id)) {
     return null
   }
@@ -227,6 +230,8 @@ function readServer(value: unknown): SavedServer | null {
     files: typeof saved.files === "number" ? saved.files : 0,
   }
 }
+
+const endingText = (value: unknown) => (typeof value === "string" && value ? value : undefined)
 
 export class Hosting {
   readonly env
@@ -315,8 +320,8 @@ export class Hosting {
       return null
     }
     try {
-      const list: unknown = JSON.parse(this.env.localStorage.getItem(this.key) || "[]")
-      if (!Array.isArray(list)) {
+      const list = parseJson(this.env.localStorage.getItem(this.key) || "[]")
+      if (!isJsonArray(list)) {
         return null
       }
       const servers = new Map(
@@ -440,9 +445,13 @@ export class Hosting {
         return
       }
       this.env.sessionStorage.removeItem(key)
-      const { id, error, start, map, name, damaged }: Record<string, unknown> = JSON.parse(note)
-      const text = (value: unknown) => (typeof value === "string" && value ? value : undefined)
-      const lost = { map: text(map), name: text(name), damaged: damaged === true }
+      const ending = parseJson(note)
+      if (!isObject(ending)) {
+        return
+      }
+      const { id, error, start, map, name, damaged } = ending
+
+      const lost = { map: endingText(map), name: endingText(name), damaged: damaged === true }
       if (typeof id !== "string" || !this.saved.some((server) => server.id === id)) {
         return
       }
@@ -831,12 +840,12 @@ export class Hosting {
   private gotZpam(line: ZpamLine, version: string, paths: Array<string>) {
     this.zpamArchives.set(
       line,
-      paths.filter((path) => /^main\/[^/]+\.iwd$/i.test(path)).map((path) => path.slice("main/".length))
+      paths.flatMap((path) => (/^main\/[^/]+\.iwd$/i.test(path) ? [path.slice("main/".length)] : []))
     )
     this.setZpam(line, { at: "ready", version })
   }
   /** Which zPAM is in this browser, and which one its project offers. Asked once, when a server has its rules. */
-  async lookUpZpam(server: HostedServer) {
+  async lookUpZpam(server: Pick<HostedServer, "engine">) {
     const line = zpamLine(server)
     if (this.asked.has(line)) {
       return
@@ -904,7 +913,7 @@ export class Hosting {
       )
     } catch (error) {
       // The next click asks which version there is.
-      if (error instanceof ReleaseReplaced) {
+      if (error instanceof ReleaseReplacedError) {
         this.releases.delete(line)
         this.asked.delete(line)
       }
@@ -1046,7 +1055,7 @@ export class Hosting {
     )
     return {
       name: folder + ".zip",
-      data: new Blob([data as Uint8Array<ArrayBuffer>], { type: "application/zip" }),
+      data: new Blob([data], { type: "application/zip" }),
     }
   }
   /** What the server said the last time it ran. */
@@ -1103,8 +1112,10 @@ export class Hosting {
         ...own,
       ]),
       names: Object.fromEntries([
-        ...customMaps(server, content).map(({ map }) => [map.toLowerCase(), hostedMapName(content, map)]),
-        ...serverGameTypes(server, content).map(({ id, title }) => [id.toLowerCase(), title]),
+        ...customMaps(server, content).map(
+          ({ map }) => [map.toLowerCase(), hostedMapName(content, map)] as const
+        ),
+        ...serverGameTypes(server, content).map(({ id, title }) => [id.toLowerCase(), title] as const),
       ]),
       secrets: [server.joinPassword].filter(Boolean),
     }

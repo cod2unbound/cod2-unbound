@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useEffect } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { discoverBody } from "@/components/configs-parts"
 import { Badge, SaveButton, setupLink } from "@/components/configs-setups"
@@ -73,14 +73,14 @@ export function SetupPage({
             className="relative h-60 shrink-0 overflow-hidden rounded-art border border-art-edge short-window:h-47.5"
           >
             <HeroScene tone={light ? "day" : "dusk"} className="absolute inset-0" />
-            <div aria-hidden className="art-shade absolute inset-0" />
+            <div aria-hidden className="absolute inset-0 art-shade" />
             <div className="absolute inset-x-7 inset-be-6 flex items-end gap-x-4.5 gap-y-3 @max-xl/page:flex-wrap">
               <Badge name={entry.player} large />
-              <div className="flex min-w-0 flex-1 @max-xl/page:basis-1/2 flex-col gap-2">
-                <span className="eyebrow truncate text-art-gold">
+              <div className="flex min-w-0 flex-1 flex-col gap-2 @max-xl/page:basis-1/2">
+                <span className="truncate eyebrow text-art-gold">
                   <bdi>{[entry.team, entry.era].filter(Boolean).join(" · ")}</bdi>
                 </span>
-                <h1 className="stencil m-0 truncate text-setup text-art-heading">
+                <h1 className="m-0 truncate stencil text-setup text-art-heading">
                   <bdi>{entry.player}</bdi>
                 </h1>
                 <p className="m-0 truncate text-interface text-art-text italic">
@@ -115,7 +115,7 @@ export function SetupPage({
           <Provenance entry={entry} />
         </>
       ) : phase === "loading" || phase === "idle" ? (
-        <p role="status" className="t-sub m-0 flex items-center gap-2.5">
+        <p role="status" className="m-0 flex items-center gap-2.5 t-sub">
           <LoaderCircleIcon aria-hidden className="size-3.75 animate-spin text-brand" />
           Getting the catalogue…
         </p>
@@ -123,7 +123,7 @@ export function SetupPage({
         <Empty
           title={snapshot ? "Not in the catalogue" : (problem?.title ?? "The catalogue couldn’t be reached")}
         >
-          <p className="t-sub m-0 max-w-110">
+          <p className="m-0 max-w-110 t-sub">
             {snapshot ? "This setup isn’t in the signed catalogue any more." : problem?.text}
           </p>
           {snapshot ? (
@@ -150,9 +150,9 @@ function Panel({
 }: {
   title: string
   detail?: string | null
-  children: React.ReactNode
+  children: ReactNode
   className?: string
-  actions?: React.ReactNode
+  actions?: ReactNode
 }) {
   return (
     <section
@@ -161,8 +161,8 @@ function Panel({
     >
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.75">
-          <h2 className="t-panel m-0 leading-panel">{title}</h2>
-          {detail && <span className="t-help truncate">{detail}</span>}
+          <h2 className="m-0 t-panel leading-panel">{title}</h2>
+          {detail && <span className="truncate t-help">{detail}</span>}
         </div>
         {actions}
       </div>
@@ -174,7 +174,7 @@ function Panel({
 function Story({ entry }: { entry: ConfigDirectoryEntry }) {
   return (
     <Panel title="Story">
-      <p className="m-0 text-interface leading-relaxed text-foreground select-text wrap-anywhere">
+      <p className="m-0 text-interface leading-relaxed wrap-anywhere text-foreground select-text">
         <bdi>{entry.story}</bdi>
       </p>
       {entry.styleTags.length > 0 && (
@@ -203,6 +203,11 @@ function Story({ entry }: { entry: ConfigDirectoryEntry }) {
   )
 }
 
+const line = (icon: LucideIcon, count: number, one: string, many: string) => ({
+  icon,
+  text: `${count} ${count === 1 ? one : many}`,
+})
+
 function Contents({
   entry,
   detail,
@@ -213,10 +218,7 @@ function Contents({
   into: string | null
 }) {
   const summary = detail?.summary
-  const line = (icon: LucideIcon, count: number, one: string, many: string) => ({
-    icon,
-    text: `${count} ${count === 1 ? one : many}`,
-  })
+
   const lines = summary && [
     line(SlidersHorizontalIcon, summary.settings, "setting", "settings"),
     line(KeyboardIcon, summary.keys, "key binding", "key bindings"),
@@ -235,12 +237,12 @@ function Contents({
           ))}
         </ul>
       ) : (
-        <p className="t-help m-0">Counts appear once the setup is checked.</p>
+        <p className="m-0 t-help">Counts appear once the setup is checked.</p>
       )}
       {entry.platform === "windows" && (
-        <p className="t-help m-0">Made on Windows. Display and driver choices stay with this browser.</p>
+        <p className="m-0 t-help">Made on Windows. Display and driver choices stay with this browser.</p>
       )}
-      <p className="t-help m-0">
+      <p className="m-0 t-help">
         Trying it makes a new loadout.{into !== null && ` ${into} stays exactly as it is.`}
       </p>
     </Panel>
@@ -285,7 +287,7 @@ function Changes({
         </>
       )}
       {(!detail || detail.phase === "loading") && (
-        <p role="status" className="t-sub m-0 flex items-center gap-2.5 py-3">
+        <p role="status" className="m-0 flex items-center gap-2.5 py-3 t-sub">
           <LoaderCircleIcon aria-hidden className="size-3.75 animate-spin" />
           Checking what this setup changes…
         </p>
@@ -311,7 +313,7 @@ function Changes({
         )
       })}
       {summary !== null && summary.more > 0 && (
-        <p className="t-help m-0 mbs-auto row-divider pbs-3 tabular-nums">
+        <p className="m-0 mbs-auto row-divider pbs-3 t-help tabular-nums">
           And {summary.more} more {summary.more === 1 ? "change" : "changes"}. Try the setup to see every
           line.
         </p>
@@ -323,11 +325,11 @@ function Changes({
 /** Where the setup came from. The catalogue says where it was found, never that the player approved the listing. */
 function Provenance({ entry }: { entry: ConfigDirectoryEntry }) {
   return (
-    <footer className="t-help mbs-auto flex shrink-0 items-baseline justify-between gap-6 max-xl:flex-col max-xl:gap-2">
+    <footer className="mbs-auto flex shrink-0 items-baseline justify-between gap-6 t-help max-xl:flex-col max-xl:gap-2">
       <div className="flex items-baseline gap-2 max-lg:flex-col">
         <Status icon={<ShieldCheckIcon aria-hidden />}>Signed catalogue entry</Status>
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-muted-foreground wrap-anywhere">
+          <span className="wrap-anywhere text-muted-foreground">
             <bdi>As published by {entry.provenance.publishedBy}</bdi> ·{" "}
             <a href={entry.sourceUrl} {...outside}>
               Source

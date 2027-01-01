@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react"
 import { Autocomplete } from "@base-ui/react/autocomplete"
 import { cn } from "cn"
 import { LayersIcon, PlusIcon, RadioIcon, SearchIcon, SettingsIcon } from "lucide-react"
@@ -18,7 +19,7 @@ const icons = {
   Loadouts: LayersIcon,
   Settings: SettingsIcon,
   Actions: PlusIcon,
-} satisfies Record<JumpSection, unknown>
+} satisfies Record<JumpSection, LucideIcon>
 
 /* Jump to: one field over the page. The first result is chosen while the player types, so Return is enough. */
 export function JumpPalette({
@@ -32,7 +33,7 @@ export function JumpPalette({
 }) {
   const [typed, setTyped] = useState("")
   const chosen = useRef<JumpItem | undefined>(undefined)
-  const { refreshing, rows } = useStore(launcher.servers)
+  const browser = useStore(launcher.servers)
   const { loadouts } = useStore(launcher.page)
   const mac = isMac(navigator.platform)
   const items = useMemo(
@@ -42,12 +43,12 @@ export function JumpPalette({
           servers: [...launcher.servers.list.servers.values()],
           recent: savedServers(launcher.servers, "recent"),
           loadouts,
-          refreshing,
+          refreshing: browser.refreshing,
           launchKeys: launchKeys(mac),
         },
         typed
       ),
-    [launcher, loadouts, mac, refreshing, rows, typed]
+    [browser, launcher, loadouts, mac, typed]
   )
   const sections = [...new Set(items.map(({ section }) => section))].map((value) => ({
     value,
@@ -70,7 +71,7 @@ export function JumpPalette({
         showCloseButton={false}
         className={cn(
           dialogPanel,
-          "glass jump-top z-60 flex w-160 translate-y-0 flex-col gap-0.5 rounded-window bg-glass p-2"
+          "jump-top z-60 flex w-160 translate-y-0 flex-col gap-0.5 rounded-window glass bg-glass p-2"
         )}
       >
         <DialogTitle className="sr-only">Jump to</DialogTitle>
@@ -112,7 +113,7 @@ export function JumpPalette({
               </span>
             )}
           </Autocomplete.Empty>
-          <Autocomplete.List aria-label="Results" className="jump-list flex flex-col gap-0.5 overflow-y-auto">
+          <Autocomplete.List aria-label="Results" className="flex flex-col gap-0.5 overflow-y-auto jump-list">
             {(section: (typeof sections)[number]) => (
               <Autocomplete.Group key={section.value} items={section.items} className="flex flex-col gap-0.5">
                 <Autocomplete.GroupLabel className="px-3 pbs-2 pbe-1 text-caption font-semibold text-tertiary">
@@ -147,7 +148,7 @@ export function JumpPalette({
             )}
           </Autocomplete.List>
         </Autocomplete.Root>
-        <div className="mbs-1.5 flex flex-wrap text-xs text-chip-text items-center gap-3.5 border-bs border-separator px-3 pbs-2.5 pbe-1.5">
+        <div className="mbs-1.5 flex flex-wrap items-center gap-3.5 border-bs border-separator px-3 pbs-2.5 pbe-1.5 text-xs text-chip-text">
           <span className="flex items-center gap-1.25">
             <KeyCap>↑</KeyCap>
             <KeyCap>↓</KeyCap>to move

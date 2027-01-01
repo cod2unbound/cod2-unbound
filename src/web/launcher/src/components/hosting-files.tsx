@@ -114,7 +114,7 @@ export function FilesSheet({
           <div className="flex flex-col items-center gap-2 rounded-crate border border-input bg-muted px-5 py-7.5 text-center">
             <LayersIcon aria-hidden className="size-7 text-tertiary" strokeWidth={1.3} />
             <span className="text-sm font-semibold text-heading">No maps or mods yet</span>
-            <span className="t-help max-w-95">
+            <span className="max-w-95 t-help">
               This server plays the stock maps. Add a map pack or a mod and its maps appear in Add Map.
             </span>
           </div>
@@ -152,7 +152,7 @@ export function FilesSheet({
             ))}
           </Group>
         )}
-        <span className="t-help px-1.5" role="status">
+        <span className="px-1.5 t-help" role="status">
           {state.copying
             ? "Copying…"
             : `${none ? "" : contentSummary(content).replace(" · ", ", ") + ". "}Added files are copied into this browser, for this server only. Your own files are never changed.`}

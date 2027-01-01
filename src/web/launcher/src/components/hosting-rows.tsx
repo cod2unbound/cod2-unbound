@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { TriangleAlertIcon } from "lucide-react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import type { HostedServer } from "@/core/hosted-server"
 import type { Hosting } from "@/lib/hosting"
@@ -21,9 +21,9 @@ export function WideRow({
   dimmed = false,
 }: {
   title: string
-  detail?: React.ReactNode
+  detail?: ReactNode
   detailId?: string
-  children?: React.ReactNode
+  children?: ReactNode
   dimmed?: boolean
 }) {
   return (
@@ -41,7 +41,7 @@ export function WideRow({
   )
 }
 
-export function Problem({ children }: { children: React.ReactNode }) {
+export function Problem({ children }: { children: ReactNode }) {
   return (
     <span role="alert" className="flex items-start gap-1.5 text-negative">
       <TriangleAlertIcon aria-hidden className="mbs-0.25 size-3.5 shrink-0" />

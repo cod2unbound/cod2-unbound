@@ -170,7 +170,7 @@ export function unpackLzma(
           if (distance > at) {
             throw new PackedError("The packed bytes point before their start")
           }
-          result[at] = result[at - distance]!
+          result[at] = result[at - distance]
           at++
           state = state < 7 ? 9 : 11
           continue
@@ -224,7 +224,7 @@ export function unpackLzma(
       at += length
     } else {
       for (const end = at + length; at < end; at++) {
-        result[at] = result[at - distance]!
+        result[at] = result[at - distance]
       }
     }
   }

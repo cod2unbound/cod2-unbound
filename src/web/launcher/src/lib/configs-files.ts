@@ -39,7 +39,7 @@ async function orNull<Value>(value: Promise<Value>): Promise<Value | null> {
   }
 }
 
-function split(path: string): { folder: string; name: string } {
+function split(path: string) {
   const at = path.lastIndexOf("/")
   return { folder: path.slice(0, Math.max(at, 0)), name: path.slice(at + 1) }
 }
@@ -52,7 +52,7 @@ async function writeFile(
   // The browser writes a copy and puts it in place on close, so a page that goes away leaves the old contents.
   const stream = await (await folder.getFileHandle(name, { create: true })).createWritable()
   try {
-    await stream.write(data instanceof Blob ? data : data.slice())
+    await stream.write(ArrayBuffer.isView(data) ? data.slice() : data)
     await stream.close()
   } catch (error) {
     await stream.abort().catch(() => undefined)

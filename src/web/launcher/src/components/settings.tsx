@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react"
 import { cn } from "cn"
 import {
   BugIcon,
@@ -19,7 +20,7 @@ import {
   XIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import type { Launcher } from "@/app-state"
 import { Choice } from "@/components/choice"
@@ -55,7 +56,7 @@ const icons = {
   updates: DownloadIcon,
   advanced: SlidersHorizontalIcon,
   about: InfoIcon,
-} satisfies Record<PaneName, unknown>
+} satisfies Record<PaneName, LucideIcon>
 
 /* Settings, opened over the page as a dialog: the Mac settings window's panes for a browser tab. Changes apply as
    they are made, as on the Mac. */
@@ -78,7 +79,7 @@ export function SettingsDialog({ launcher }: { launcher: Launcher }) {
         showCloseButton={false}
         className={cn(
           dialogPanel,
-          "block w-225 sm:max-w-dialog overflow-hidden rounded-(--radius-window) bg-background shadow-settings in-data-[theme=light]:shadow-settings-light"
+          "block w-225 overflow-hidden rounded-(--radius-window) bg-background shadow-settings in-data-[theme=light]:shadow-settings-light sm:max-w-dialog"
         )}
       >
         <SettingsBody
@@ -104,12 +105,21 @@ function SettingsBody({
   onClose: () => void
 }) {
   return (
-    <Tabs value={pane} onValueChange={(value) => onPane(value as PaneName)} className="max-h-dialog gap-0">
+    <Tabs
+      value={pane}
+      onValueChange={(value) => {
+        const found = settingsPanes.find(({ id }) => id === value)
+        if (found) {
+          onPane(found.id)
+        }
+      }}
+      className="gap-0 max-h-dialog"
+    >
       <div className="relative flex flex-col items-center gap-2.5 border-be border-separator px-4 pbs-4 pbe-3">
         <Button
           variant="icon"
           size="icon"
-          className="absolute inset-bs-2.5 inset-e-3"
+          className="absolute inset-e-3 inset-bs-2.5"
           aria-label="Close Settings"
           onClick={onClose}
         >
@@ -159,19 +169,25 @@ function SettingsBody({
 
 /** Saves a change of one setting and keeps the reason when this browser refuses it. */
 function useSave({ settings }: Launcher) {
+  const attempt = useRef(0)
   const [problem, setProblem] = useState("")
   return {
     problem: problem && (
-      <p role="alert" className="t-help m-0 px-1.5 text-negative">
+      <p role="alert" className="m-0 px-1.5 t-help text-negative">
         {problem}
       </p>
     ),
-    save(patch: Partial<typeof settings.preferences>, page: Partial<typeof settings.page> = {}) {
+    save: (patch: Partial<typeof settings.preferences>, page: Partial<typeof settings.page> = {}) => {
+      const current = ++attempt.current
       try {
         settings.save({ ...settings.preferences, ...patch }, undefined, { ...settings.page, ...page })
         setProblem("")
       } catch (error) {
-        void savingWords(error, "Couldn’t save this setting.").then(setProblem)
+        void savingWords(error, "Couldn’t save this setting.").then((message) => {
+          if (current === attempt.current) {
+            setProblem(message)
+          }
+        })
       }
     },
   }
@@ -233,7 +249,7 @@ function General({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
           </Row>
         </Group>
         {player.problem && (
-          <p role="alert" className="t-help px-1.5 pbs-2 text-negative">
+          <p role="alert" className="px-1.5 pbs-2 t-help text-negative">
             {player.problem}
           </p>
         )}
@@ -358,16 +374,18 @@ function ScreenPicture({ inTab, scale }: { inTab: boolean; scale: number }) {
           )}
         </span>
       </div>
-      <span className="t-help text-center">The screen this window is on</span>
+      <span className="text-center t-help">The screen this window is on</span>
     </div>
   )
 }
 
-/** The hint after a match that ran slowly: once, the next time Display is opened. Shown is seen, whatever is done then. */
-function useSlowHint({ settings, page }: Launcher): {
+type SlowHint = {
   readonly shown: boolean
   readonly dismiss: () => void
-} {
+}
+
+/** The hint after a match that ran slowly: once, the next time Display is opened. Shown is seen, whatever is done then. */
+function useSlowHint({ settings, page }: Launcher): SlowHint {
   const { match, settingsOpen } = useStore(page)
   const [open, setOpen] = useState(() => !settings.page.slowHintSeen)
   const shown = open && settingsOpen && match?.slow === true && settings.preferences.renderScale > slowScale
@@ -471,7 +489,7 @@ function Display({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
       />
       {problem || (
         <div className="flex items-center justify-between gap-3">
-          <span className="t-help flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5 t-help">
             <CheckIcon aria-hidden className="size-3.25" />
             Saved. Applies the next time the game starts.
           </span>
@@ -488,6 +506,7 @@ function Display({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
 }
 
 function Updates({ launcher }: { launcher: Launcher }) {
+  const { problem, save } = useSave(launcher)
   const page = useStore(launcher.page)
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
   const newer = page.revision === "newer"
@@ -534,7 +553,7 @@ function Updates({ launcher }: { launcher: Launcher }) {
           <Button
             size="md"
             disabled={page.revision === "checking"}
-            onClick={() => launcher.checkUpdate(true)}
+            onClick={() => void launcher.checkUpdate(true)}
           >
             Check Now
           </Button>
@@ -554,15 +573,11 @@ function Updates({ launcher }: { launcher: Launcher }) {
               className={switchLook}
               aria-label="Tell me when a newer version is ready"
               checked={pageSettings.newerNotice}
-              onCheckedChange={(value) =>
-                launcher.settings.save(launcher.settings.preferences, undefined, {
-                  ...launcher.settings.page,
-                  newerNotice: value,
-                })
-              }
+              onCheckedChange={(newerNotice) => save({}, { newerNotice })}
             />
           </Row>
         </Group>
+        {problem}
       </Section>
       <Section title="Game versions">
         <Group>
@@ -603,6 +618,13 @@ const builtOn = [
   { name: "Typefaces", what: "Big Shoulders Stencil and Courier Prime.", licence: "OFL-1.1" },
 ]
 
+const link = (href: string, icon: ReactNode, label: string) => (
+  <a className={buttonVariants({ size: "md" })} href={href} target="_blank" rel="noopener noreferrer">
+    {icon}
+    {label}
+  </a>
+)
+
 function About({ launcher }: { launcher: Launcher }) {
   const [copied, setCopied] = useState("")
   const [details] = useState(() => reportFacts(launcher))
@@ -622,12 +644,7 @@ function About({ launcher }: { launcher: Launcher }) {
         ? "Copied"
         : "Couldn’t Copy"
     )
-  const link = (href: string, icon: React.ReactNode, label: string) => (
-    <a className={buttonVariants({ size: "md" })} href={href} target="_blank" rel="noopener noreferrer">
-      {icon}
-      {label}
-    </a>
-  )
+
   return (
     <>
       <div className="flex items-center gap-5.5 px-1 pbs-1">
@@ -636,7 +653,7 @@ function About({ launcher }: { launcher: Launcher }) {
           <span className="stencil text-splash text-heading">CoD2 Unbound</span>
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">Version {details.version}, in your browser</span>
-            <Button size="sm" onClick={copy}>
+            <Button size="sm" onClick={() => void copy()}>
               <CopyIcon aria-hidden />
               {copied || "Copy Version Info"}
             </Button>
@@ -649,7 +666,7 @@ function About({ launcher }: { launcher: Launcher }) {
               {reportWords.action}
             </Button>
           </span>
-          <p className="t-sub m-0 max-w-130">
+          <p className="m-0 max-w-130 t-sub">
             Call of Duty 2 multiplayer, on every platform. Free and open source. You bring your own copy of
             the game.
           </p>
@@ -709,7 +726,7 @@ function About({ launcher }: { launcher: Launcher }) {
           ))}
         </Group>
       </Section>
-      <p className="t-help m-0 px-1.5">
+      <p className="m-0 px-1.5 t-help">
         Call of Duty is a registered trademark of Activision Publishing, Inc. CoD2 Unbound is a community
         project and is not affiliated with or endorsed by Activision. No game content is included.
       </p>

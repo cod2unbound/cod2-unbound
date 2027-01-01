@@ -1,11 +1,11 @@
 import { cva } from "class-variance-authority"
 import type { VariantProps } from "class-variance-authority"
 import { cn } from "cn"
-import type * as React from "react"
+import type { ComponentProps } from "react"
 
 /* A small outlined label: the edition on a server row, a mod name. */
 const badgeVariants = cva(
-  "inline-flex h-[18px] shrink-0 items-center rounded-key border px-[7px] text-[11px] font-semibold whitespace-nowrap",
+  "inline-flex h-4.5 shrink-0 items-center rounded-key border px-1.75 text-caption font-semibold whitespace-nowrap",
   {
     variants: {
       variant: {
@@ -23,7 +23,7 @@ function Badge({
   className,
   variant,
   ...props
-}: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+}: ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
   return <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />
 }
 

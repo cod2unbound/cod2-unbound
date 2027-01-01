@@ -1,8 +1,10 @@
+import { isHtmlElement } from "@/lib/targets.ts"
+import { lookup } from "../core/lookup.ts"
 import { Popover } from "@base-ui/react/popover"
 import { cn } from "cn"
 import { ChevronDownIcon, InfoIcon, KeyboardIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type * as React from "react"
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react"
 
 import { samePlace } from "@/components/configs-binds"
 import type { KeyChanger } from "@/components/configs-binds"
@@ -37,7 +39,7 @@ const fills: Readonly<Record<KeyRole, string>> = {
   unusable: "border-input key-hatched text-tertiary",
 }
 /** Widths in quarters of a letter key. The class names are written out so the style build finds them. */
-const spans: Readonly<Record<number, string>> = {
+const spans = {
   1: "col-span-1",
   3: "col-span-3",
   4: "col-span-4",
@@ -50,7 +52,7 @@ const spans: Readonly<Record<number, string>> = {
   16: "col-span-16",
   20: "col-span-20",
   26: "col-span-26",
-}
+} as const satisfies Readonly<Record<number, string>>
 const boards: Readonly<Record<KeyboardSize, string>> = {
   full: "w-220 grid-cols-keyboard-full",
   tkl: "w-177.5 grid-cols-keyboard-wide",
@@ -82,7 +84,7 @@ interface Props {
   mac: boolean
   /** The advanced bind a key runs, if it runs one. */
   chainNamed: (key: number) => { readonly id: string; readonly title: string } | null
-  children: React.ReactNode
+  children: ReactNode
 }
 
 const Swatch = ({ role }: { role: KeyRole }) => (
@@ -109,7 +111,7 @@ export function VisualBinds(props: Props) {
   }
   const key = (cap: Cap, half = false) => {
     if (cap.shape === "gap") {
-      return <span key={cap.code} className={spans[cap.width]} />
+      return <span key={cap.code} className={lookup(spans, cap.width)} />
     }
     const role = cap.unsure ? "free" : keyRole(bindings, cap.key)
     const action = role === "free" || role === "unusable" ? null : does(cap.key)
@@ -129,7 +131,7 @@ export function VisualBinds(props: Props) {
         onClick={() => view.set({ chosen: { key: cap.unsure ? null : cap.key, code: cap.code } })}
         className={cn(
           "flex min-h-0 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-key border px-1.5 py-1.25 text-caption leading-none font-semibold whitespace-nowrap -outline-offset-1 outline-brand hover:border-selection-stroke focus-visible:outline-3 aria-pressed:outline-2",
-          spans[cap.width],
+          lookup(spans, cap.width),
           "me-1",
           fills[role],
           cap.unsure && "border-dashed",
@@ -155,7 +157,7 @@ export function VisualBinds(props: Props) {
           </span>
         </div>
         <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
-          <div className="max-w-full overflow-x-auto p-1 -m-1">
+          <div className="-m-1 max-w-full overflow-x-auto p-1">
             <div
               ref={drawing}
               role="group"
@@ -172,7 +174,7 @@ export function VisualBinds(props: Props) {
                     "code" in cap ? (
                       key(cap)
                     ) : (
-                      <span key="arrows" className="me-1 col-span-4 grid h-full grid-rows-2 gap-1 *:me-0">
+                      <span key="arrows" className="col-span-4 me-1 grid h-full grid-rows-2 gap-1 *:me-0">
                         {key(cap[0], true)}
                         {key(cap[1], true)}
                       </span>
@@ -210,18 +212,20 @@ export function VisualBinds(props: Props) {
   )
 }
 
+const middle = (element: Element) => {
+  const { left, top, width, height } = element.getBoundingClientRect()
+  return [left + width / 2, top + height / 2] as const
+}
+
 /** Arrow keys go to the nearest key in their direction. */
-function moveFocus(event: React.KeyboardEvent, board: HTMLElement | null) {
+function moveFocus(event: ReactKeyboardEvent, board: HTMLElement | null) {
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
-  const from = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-key]") : null
+  const from = isHtmlElement(event.target) ? event.target.closest<HTMLElement>("[data-key]") : null
   if (!step || !from || !board) {
     return
   }
   event.preventDefault()
-  const middle = (element: Element) => {
-    const { left, top, width, height } = element.getBoundingClientRect()
-    return [left + width / 2, top + height / 2] as const
-  }
+
   const [x, y] = middle(from)
   const [stepX = 0, stepY = 0] = step
   const near = [...board.querySelectorAll<HTMLElement>("[data-key]")]
@@ -251,7 +255,7 @@ function KeyboardPopover({ keyboard, onTry }: { keyboard: KeyboardStore; onTry: 
           <Popover.Popup className={cn(popover, "w-100")}>
             <div className="flex flex-col gap-0.5 px-1 pbs-0.5">
               <Popover.Title className="m-0 text-intro font-panel text-heading">Your keyboard</Popover.Title>
-              <Popover.Description className="t-help m-0">
+              <Popover.Description className="m-0 t-help">
                 Choose what yours looks like, so the drawing matches.
               </Popover.Description>
             </div>
@@ -292,7 +296,7 @@ function KeyboardPopover({ keyboard, onTry }: { keyboard: KeyboardStore; onTry: 
                 />
               </Row>
             </Group>
-            <p className="t-help m-0 px-1">
+            <p className="m-0 px-1 t-help">
               A web page isn’t told which keyboard you have. Some browsers say the layout; the shape and size
               are a guess until you press a few keys.
             </p>
@@ -389,7 +393,7 @@ function Pointer({
                     />
                   </Row>
                 </Group>
-                <p className="t-help m-0 px-1">
+                <p className="m-0 px-1 t-help">
                   Your mouse’s DPI isn’t shared with a web page, so mouse speed uses the number you enter
                   here.
                 </p>
@@ -405,12 +409,12 @@ function Pointer({
       <div className="flex items-start gap-4">
         {!trackpad && (
           <div aria-hidden className="relative h-37 w-23 shrink-0 max-xl:hidden">
-            <div className="absolute inset-y-0 inset-s-1.5 inset-e-0 overflow-hidden border border-button-stroke bg-sunken mouse-shape">
-              <span className={cn("absolute inset-bs-0 inset-s-0 h-15 w-1/2 border-e", fill(200))} />
-              <span className={cn("absolute inset-bs-0 inset-e-0 h-15 w-1/2", fill(201))} />
+            <div className="absolute inset-y-0 inset-s-1.5 inset-e-0 overflow-hidden mouse-shape border border-button-stroke bg-sunken">
+              <span className={cn("absolute inset-s-0 inset-bs-0 h-15 w-1/2 border-e", fill(200))} />
+              <span className={cn("absolute inset-e-0 inset-bs-0 h-15 w-1/2", fill(201))} />
               <span
                 className={cn(
-                  "absolute inset-bs-4 inset-s-1/2 h-6.5 w-3 -translate-x-1/2 rounded-key border ring-2 ring-card",
+                  "absolute inset-s-1/2 inset-bs-4 h-6.5 w-3 -translate-x-1/2 rounded-key border ring-2 ring-card",
                   fill(202)
                 )}
               />
@@ -431,7 +435,7 @@ function Pointer({
               aria-pressed={chosen.key === key}
               onClick={() => view.set({ chosen: { key, code: null } })}
               className={cn(
-                "flex min-h-6 cursor-pointer items-center gap-3 rounded-banner border border-transparent bg-transparent px-2.5 text-start text-control text-foreground outline-none hover:row-tones hover:bg-hover focus-visible:outline-3 focus-visible:outline-ring/75 aria-pressed:border-selection-stroke aria-pressed:bg-selection aria-pressed:row-tones",
+                "flex min-h-6 cursor-pointer items-center gap-3 rounded-banner border border-transparent bg-transparent px-2.5 text-start text-control text-foreground outline-none hover:bg-hover hover:row-tones focus-visible:outline-3 focus-visible:outline-ring/75 aria-pressed:border-selection-stroke aria-pressed:bg-selection aria-pressed:row-tones",
                 trackpad ? "py-1.5" : "py-0.5"
               )}
             >
@@ -448,7 +452,7 @@ function Pointer({
         </div>
       </div>
       {trackpad ? (
-        <p className="t-help m-0 px-1">If a light tap doesn’t fire, press the trackpad until it clicks.</p>
+        <p className="m-0 px-1 t-help">If a light tap doesn’t fire, press the trackpad until it clicks.</p>
       ) : (
         <>
           <Banner icon={<InfoIcon aria-hidden />}>
@@ -556,13 +560,13 @@ function Chosen({
           </span>
         </div>
       </div>
-      <p className="t-sub m-0">
+      <p className="m-0 t-sub">
         {detail}
         {own && " It is the game’s own key: your loadout doesn’t name it yet."}
       </p>
       {same.length > 0 && !reserved && (
         <div className="flex items-center gap-3">
-          <span className="t-label w-33 shrink-0">Keys that do this</span>
+          <span className="w-33 shrink-0 t-label">Keys that do this</span>
           <span className="flex flex-wrap gap-2">
             {same.map((other) => (
               <KeyCap key={other}>{keyName(other, mac)}</KeyCap>
@@ -572,15 +576,15 @@ function Chosen({
       )}
       {entry && !own && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="t-label w-33 shrink-0">In the config file</span>
+          <span className="w-33 shrink-0 t-label">In the config file</span>
           <code className="min-w-0 flex-1 basis-40 rounded-well border border-input bg-sunken px-3 py-2 font-mono text-xs wrap-anywhere text-address select-text">
-            bind {keySpelling(entry.key).toUpperCase()} "{entry.text}"
+            bind {keySpelling(entry.key).toUpperCase()} &quot;{entry.text}&quot;
           </code>
         </div>
       )}
       {usable && chain ? (
         <>
-          <p className="t-sub m-0">An advanced bind made here. Its steps are edited in List.</p>
+          <p className="m-0 t-sub">An advanced bind made here. Its steps are edited in List.</p>
           <Button
             size="md"
             className="self-start"

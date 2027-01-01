@@ -2,6 +2,7 @@
 // field a set list of values, so nothing a player types, and no server, can be in one. The desktop launchers send the
 // same events under the same names; what a page doesn't have isn't here.
 
+import { hasKey, lookup } from "../core/lookup.ts"
 import { renderScales } from "./render-scale.ts"
 
 const games = ["CoD2x", "Original 1.3"] as const
@@ -123,7 +124,6 @@ type ValueOf<Rule> =
           ? UsageSetting
           : UsageValue
 /** A server's game version and a setting's value can be unknown. */
-type Optional = "value" | (string & {})
 export type UsageFields<Name extends UsageName> = Name extends "server joined" | "setting changed"
   ? { readonly [Field in keyof Vocabulary[Name]]?: ValueOf<Vocabulary[Name][Field]> }
   : { readonly [Field in keyof Vocabulary[Name]]: ValueOf<Vocabulary[Name][Field]> }
@@ -134,24 +134,22 @@ export type ScreenName = UsageFields<"screen opened">["screen"]
 const has = (list: ReadonlyArray<string | number>, value: unknown): boolean =>
   (typeof value === "string" || typeof value === "number") && list.includes(value)
 
-function fits(rule: unknown, value: unknown, fields: Readonly<Record<string, unknown>>): boolean {
+type FieldRule = ReadonlyArray<string | number> | RegExp | "count" | "setting" | "value"
+
+function fits(rule: FieldRule, value: unknown, setting: unknown): boolean {
   if (Array.isArray(rule)) {
     return has(rule, value)
   }
-  if (rule instanceof RegExp) {
+  if (typeof rule === "object" && "test" in rule) {
     return typeof value === "string" && rule.test(value)
   }
   if (rule === "count") {
     return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
   }
-  const settings: Readonly<Record<string, ReadonlyArray<string | number> | "switch" | null>> = settingValues
   if (rule === "setting") {
-    return typeof value === "string" && Object.hasOwn(settings, value)
+    return typeof value === "string" && hasKey(settingValues, value)
   }
-  const choices =
-    typeof fields.setting === "string" && Object.hasOwn(settings, fields.setting)
-      ? settings[fields.setting]
-      : null
+  const choices = typeof setting === "string" ? lookup(settingValues, setting) : null
   return choices === "switch" ? typeof value === "boolean" : Array.isArray(choices) && has(choices, value)
 }
 
@@ -164,17 +162,19 @@ const needed: Readonly<Partial<Record<UsageName, ReadonlyArray<string>>>> = {
 export function isUsageEvent(name: unknown, fields: unknown): boolean {
   if (
     typeof name !== "string" ||
-    !Object.hasOwn(vocabulary, name) ||
+    !hasKey(vocabulary, name) ||
     typeof fields !== "object" ||
     fields === null
   ) {
     return false
   }
-  const rules: Readonly<Record<string, unknown>> = vocabulary[name as UsageName]
+  const rules: Readonly<Record<string, FieldRule>> = vocabulary[name]
+  const setting: unknown =
+    "setting" in fields && Object.hasOwn(fields, "setting") ? fields.setting : undefined
   const given = Object.entries(fields)
   return (
-    (needed[name as UsageName] ?? Object.keys(rules)).every((field) => Object.hasOwn(fields, field)) &&
-    given.every(([field, value]) => Object.hasOwn(rules, field) && fits(rules[field], value, { ...fields }))
+    (needed[name] ?? Object.keys(rules)).every((field) => Object.hasOwn(fields, field)) &&
+    given.every(([field, value]) => Object.hasOwn(rules, field) && fits(rules[field], value, setting))
   )
 }
 
@@ -195,7 +195,7 @@ export const usageVersion = (version: string): string =>
   /^v?(\d{1,5}\.\d{1,5}\.\d{1,5})(?:\+.*)?$/.exec(version)?.[1] ?? "unknown"
 
 /** The facts as they may be sent: whatever doesn't look as it should is "unknown". */
-export const usageFacts = (facts: Partial<Record<keyof UsageFacts, unknown>>): UsageFacts => ({
+export const usageFacts = (facts: Partial<UsageFacts>): UsageFacts => ({
   app: usageVersion(String(facts.app)),
   browser:
     /^(?:Edge|Opera|Firefox|Brave|Chrome|Safari) \d{1,4}(?:\.\d{1,4})?$/.exec(String(facts.browser))?.[0] ??

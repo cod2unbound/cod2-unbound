@@ -43,6 +43,9 @@ function correction(data: ReadonlyArray<number>, count: number): Array<number> {
   return rest.slice(data.length)
 }
 
+const woven = (rows: ReadonlyArray<Array<number>>): Array<number> =>
+  rows[0].flatMap((_, column) => rows.map((row) => row[column]))
+
 /** The data with its length in front, filled up, cut into blocks and woven together with their corrections. */
 function codewords(text: Uint8Array, { correction: count, blocks }: (typeof shapes)[number]): Array<number> {
   const room = blocks.reduce((sum: number, size) => sum + size, 0)
@@ -64,8 +67,7 @@ function codewords(text: Uint8Array, { correction: count, blocks }: (typeof shap
   let from = 0
   const parts = blocks.map((size) => data.slice(from, (from += size)))
   const corrections = parts.map((part) => correction(part, count))
-  const woven = (rows: ReadonlyArray<Array<number>>): Array<number> =>
-    rows[0].flatMap((_, column) => rows.map((row) => row[column]))
+
   return [...woven(parts), ...woven(corrections)]
 }
 

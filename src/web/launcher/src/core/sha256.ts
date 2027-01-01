@@ -38,16 +38,7 @@ export function sha256(input: Uint8Array): Uint8Array {
       const mixLate = rotate(late, 17) ^ rotate(late, 19) ^ (late >>> 10)
       words[index] = words[index - 16] + mixEarly + words[index - 7] + mixLate
     }
-    let [a, b, c, d, e, f, g, h] = state as unknown as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ]
+    let [a, b, c, d, e, f, g, h] = state
     for (let index = 0; index < 64; index++) {
       const choice = (e & f) ^ (~e & g)
       const first =

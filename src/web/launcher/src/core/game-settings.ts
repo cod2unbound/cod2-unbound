@@ -156,7 +156,7 @@ const standardSizes: ReadonlyArray<DisplaySize> = [
   [3840, 2160],
   [5120, 2880],
   [6016, 3384],
-].map(([width, height]) => ({ width: width, height: height }))
+].map(([width, height]) => ({ width, height }))
 
 const fits = (size: DisplaySize, within: DisplaySize): boolean =>
   size.width <= within.width && size.height <= within.height

@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react"
 import { cn } from "cn"
 import {
   CircleQuestionMarkIcon,
@@ -31,7 +32,7 @@ const icons = {
   servers: RadioIcon,
   library: FilmIcon,
   configs: LayersIcon,
-} satisfies Record<PageName, unknown>
+} satisfies Record<PageName, LucideIcon>
 
 /* The bar on every page: the logo at the left, one centred switch with everything a player can go to, and at the right
    the line about a newer version, Jump to and Help. Settings opens over the page and is marked while it is open. In a
@@ -57,15 +58,15 @@ export function TopBar({
   const item =
     "flex h-9 items-center gap-2 rounded-capsule px-4.5 text-control font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-highlight aria-pressed:bg-button-hover aria-pressed:text-heading max-xl:px-3.25 [&_svg]:size-4"
   return (
-    <header className="relative z-10 flex h-21 items-center gap-3 pe-6 ps-8 max-xl:ps-6">
+    <header className="relative z-10 flex h-21 items-center gap-3 ps-8 pe-6 max-xl:ps-6">
       <a href="#home" aria-label="CoD2 Unbound, Home" className="flex items-center gap-3 pe-3 no-underline">
         <img src="mark.svg" width={40} height={40} alt="" className="block" />
-        <img src="wordmark.svg" alt="" className="block h-4.25 max-xl:hidden in-data-[theme=light]:hidden" />
+        <img src="wordmark.svg" alt="" className="block h-4.25 in-data-[theme=light]:hidden max-xl:hidden" />
         <img src="wordmark-ink.svg" alt="" className="hidden h-4.25 xl:in-data-[theme=light]:block" />
       </a>
       <nav
         aria-label="Pages"
-        className="glass absolute inset-bs-5 inset-s-1/2 flex h-11 -translate-x-1/2 items-center gap-0.5 rounded-capsule px-1"
+        className="absolute inset-s-1/2 inset-bs-5 flex h-11 -translate-x-1/2 items-center gap-0.5 rounded-capsule glass px-1"
       >
         {pages.map((page) => {
           const Icon = icons[page]
@@ -96,16 +97,22 @@ export function TopBar({
       {newer && (
         <div
           role="status"
-          className="glass flex h-11 max-lg:hidden items-center gap-3 rounded-capsule pe-1 ps-4 max-news:gap-2 max-news:ps-3"
+          className="flex h-11 items-center gap-3 rounded-capsule glass ps-4 pe-1 max-news:gap-2 max-news:ps-3 max-lg:hidden"
         >
           <RefreshCwIcon aria-hidden className="size-4 text-brand" />
           <span className="text-control max-news:sr-only">A new version is ready</span>
           <Button
             size="md"
-            onClick={async () => {
-              if (!reloadAsk || (await confirm(reloadAsk))) {
+            onClick={() => {
+              if (!reloadAsk) {
                 onReload()
+                return
               }
+              void confirm(reloadAsk).then((accepted) => {
+                if (accepted) {
+                  onReload()
+                }
+              })
             }}
           >
             Reload
@@ -115,7 +122,7 @@ export function TopBar({
       <div
         role="group"
         aria-label="Search and help"
-        className="glass flex h-11 items-center gap-0.5 rounded-capsule px-1"
+        className="flex h-11 items-center gap-0.5 rounded-capsule glass px-1"
       >
         {newer && (
           <Button

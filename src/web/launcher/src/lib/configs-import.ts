@@ -67,7 +67,7 @@ interface ImportPlan {
   readonly platform?: ConfigImportPlatform
   /** The setup of the public list that this is. */
   readonly setup?: string
-  load(): Promise<ConfigImportBundle>
+  load(this: void): Promise<ConfigImportBundle>
 }
 
 const emptyLink: LinkStep = { text: "", phase: "asking", problem: null }

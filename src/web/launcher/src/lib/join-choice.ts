@@ -29,10 +29,12 @@ interface ChoiceEnvironment extends HomeEnvironment {
   readonly GameLaunch: Pick<typeof GameLaunch, "launch" | "launchOptions">
 }
 
+type JoinChoiceState = { readonly choice: JoinChoice | null }
+
 export class JoinChoices {
   readonly #env: ChoiceEnvironment
   readonly #listeners = new Set<() => void>()
-  state: { readonly choice: JoinChoice | null } = { choice: null }
+  state: JoinChoiceState = { choice: null }
   /** A start is on its way, so what it plays with has to stay. */
   starting = false
 

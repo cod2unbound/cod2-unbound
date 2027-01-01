@@ -58,13 +58,14 @@ export const reportLines = (facts: ReportFacts): Array<string> => [
   `Graphics: ${facts.graphics} · Picture: ${facts.window}`,
 ]
 
+const tidy = (text: string): string =>
+  text
+    .replaceAll(/[^\p{L}\p{N} .,()×·+/-]/gu, " ")
+    .trim()
+    .slice(0, 80)
+
 /** The details as the report form sends them, each one a line the player can leave out. */
 export function formFacts(facts: ReportFacts): Readonly<Record<ReportFactName, string>> {
-  const tidy = (text: string): string =>
-    text
-      .replaceAll(/[^\p{L}\p{N} .,()×·+/-]/gu, " ")
-      .trim()
-      .slice(0, 80)
   return {
     app: tidy(`${facts.version}, in the browser`),
     games: tidy(facts.editions.join(" · ")),

@@ -91,12 +91,14 @@ export function colourRuns(name: string) {
   return runs
 }
 
+const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+
 /** The day something happened, as Home and Connect to Address write it. */
 export function dayOf(time?: number) {
   if (!time) {
     return undefined
   }
-  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+
   const days = Math.round((day(new Date()) - day(new Date(time))) / 86_400_000)
   if (days === 0) {
     return "Today"

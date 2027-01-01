@@ -82,7 +82,7 @@ export class Configs {
   #saved: ConfigProfileRead | null = null
   #pending: Array<ConfigEditor> = []
   #undo: Array<Undo> = []
-  #queue: Promise<unknown> = Promise.resolve()
+  #queue: Promise<void> = Promise.resolve()
   #wanted: string | null = null
   #clock = 0
 
@@ -118,12 +118,12 @@ export class Configs {
   }
 
   /** Resolves when everything asked for so far is done. */
-  settled(): Promise<unknown> {
+  settled(): Promise<void> {
     return this.#queue
   }
 
   /** Reads the loadouts. `catalog` lets it note what the game itself saved since the last visit. */
-  open(id: string | null, catalog: ConfigCatalog | null = null): Promise<unknown> {
+  open(id: string | null, catalog: ConfigCatalog | null = null): Promise<void | null> {
     return this.#run(
       "Couldn’t read your loadouts",
       async () => {
@@ -143,14 +143,14 @@ export class Configs {
   }
 
   /** Reads again what another tab or the game may have changed. */
-  refresh(): Promise<unknown> {
+  refresh(): Promise<void | null> {
     return this.#run("Couldn’t read your loadouts", async () => {
       await this.#list()
       await this.#show(this.state.current?.profile.id ?? null)
     })
   }
 
-  setDialect(dialect: ConfigDialect): Promise<unknown> {
+  setDialect(dialect: ConfigDialect): Promise<void | null> {
     if (dialect === this.dialect) {
       return Promise.resolve()
     }
@@ -161,7 +161,7 @@ export class Configs {
     })
   }
 
-  show(id: string | null): Promise<unknown> {
+  show(id: string | null): Promise<void | null> {
     if (id !== null && id === this.#wanted) {
       return this.#queue
     }
@@ -173,7 +173,7 @@ export class Configs {
     return this.#store.read(id)
   }
 
-  use(id: string): Promise<unknown> {
+  use(id: string): Promise<void | null> {
     return this.#run("Couldn’t choose this loadout", async () => {
       await this.#store.select(id, (await this.#store.selection()).bytes)
       await this.#list()
@@ -210,7 +210,7 @@ export class Configs {
     return this.create(copyName(source?.displayName ?? id, names), id)
   }
 
-  rename(id: string, name: string): Promise<unknown> {
+  rename(id: string, name: string): Promise<void | null> {
     return this.#run("Couldn’t rename this loadout", async () => {
       const displayName = this.#checkedName(name, id)
       const { document, metadata, version } = await this.#store.read(id)
@@ -233,7 +233,7 @@ export class Configs {
   }
 
   /** Removes a loadout. Undo brings it back until the page is closed. */
-  remove(id: string): Promise<unknown> {
+  remove(id: string): Promise<void | null> {
     return this.#run("Couldn’t delete this loadout", async () => {
       const { version, metadata } = await this.#store.read(id)
       const profile = await this.#store.remove(id, version)
@@ -247,7 +247,7 @@ export class Configs {
   }
 
   /** Changes the loadout on the page. The editor may run twice: on what is shown and on what is saved. */
-  edit(summary: string, editor: ConfigEditor, source: ConfigHistorySource = "you"): Promise<unknown> {
+  edit(summary: string, editor: ConfigEditor, source: ConfigHistorySource = "you"): Promise<void | null> {
     const id = this.state.current?.profile.id
     if (id === undefined) {
       return Promise.resolve()
@@ -318,11 +318,14 @@ export class Configs {
       })
       return receipt
     })
-    this.#queue = result.catch(() => null)
+    this.#queue = result.then(
+      () => undefined,
+      () => undefined
+    )
     return result
   }
 
-  restore(entry: ConfigHistoryEntry, revision: "before" | "after" = "after"): Promise<unknown> {
+  restore(entry: ConfigHistoryEntry, revision: "before" | "after" = "after"): Promise<void | null> {
     return this.#run("Couldn’t restore this snapshot", async () => {
       if (!this.#saved) {
         return
@@ -337,7 +340,7 @@ export class Configs {
     })
   }
 
-  saveSnapshot(): Promise<unknown> {
+  saveSnapshot(): Promise<void | null> {
     return this.#run("Couldn’t save a snapshot", async () => {
       if (!this.#saved) {
         return
@@ -352,7 +355,7 @@ export class Configs {
   }
 
   /** Takes back the last change of this visit. */
-  undo(): Promise<unknown> {
+  undo(): Promise<void | null> {
     return this.#run("Couldn’t undo", async () => {
       const last = this.#undo.pop()
       if (!last) {
@@ -507,7 +510,7 @@ export class Configs {
         return null
       }
     })
-    this.#queue = result
+    this.#queue = result.then(() => undefined)
     return result
   }
 
