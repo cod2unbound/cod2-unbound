@@ -62,11 +62,7 @@ int SpCompleteStage(const SpInstall *game, const char *home, SpProfile *profile,
     if (!SpCanContinue(profile) || stage >= SP_STAGES || skill > 3) return 0;
     const SpOrder *order = &game->stages.order;
     SpProgress p = profile->progress;
-    p.skill = skill;
-    if (!SpNext(order, &p, order->stages[stage].name)) return 0;
-    if (strcmp(target, "-") && strcmp(target, order->stages[p.stage].name) &&
-        !(p.stage == SP_VICTORY && !strcmp(target, "credits")) &&
-        !(p.finished && !strcmp(target, "training"))) return 0;
+    if (!SpAdvanceProgress(order, &p, order->stages[stage].name, target, skill)) return 0;
     return Publish(game, home, profile, &p);
 }
 
@@ -97,7 +93,7 @@ int SpPacket(SpBuffer *out, const SpInstall *game, const SpProfile *p,
         SpBytes(out, game->stock.identity, SP_CONTENT_BYTES);
         if (!credits) {
             unsigned char settings[SP_SETTINGS];
-            SpSettings(settings, stages, &p->progress, &game->menu);
+            SpSettings(settings, &stages->order, &p->progress, stages->pages, game->menu.prompts);
             SpBytes(out, settings, sizeof(settings));
         }
     }

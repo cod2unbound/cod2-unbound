@@ -230,24 +230,6 @@ int SpButton(const SpChoices *menu, int stage, int includeBriefing)
     return -1;
 }
 
-void SpSettings(unsigned char *out, const SpStages *stages, const SpProgress *p, const SpChoices *menu)
-{
-    unsigned char best[SP_CHAPTERS];
-    memset(best, 5, sizeof(best));
-    memset(out, 0, SP_CHAPTERS);
-    memset(out + SP_CHAPTERS, '0', 5*SP_CHAPTERS);
-    for (unsigned i = 0; i < SP_VICTORY; ++i) {
-        unsigned level = stages->order.stages[i].level, page = stages->pages[i]-1;
-        if (!level) continue;
-        out[SP_CHAPTERS + 5*page + level-1] += p->best[i];
-        if (SpUnlocked(&stages->order, p, i)) out[page] = level;
-        if (best[page] > p->best[i]) best[page] = p->best[i];
-    }
-    for (unsigned i = 0; i < SP_CHAPTERS; ++i)
-        if (best[i] && best[i] <= 4) out[i] = best[i]+9;
-    memcpy(out + 6*SP_CHAPTERS, menu->prompts, sizeof(menu->prompts));
-}
-
 void SpMenuRows(SpBuffer *out, const SpStages *stages, const SpProgress *p,
                 const SpChoices *menu, int present)
 {

@@ -14,7 +14,7 @@ int main(int argc, char **argv)
         SpBuffer rows = {0};
         unsigned char settings[SP_SETTINGS];
         SpMenuRows(&rows, &stages, &p, &menu, n != 0);
-        SpSettings(settings, &stages, &p, &menu);
+        SpSettings(settings, &stages.order, &p, stages.pages, menu.prompts);
         if (rows.failed || fwrite(rows.data, 1, rows.size, stdout) != rows.size ||
             fwrite(settings, 1, sizeof(settings), stdout) != sizeof(settings)) ok = 0;
         SpClear(&rows);
