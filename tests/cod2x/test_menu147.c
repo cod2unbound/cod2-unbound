@@ -816,6 +816,45 @@ static void testRecordings(void)
     UI_Cod2xRecordingSelect(1);
     UI_Cod2xRecordingCommand(dc, "play", "");
     assert(!strcmp(playback, moved));
+    /* A recording in the player's game data stays available to watch, never to change. */
+    dvar_t installed = {0};
+    char root[1024], source[1024];
+    snprintf(root, sizeof(root), "%s/installed", testRoot.current.string);
+    assert(!mkdir(root, 0700));
+    installed.current.string = root;
+    fs_basepath = &installed;
+    snprintf(dir, sizeof(dir), "%s/main", root);
+    assert(!mkdir(dir, 0700));
+    strcat(dir, "/demos");
+    assert(!mkdir(dir, 0700));
+    snprintf(source, sizeof(source), "%s/base_recording.dm_1", dir);
+    f = fopen(source, "wb");
+    assert(f && fputs("a", f) >= 0 && !fclose(f));
+    Dvar_SetFromStringByName("ui_demoBrowserFilterText", "base_recording");
+    UI_Cod2xRecordingCommand(dc, "refresh", "");
+    assert(UI_Cod2xRecordingCount() == 1);
+    for (int i = 0; i < 2; ++i) {
+        UI_Cod2xRecordingSelect(0);
+        UI_Cod2xRecordingCommand(dc, i ? "delete" : "rename", "");
+        Dvar_SetFromStringByName("ui_demoBrowserName", "changed");
+        UI_Cod2xRecordingCommand(dc, i ? "yes" : "rename_ok", "");
+        checkProfileFile(source, "a");
+        assert(Menu_GetFocused(dc) != base);
+        Menus_Close(dc, Menu_GetFocused(dc));
+    }
+    fs_basepath = &testRoot;
+    const char *realHome = testRoot.current.string;
+    snprintf(alias, sizeof(alias), "%s/linked_home", realHome);
+    assert(!symlink(realHome, alias));
+    testRoot.current.string = alias;
+    Dvar_SetFromStringByName("ui_demoBrowserFilterText", "a; quit");
+    UI_Cod2xRecordingCommand(dc, "refresh", "");
+    assert(UI_Cod2xRecordingCount() == 2);
+    UI_Cod2xRecordingSelect(1);
+    UI_Cod2xRecordingCommand(dc, "play", "");
+    assert(!strncmp(playback, alias, strlen(alias)));
+    testRoot.current.string = realHome;
+    assert(!unlink(alias));
     Menus_Close(dc, base);
     puts("PASS recordings, filter, selection, play, links, rename, stale confirmation and delete");
 }
