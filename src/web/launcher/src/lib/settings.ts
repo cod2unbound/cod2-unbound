@@ -24,7 +24,7 @@ export interface PageSettings {
 type Choices = { preferences: LaunchPreferences; page: PageSettings }
 
 interface SettingsEnvironment {
-  GameLaunch: Pick<typeof GameLaunch, "scope" | "settings">
+  GameLaunch: Pick<typeof GameLaunch, "scope" | "settings" | "launchOptions">
   GameConfig: Pick<typeof GameConfig, "pending">
   localStorage: Pick<Storage, "getItem" | "setItem">
   matchMedia?: typeof matchMedia
@@ -191,6 +191,30 @@ export class LauncherSettings {
     this.page = this.pageSettings(page)
     this.saved?.(before, { preferences: this.preferences, page: this.page })
     this.emit()
+  }
+
+  optionProblem(text: string): string {
+    try {
+      this.env.GameLaunch.launchOptions(text)
+      return ""
+    } catch (error) {
+      return error && typeof error === "object" && "message" in error && typeof error.message === "string"
+        ? error.message
+        : "The game can’t take these options."
+    }
+  }
+
+  saveOptions(extraOptions: string): string {
+    const problem = this.optionProblem(extraOptions)
+    if (problem || extraOptions === this.preferences.extraOptions) {
+      return problem
+    }
+    try {
+      this.save({ ...this.preferences, extraOptions })
+      return ""
+    } catch {
+      return "Couldn’t save your launch options. Check your browser storage and try again."
+    }
   }
 
   /* The theme the page shows for a choice: the system's, or the one picked. */

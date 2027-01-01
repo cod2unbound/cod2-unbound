@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { useEffect, useId, useState } from "react"
+import { useId, useState } from "react"
 
 import type { Launcher } from "@/app-state"
 import { useConfirm } from "@/components/confirm"
@@ -114,29 +114,14 @@ function Logs({ onProblem }: { onProblem: (problem: string) => void }) {
 /* One option a line. What the game can't take is said while it is typed, and the last lines it could take stay. */
 function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
   const saved = useStore(settings, () => settings.preferences.extraOptions)
-  const [text, setText] = useState(saved)
-  const [problem, setProblem] = useState("")
+  const [draft, setDraft] = useState({ saved, text: saved, problem: "" })
   const help = useId()
-  useEffect(() => {
-    setText(saved)
-    setProblem("")
-  }, [saved])
-  const change = (next: string) => {
-    setText(next)
-    try {
-      GameLaunch.launchOptions(next)
-      setProblem("")
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : "The game can’t take these options.")
-    }
+  if (draft.saved !== saved) {
+    setDraft({ saved, text: saved, problem: "" })
   }
-  const save = (next: string) => {
-    try {
-      settings.save({ ...settings.preferences, extraOptions: next })
-    } catch {
-      /* The line under the field says why. */
-    }
-  }
+  const { text, problem } = draft
+  const change = (next: string) => setDraft({ saved, text: next, problem: settings.optionProblem(next) })
+  const save = (next: string) => setDraft({ saved, text: next, problem: settings.saveOptions(next) })
   return (
     <Section title="Extra launch options">
       <div className="flex flex-col gap-2.5 rounded-panel border bg-card px-4 py-3.5">
@@ -159,7 +144,7 @@ function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
           <span id={help} className="t-help">
             {problem ? (
               <span role="alert" className="text-negative">
-                {problem} Your last valid options still apply.
+                {problem} Your last saved options still apply.
               </span>
             ) : (
               "Passed to the game when it starts, one per line. For experts: a wrong option can stop the game from starting."
@@ -168,7 +153,6 @@ function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
           <Button
             disabled={text === ""}
             onClick={() => {
-              change("")
               save("")
             }}
           >

@@ -1038,3 +1038,21 @@ test('blocked file helpers leave the Game Data check with an answer', async t =>
   assert.equal(result.state, 'bad');
   assert.match(result.text, /Could not verify/);
 });
+
+test('extra launch options distinguish an invalid edit from a refused save and retry on blur', () => {
+  const {settings, env, data, key} = page({saved: {extraOptions: 'cg_fov 75'}});
+  const write = env.localStorage.setItem;
+  let attempts = 0;
+  env.localStorage.setItem = () => { attempts++; throw new DOMException('Full', 'QuotaExceededError'); };
+  assert.match(settings.saveOptions('bad'), /per line/);
+  assert.equal(attempts, 0);
+  assert.match(settings.saveOptions('cg_fov 80'), /Couldn.t save/);
+  assert.equal(attempts, 1);
+  assert.equal(settings.preferences.extraOptions, 'cg_fov 75');
+  assert.equal(JSON.parse(data.get(key)).extraOptions, 'cg_fov 75');
+  env.localStorage.setItem = write;
+  assert.equal(settings.saveOptions('cg_fov 80'), '');
+  assert.equal(JSON.parse(data.get(key)).extraOptions, 'cg_fov 80');
+  assert.equal(settings.saveOptions(''), '');
+  assert.equal(JSON.parse(data.get(key)).extraOptions, '');
+});
