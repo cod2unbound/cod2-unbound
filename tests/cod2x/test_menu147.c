@@ -302,6 +302,7 @@ void CIN_SetExtents(int handle, int x, int y, int w, int h) { (void)handle; (voi
 const char *CL_GetConfigString(int index) { (void)index; return ""; }
 int SEH_GetCurrentLanguage(void) { return 0; }
 const char *SEH_StringEd_GetString(const char *key) { return key; }
+const char *SEH_LocalizeTextMessage(const char *text, const char *type, msgLocErrType_t err) { return text; }
 const char *UI_SafeTranslateString(const char *key) { return key; }
 void AngleVectors(const vec_t *a, vec_t *f, vec_t *r, vec_t *u) { (void)a; (void)f; (void)r; (void)u; }
 char Com_GetDecimalDelimiter(void) { return ','; }

@@ -56,6 +56,8 @@ src/PC/ui_mp/ui_cod2x_controls147.inc
 src/PC/ui_mp/ui_cod2x_binds147.inc
 src/PC/ui_mp/ui_cod2x_config147.inc
 src/PC/qcommon/cod2x_text147.h
+src/PC/stringed/strings147.h
+tests/cod2x/test_strings147.c
 src/PC/qcommon/cod2x_data147.h
 src/PC/qcommon/cod2x_hud147.h
 src/PC/qcommon/cod2x_lag147.h

@@ -93,6 +93,13 @@ extern void UI_DrawTopBottom(float x, float y, float w, float h, int horzAlign, 
 extern void UI_DrawLoadBar(float x, float y, float w, float h, int horzAlign, int vertAlign, const vec_t *color, MaterialHandle material);
 extern int UI_TextWidth(const char *text, int maxChars, FontHandle font, float scale);
 extern int UI_TextHeight(FontHandle font, float scale);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+extern const char *SEH_LocalizeTextMessage(const char *, const char *, msgLocErrType_t);
+static int UI_IsTranslation(const char *s)
+{
+    return s[0] == '@' && !(s[1] >= '0' && s[1] <= '9') && s[1] != '+' && s[1] != '=' && s[1] != '-';
+}
+#endif
 extern const char *UI_SafeTranslateString(const char *key);
 #if COD2_RECONCILED
 extern int UI_OwnerDrawWidth(int, FontHandle, float);
@@ -1369,8 +1376,13 @@ void Item_SetTextExtents(itemDef_t *item, int *width, int *height, const char *t
         textPtr = ((itemDef_t *)it)->text;
         if (!textPtr)
             return;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (UI_IsTranslation(textPtr))
+            textPtr = UI_SafeTranslateString(textPtr + 1);
+#else
         if (textPtr[0] == '@')
             textPtr = UI_SafeTranslateString(textPtr + 1);
+#endif
     }
 
     *width = (int)(((itemDef_s*)(it))->textRect[0].w);
@@ -2919,8 +2931,17 @@ void Item_Text_Paint(displayContextDef_t *dc, itemDef_t *item)
         textPtr = text;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (strpbrk(textPtr, "\x14\x15\x17")) {
+        const char *localized = SEH_LocalizeTextMessage(textPtr, "menu item", 0);
+        if (localized)
+            textPtr = localized;
+    } else if (UI_IsTranslation(textPtr))
+        textPtr = UI_SafeTranslateString(textPtr + 1);
+#else
     if (textPtr[0] == '@')
         textPtr = UI_SafeTranslateString(textPtr + 1);
+#endif
 
     if (textPtr[0] == '\0') {
         if (traceText)
@@ -3003,8 +3024,13 @@ static void Item_List_Paint(displayContextDef_t *dc, itemDef_t *item, const char
     } else {
         memcpy(color, item->window.foreColor, sizeof(color));
     }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (UI_IsTranslation(text))
+        text = UI_SafeTranslateString(text + 1);
+#else
     if (text[0] == '@')
         text = UI_SafeTranslateString(text + 1);
+#endif
     float x = item->textRect[0].x;
     if (item->text) {
         Item_Text_Paint(dc, item);
@@ -3025,8 +3051,13 @@ static void Item_List_Paint(displayContextDef_t *dc, itemDef_t *item, const char
     if (!text)
         return;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (UI_IsTranslation(text))
+        text = UI_SafeTranslateString(text + 1);
+#else
     if (text[0] == '@')
         text = UI_SafeTranslateString(text + 1);
+#endif
 
     if (!text[0])
         return;

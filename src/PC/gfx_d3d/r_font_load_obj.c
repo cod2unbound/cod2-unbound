@@ -11,13 +11,62 @@ extern void *Hunk_AllocInternal(int size);
 extern MaterialHandle Material_RegisterHandle(const char *name, int lightmapIndex, int imageTrack);
 extern void Com_Printf(const char *fmt, ...);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* Keep the public name of the requested role. The optional font file
+   may use its archive path as its internal name. Caching by that path
+   would waste another slot on each registration of the same role. */
+static const char *R_FontFile(const char *name, char path[128])
+{
+    extern int Dvar_GetInt(const char *);
+    extern int I_stricmp(const char *, const char *);
+    extern int Com_sprintf(char *, int, const char *, ...);
+    static const char *const styles[] = {"original", "cod4", "arial"};
+    static const char *const roles[] = {"normalFont", "bigFont", "smallFont", "boldFont",
+        "extraBigFont", "consoleFont", "smallDevFont", "bigDevFont", NULL};
+    int lang = Dvar_GetInt("loc_language");
+    if (lang >= 8 && lang <= 12 && Dvar_GetInt("loc_textLanguage") < 2)
+        return name;
+    const char *base = strrchr(name, '/');
+    if (!base || strncmp(name, "fonts/", 6))
+        return name;
+    ++base;
+    for (int i = 0; roles[i]; ++i) {
+        if (I_stricmp(base, roles[i]))
+            continue;
+        int style = Dvar_GetInt("cl_fontStyle");
+        if ((unsigned)style >= 3)
+            style = 0;
+        for (;;) {
+            Com_sprintf(path, 128, "fonts/%s/%s", styles[style], roles[i]);
+            if (FS_FOpenFileRead(path, NULL, 0) > 0)
+                return path;
+            if (!style)
+                break;
+            style = 0;
+        }
+        break;
+    }
+    return name;
+}
+
+#endif
 Font *R_LoadFont(const char *fontName, int imageTrack)
 {
     Font *font;
     int fileHandle;
     int len;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    char path[128];
+    const char *file = R_FontFile(fontName, path);
+    len = FS_FOpenFileRead(file, &fileHandle, 1);
+    if (len < 0 && file != fontName) {
+        file = fontName;
+        len = FS_FOpenFileRead(file, &fileHandle, 1);
+    }
+#else
     len = FS_FOpenFileRead(fontName, &fileHandle, 1);
+#endif
     if (len < 0) {
         if (len == -2) {
 #if COD2_RECONCILED
@@ -75,6 +124,14 @@ Font *R_LoadFont(const char *fontName, int imageTrack)
             return NULL;
         Font *fx = (Font *)Hunk_AllocInternal((int)sizeof(Font));
         fx->name = (const char *)(blob + 4 + disk.nameOffset);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (file != fontName) {
+            size_t bytes = strlen(fontName)+1;
+            char *role = Hunk_AllocInternal((int)bytes);
+            memcpy(role, fontName, bytes);
+            fx->name = role;
+        }
+#endif
         fx->pixelHeight = disk.pixelHeight;
         fx->glyphCount = disk.glyphCount;
         fx->glyphs = (Glyph *)(blob + 20);

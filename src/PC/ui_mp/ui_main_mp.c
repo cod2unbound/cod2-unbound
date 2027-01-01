@@ -7,7 +7,7 @@
 #endif
 #include "imports.h"
 #if defined(COD2_CODX_147) && COD2_CODX_147
-#include "ui_cod2x_menu.h"
+#include "PC/ui_mp/ui_cod2x_menu.h"
 #include "PC/client_mp/cl_cod2x_join147.h"
 #endif
 #include "bytematch.h"
@@ -902,9 +902,55 @@ qboolean UI_CheckExecKey(int key)
     return 0;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static void UI_CheckTextLanguage(void)
+{
+    extern int FS_LanguageHasAssets(int language);
+    extern int FS_FOpenFileRead(const char *, int *, int);
+    int first = 0, count = 0;
+    for (int i = 0; i < 15; ++i) {
+        if (FS_LanguageHasAssets(i)) {
+            if (!count)
+                first = i;
+            ++count;
+        }
+    }
+    int text = Dvar_GetInt("ui_textLanguage");
+    if ((unsigned)text >= 16) {
+        text = 0;
+        Dvar_SetIntByName("ui_textLanguage", text);
+    }
+    int selectable = !text && count > 1;
+    Dvar_SetIntByName("ui_languageInstalled", first);
+    Dvar_SetIntByName("ui_languageSelectable", selectable);
+    int selected = Dvar_GetInt("ui_language");
+    if (!selectable || (unsigned)selected >= 15)
+        selected = 0;
+    if (selected)
+        selected = SEH_VerifyLanguageSelection(selected);
+    Dvar_SetIntByName("ui_language", selected);
+    int game = selected ? selected : first;
+    int unified = text > 1 || game < 8 || game > 12;
+    int alternate = unified && FS_FOpenFileRead("fonts/cod4/normalFont", NULL, 0) > 0;
+    int arial = unified && FS_FOpenFileRead("fonts/arial/normalFont", NULL, 0) > 0;
+    Dvar_SetIntByName("ui_fontStyleAvailable", alternate ? 1 : arial ? 2 : 0);
+    int style = Dvar_GetInt("ui_fontStyle");
+    if ((unsigned)style >= 3 || (style == 1 && !alternate) || (style == 2 && !arial)) {
+        style = 0;
+        Dvar_SetIntByName("ui_fontStyle", style);
+    }
+    int current = Dvar_GetInt("loc_language");
+    Dvar_SetBoolByName("ui_languagechanged", (selected != current && (selected || first != current)) ||
+                        text != Dvar_GetInt("loc_textLanguage") || style != Dvar_GetInt("cl_fontStyle"));
+}
+
+#endif
 #if !COD2_HOSTED
 static void UI_VerifyLanguage(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_CheckTextLanguage();
+#else
     int oldLanguage = Dvar_GetInt("loc_language");
     int newLanguage = Dvar_GetInt("ui_language");
     int verified = SEH_VerifyLanguageSelection(newLanguage);
@@ -916,6 +962,7 @@ static void UI_VerifyLanguage(void)
         Dvar_SetBoolByName("ui_languagechanged", 1);
     else
         Dvar_SetBoolByName("ui_languagechanged", 0);
+#endif
 }
 #endif
 
@@ -4858,6 +4905,10 @@ void UI_RunMenuScript(const char **args)
     }
 
     if (I_stricmp(name, "getLanguage") == 0) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        Dvar_SetIntByName("ui_textLanguage", Dvar_GetInt("loc_textLanguage"));
+        Dvar_SetIntByName("ui_fontStyle", Dvar_GetInt("cl_fontStyle"));
+#endif
         Dvar_SetIntByName("ui_language", Dvar_GetInt("loc_language"));
         UI_VerifyLanguage();
         return;
@@ -4869,6 +4920,11 @@ void UI_RunMenuScript(const char **args)
     }
 
     if (I_stricmp(name, "updateLanguage") == 0) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        UI_VerifyLanguage();
+        Dvar_SetIntByName("loc_textLanguage", Dvar_GetInt("ui_textLanguage"));
+        Dvar_SetIntByName("cl_fontStyle", Dvar_GetInt("ui_fontStyle"));
+#endif
         Dvar_SetIntByName("loc_language", Dvar_GetInt("ui_language"));
         UI_VerifyLanguage();
         Cbuf_ExecuteText(2, "vid_restart\n");

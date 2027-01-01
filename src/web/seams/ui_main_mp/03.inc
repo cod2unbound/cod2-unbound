@@ -59,6 +59,9 @@ static void UI_SelectCurrentMap(void)
 
 static void UI_VerifyLanguage(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_CheckTextLanguage();
+#else
     int oldLanguage = Dvar_GetInt("loc_language");
     int newLanguage = Dvar_GetInt("ui_language");
     int verified = SEH_VerifyLanguageSelection(newLanguage);
@@ -67,6 +70,7 @@ static void UI_VerifyLanguage(void)
         Dvar_SetIntByName("ui_language", verified);
 
     Dvar_SetBoolByName("ui_languagechanged", oldLanguage != newLanguage);
+#endif
 }
 
 static void UI_AddServerToFavoritesList(const char *name, const char *address)

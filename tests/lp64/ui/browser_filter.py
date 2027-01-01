@@ -30,6 +30,7 @@ static const char *Info_ValueForKey(const char *s, const char *key) {
     return "0";
 }
 static int I_strnicmp(const char *a, const char *b, int n) { return strncasecmp(a,b,n); }
+static int UI_JoinMatch(const char *info) { (void)info; return 1; }
 static int accepts(void) { char info_buf[1] = {0}; int clients = 2;
 '''+fragment+'''return 1; reject: return 0; }
 int main(void) {
