@@ -337,7 +337,9 @@ export function linked(path: Path, index: number): boolean {
   return apart <= placeRules.gap && (nextX - x) ** 2 + (nextY - y) ** 2 <= 4 * apart ** 2
 }
 
-function between(path: Path, index: number, time: number): { at: Point; look: number } {
+type CameraPosition = { at: Point; look: number }
+
+function between(path: Path, index: number, time: number): CameraPosition {
   const at = placeAt(path, index),
     look = (path.looks[index] ?? 0) * 16
   if (!linked(path, index)) {

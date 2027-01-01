@@ -39,7 +39,7 @@ async function orNull<Value>(value: Promise<Value>): Promise<Value | null> {
   }
 }
 
-function split(path: string): { folder: string; name: string } {
+function split(path: string) {
   const at = path.lastIndexOf("/")
   return { folder: path.slice(0, Math.max(at, 0)), name: path.slice(at + 1) }
 }

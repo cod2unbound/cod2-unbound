@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react"
 import { Autocomplete } from "@base-ui/react/autocomplete"
 import { cn } from "cn"
 import { LayersIcon, PlusIcon, RadioIcon, SearchIcon, SettingsIcon } from "lucide-react"
@@ -18,7 +19,7 @@ const icons = {
   Loadouts: LayersIcon,
   Settings: SettingsIcon,
   Actions: PlusIcon,
-} satisfies Record<JumpSection, unknown>
+} satisfies Record<JumpSection, LucideIcon>
 
 /* Jump to: one field over the page. The first result is chosen while the player types, so Return is enough. */
 export function JumpPalette({

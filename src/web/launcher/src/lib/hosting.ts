@@ -43,7 +43,7 @@ export const hostEngines: ReadonlyArray<GameEdition> = ["original", "cod2x"]
 const hostedGames = {
   original: { edition: "stock", name: "Original 1.3", extended: false },
   cod2x: { edition: "cod2x", name: "CoD2x", extended: true },
-} as const satisfies Record<GameEdition, unknown>
+} as const satisfies Record<GameEdition, { edition: "stock" | "cod2x"; name: string; extended: boolean }>
 export type HostedGame = (typeof hostedGames)[GameEdition]
 /** How a server starts: in the player's game, so Start opens it. When a server runs beside the game, this is what changes. */
 export const hostStart = {

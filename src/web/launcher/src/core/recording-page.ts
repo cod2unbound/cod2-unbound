@@ -265,7 +265,7 @@ const ways: ReadonlyMap<string, { weapon: string; missing: boolean }> = new Map(
 ])
 
 // The original game sends either the weapon or the way, never both; nothing is guessed.
-function weaponOf(kill: RecordedKill, weapons: WeaponNames): { weapon: string; missing: boolean } {
+function weaponOf(kill: RecordedKill, weapons: WeaponNames) {
   if (kill.withBomb) {
     return { weapon: "Bomb explosion", missing: false }
   }
@@ -275,6 +275,8 @@ function weaponOf(kill: RecordedKill, weapons: WeaponNames): { weapon: string; m
   return ways.get(kill.way ?? "") ?? { weapon: notRecorded, missing: true }
 }
 
+type RecordingTeams = { teams: ReadonlyArray<PageTeam>; playing: ReadonlyArray<number> }
+
 /** Who played on one map, by side: the scoreboard's rows first, in its order, then others who took part. Spectators
  *  are left out, except the one who made the recording. `only` has the players when there is no other map. */
 function teamsOf(
@@ -282,7 +284,7 @@ function teamsOf(
   only: RecordingFacts | null,
   nameOf: NameOf,
   weapons: WeaponNames
-): { teams: ReadonlyArray<PageTeam>; playing: ReadonlyArray<number> } {
+): RecordingTeams {
   const sides = new Map<number, string>()
   const add = (id: number | null, team: string | null): void => {
     if (id !== null && team !== null && team !== "spectator" && nameOf(id) !== null && !sides.has(id)) {

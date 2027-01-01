@@ -169,7 +169,7 @@ export function contentFooter(content: HostedContent): string {
     : `${fileCount(archiveCount(content))}, ${fileSize(byteCount(content))}. ${copied}`
 }
 
-function downloadsOf(server: HostedServer, content: HostedContent): { files: number; bytes: number } {
+function downloadsOf(server: HostedServer, content: HostedContent) {
   const playable = playableFiles(server, content)
   return { files: archiveCount(playable), bytes: playable.reduce((sum, file) => sum + file.archiveBytes, 0) }
 }
@@ -179,9 +179,11 @@ const serverRate = 25_000
 
 const count = (value: number, unit: string): string => `${value} ${unit}${value === 1 ? "" : "s"}`
 
+type DownloadTime = { words: string; underAMinute: boolean }
+
 /** How long one player waits, at best, for these bytes from the server itself, in steps that suit the length:
  *  whole minutes under ten, five under an hour, ten from there. */
-export function downloadWait(bytes: number, rate = serverRate): { words: string; underAMinute: boolean } {
+export function downloadWait(bytes: number, rate = serverRate): DownloadTime {
   const minute = rate * 60
   if (bytes < minute) {
     return { words: "less than a minute", underAMinute: true }

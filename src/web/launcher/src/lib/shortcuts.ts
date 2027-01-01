@@ -1,3 +1,4 @@
+import { lookup } from "../core/lookup.ts"
 import { hasPage, pageLabels, pages } from "./pages.ts"
 import type { PageName } from "./pages.ts"
 
@@ -16,10 +17,12 @@ export type Action =
   | "launch"
   | "shortcuts"
 
-const pageKeys: Readonly<Record<string, PageName>> = { 1: "home", 2: "servers", 3: "library", 4: "configs" }
+const pageKeys = { 1: "home", 2: "servers", 3: "library", 4: "configs" } as const satisfies Readonly<
+  Record<string, PageName>
+>
 export const pageKey = (page: PageName): string =>
-  Object.keys(pageKeys).find((key) => pageKeys[key] === page) ?? ""
-const single: Readonly<Record<string, Action>> = {
+  Object.keys(pageKeys).find((key) => lookup(pageKeys, key) === page) ?? ""
+const single = {
   ",": "settings",
   "/": "find",
   r: "refresh",
@@ -27,7 +30,7 @@ const single: Readonly<Record<string, Action>> = {
   f: "favorite",
   enter: "join",
   "?": "shortcuts",
-}
+} as const satisfies Readonly<Record<string, Action>>
 
 export interface PressedKey {
   readonly key: string
@@ -53,12 +56,12 @@ export function actionFor(event: PressedKey, mac: boolean): Action | null {
   if (command) {
     return event.shiftKey ? null : key === "k" ? "jump" : key === "enter" ? "launch" : null
   }
-  const page = pageKeys[key]
+  const page = lookup(pageKeys, key)
   if (page) {
     return !event.shiftKey && hasPage(page) ? page : null
   }
   // Some keyboards need Shift for the slash or the question mark, so only letters insist on none.
-  return event.shiftKey && /^[a-z]+$/.test(key) ? null : (single[key] ?? null)
+  return event.shiftKey && /^[a-z]+$/.test(key) ? null : (lookup(single, key) ?? null)
 }
 
 const typed = "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox]"

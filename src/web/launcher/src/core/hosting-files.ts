@@ -318,7 +318,7 @@ async function modTitle(file: Blob): Promise<string> {
 }
 
 /** The question before a file takes the place of one with the same name. */
-export const replaceQuestion = (file: HostedFile, there: HostedFile): { title: string; message: string } => ({
+export const replaceQuestion = (file: HostedFile, there: HostedFile) => ({
   title: `Replace “${file.name}” on this server?`,
   message:
     `This server already has ${file.kind === "mod" ? "a mod folder" : "a file"} with that name. ` +

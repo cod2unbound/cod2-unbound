@@ -4,7 +4,6 @@
 // The token file is never edited here: a new version of the design system is copied over it, then this runs.
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
-import { fileURLToPath } from "node:url"
 
 const root = new URL("../", import.meta.url)
 const source = new URL("design-tokens.json", root)
@@ -56,7 +55,7 @@ export function render(bytes) {
   ].join("\n")
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === import.meta.filename) {
   const css = render(readFileSync(source))
   if (process.argv.includes("--check")) {
     let current = ""

@@ -1,3 +1,4 @@
+import { lookup } from "../core/lookup.ts"
 import type { GameEnd } from "../game-record.ts"
 import { configsTabs } from "./configs-route.ts"
 import { isConfigsHash, configsHash } from "./configs-door.ts"
@@ -45,7 +46,7 @@ const pageNames: Readonly<Record<PageName, ScreenName>> = {
   library: "Library",
   configs: "Configs",
 }
-const configsNames: Readonly<Record<string, ScreenName>> = {
+const configsNames = {
   setups: "Configs › Player Setups",
   setup: "Configs › Player Setup",
   saved: "Configs › Saved",
@@ -54,7 +55,7 @@ const configsNames: Readonly<Record<string, ScreenName>> = {
   binds: "Configs › Binds",
   checkup: "Configs › Check-up",
   history: "Configs › History",
-}
+} as const satisfies Readonly<Record<string, ScreenName>>
 
 /** The page of Configs from the part of the address behind "#configs", which can also name a loadout. That is left out. */
 export function configsScreen(hash: string): ScreenName | null {
@@ -63,9 +64,9 @@ export function configsScreen(hash: string): ScreenName | null {
   }
   const [place = "", , tab] = hash.slice(configsHash.length + 1).split("/")
   if (place !== "loadout") {
-    return configsNames[place] ?? null
+    return lookup(configsNames, place) ?? null
   }
-  return configsNames[configsTabs.find((known) => known === tab) ?? "settings"] ?? null
+  return lookup(configsNames, configsTabs.find((known) => known === tab) ?? "settings") ?? null
 }
 
 interface Choices {

@@ -51,7 +51,9 @@ import { timeLeft } from "@/lib/time-left.ts"
 import { SteamDone, SteamOffer, SteamScreen, steamHeads } from "@/components/setup-steam"
 import { useStore } from "@/lib/use-store"
 
-const heads: Record<string, [string, string]> = {
+type SetupHeadings = Record<string, [string, string]>
+
+const heads: SetupHeadings = {
   checking: ["Your game files", "Looking for files that this browser already has."],
   add: [
     "Add your game files",

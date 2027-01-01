@@ -92,13 +92,7 @@ function stateTable(chances: ReadonlyArray<number>, bits: number): StateTable {
 }
 
 /** Reads how often each symbol comes. Returns the table and where the bytes after it start. */
-function readTable(
-  bytes: Uint8Array,
-  start: number,
-  end: number,
-  most: number,
-  mostBits: number
-): { table: StateTable; next: number } {
+function readTable(bytes: Uint8Array, start: number, end: number, most: number, mostBits: number) {
   let at = 0
   const read = (count: number): number => {
     const value = bitsAt(bytes, start, at, count)
@@ -148,7 +142,7 @@ interface LiteralTable {
   readonly counts: Uint8Array
 }
 
-function literalTable(bytes: Uint8Array, start: number, end: number): { table: LiteralTable; next: number } {
+function literalTable(bytes: Uint8Array, start: number, end: number) {
   const head = bytes[start]
   const weights: Array<number> = []
   let next: number
@@ -362,6 +356,8 @@ interface Kept {
   recent: [number, number, number]
 }
 
+type LiteralBlock = { literals: Uint8Array; next: number }
+
 class Unpacker {
   readonly #bytes: Uint8Array
   readonly #result: Uint8Array<ArrayBuffer>
@@ -461,7 +457,7 @@ class Unpacker {
     this.#sequences(literals, next, end)
   }
 
-  #literals(start: number, end: number): { literals: Uint8Array; next: number } {
+  #literals(start: number, end: number): LiteralBlock {
     const bytes = this.#bytes
     const kind = bytes[start] & 3
     const form = (bytes[start] >> 2) & 3

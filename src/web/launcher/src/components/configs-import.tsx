@@ -75,7 +75,7 @@ export interface AddActions {
 }
 
 /** The file field and the clipboard behind every Add a Config, once for the page. */
-export function useAdd(configs: Configs, importer: Importer): { actions: AddActions; field: ReactNode } {
+export function useAdd(configs: Configs, importer: Importer) {
   const picker = useRef<HTMLInputElement>(null)
   const paste = async () => {
     let text: string

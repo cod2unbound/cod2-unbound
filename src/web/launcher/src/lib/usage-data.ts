@@ -50,6 +50,8 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const count = (stored: unknown): number =>
   typeof stored === "number" && Number.isSafeInteger(stored) ? stored : 0
 
+type UsageState = { readonly visitor: string | null }
+
 export class UsageData {
   readonly service: UsageService | null
   readonly #env: UsageEnvironment
@@ -65,7 +67,7 @@ export class UsageData {
   #held = false
   #pendingSteps: Array<{ name: UsageName; fields: object }> = []
   /** The visitor number while usage data is on. */
-  state: { readonly visitor: string | null } = { visitor: null }
+  state: UsageState = { visitor: null }
 
   constructor({ service, settings, facts, now = Date.now }: UsageOptions, env: UsageEnvironment = pageEnv) {
     this.service = service

@@ -1,3 +1,4 @@
+import { lookup } from "../core/lookup.ts"
 import { Popover } from "@base-ui/react/popover"
 import { cn } from "cn"
 import { ChevronDownIcon, InfoIcon, KeyboardIcon } from "lucide-react"
@@ -37,7 +38,7 @@ const fills: Readonly<Record<KeyRole, string>> = {
   unusable: "border-input key-hatched text-tertiary",
 }
 /** Widths in quarters of a letter key. The class names are written out so the style build finds them. */
-const spans: Readonly<Record<number, string>> = {
+const spans = {
   1: "col-span-1",
   3: "col-span-3",
   4: "col-span-4",
@@ -50,7 +51,7 @@ const spans: Readonly<Record<number, string>> = {
   16: "col-span-16",
   20: "col-span-20",
   26: "col-span-26",
-}
+} as const satisfies Readonly<Record<number, string>>
 const boards: Readonly<Record<KeyboardSize, string>> = {
   full: "w-220 grid-cols-keyboard-full",
   tkl: "w-177.5 grid-cols-keyboard-wide",
@@ -109,7 +110,7 @@ export function VisualBinds(props: Props) {
   }
   const key = (cap: Cap, half = false) => {
     if (cap.shape === "gap") {
-      return <span key={cap.code} className={spans[cap.width]} />
+      return <span key={cap.code} className={lookup(spans, cap.width)} />
     }
     const role = cap.unsure ? "free" : keyRole(bindings, cap.key)
     const action = role === "free" || role === "unusable" ? null : does(cap.key)
@@ -129,7 +130,7 @@ export function VisualBinds(props: Props) {
         onClick={() => view.set({ chosen: { key: cap.unsure ? null : cap.key, code: cap.code } })}
         className={cn(
           "flex min-h-0 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-key border px-1.5 py-1.25 text-caption leading-none font-semibold whitespace-nowrap -outline-offset-1 outline-brand hover:border-selection-stroke focus-visible:outline-3 aria-pressed:outline-2",
-          spans[cap.width],
+          lookup(spans, cap.width),
           "me-1",
           fills[role],
           cap.unsure && "border-dashed",

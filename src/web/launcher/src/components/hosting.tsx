@@ -180,13 +180,15 @@ function NoServers({ onNew, onExport }: { onNew: () => void; onExport: () => voi
   )
 }
 
+type HostStatus = { text: string; icon: LucideIcon; tone: string }
+
 /* What the list says of a server, and the sign before its name. */
 function told(
   server: HostedServer,
   phase: HostPhase,
   live: HostState | undefined,
   content: HostedContent
-): { text: string; icon: LucideIcon; tone: string } {
+): HostStatus {
   switch (phase.at) {
     case "starting":
       return { text: "Starting…", icon: CircleCheckIcon, tone: "text-positive" }

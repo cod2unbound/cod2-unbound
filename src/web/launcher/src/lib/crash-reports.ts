@@ -104,6 +104,8 @@ export function envelope(
   ].join("\n")
 }
 
+type CrashReportState = { readonly status: string; readonly stopper: Stopper | null }
+
 export class CrashSender {
   readonly service: CrashService | null
   readonly #env: CrashEnvironment
@@ -113,7 +115,7 @@ export class CrashSender {
   readonly #listeners = new Set<() => void>()
   #sending: AbortController | null = null
   /** What Home says about the report of the last game, or nothing, and what stopped it when something did. */
-  state: { readonly status: string; readonly stopper: Stopper | null } = { status: "", stopper: null }
+  state: CrashReportState = { status: "", stopper: null }
 
   constructor(
     {

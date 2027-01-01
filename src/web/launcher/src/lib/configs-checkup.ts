@@ -214,11 +214,13 @@ export class Checkup {
 /** A match by the time it ended, which is how an address names it. */
 export const matchName = ({ endedAt }: MatchSummary): string => endedAt
 
+type MatchSelection = { readonly match: MatchSummary | null; readonly missing: boolean }
+
 /** The match asked for, or the last one when it is gone or none was. */
 export function chosenMatch(
   matches: ReadonlyArray<MatchSummary> | null,
   name: string | null
-): { readonly match: MatchSummary | null; readonly missing: boolean } {
+): MatchSelection {
   const [last = null] = matches ?? []
   const asked = name === null ? null : (matches?.find((match) => matchName(match) === name) ?? null)
   return { match: asked ?? last, missing: matches !== null && name !== null && asked === null }

@@ -17,11 +17,7 @@ const size = (name: string, folder: string) =>
   2 * (name.replace(/\.iwd$/i, "").length + 1 + sum) + folder.length + 1
 
 /** How many archives this server has, and how many of them the original game has room for beside zPAM's. */
-export function archiveRoom(
-  server: HostedServer,
-  content: HostedContent,
-  zpam: ReadonlyArray<string> = []
-): { files: number; fit: number } {
+export function archiveRoom(server: HostedServer, content: HostedContent, zpam: ReadonlyArray<string> = []) {
   const mod = activeMod(server, content)
 
   let left = limit - game - (mod ? `\\fs_game\\${mod.name}`.length : 0)

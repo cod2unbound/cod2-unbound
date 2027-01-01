@@ -1,3 +1,4 @@
+import { lookup } from "../core/lookup.ts"
 import { Popover } from "@base-ui/react/popover"
 import { cn } from "cn"
 import {
@@ -226,7 +227,7 @@ function ReadyMap({
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) {
       return
     }
-    const run = (
+    const run = lookup(
       {
         "0": () => resize("whole"),
         ...(heat === null && {
@@ -241,8 +242,9 @@ function ReadyMap({
           "+": () => changeSpeed(1),
           "=": () => changeSpeed(1),
         }),
-      } as Readonly<Record<string, (() => void) | undefined>>
-    )[event.key]
+      },
+      event.key
+    )
     if (!run) {
       return
     }

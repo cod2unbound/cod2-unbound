@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react"
 import { cn } from "cn"
 import { BugIcon, ChartNoAxesColumnIcon, FileTextIcon, GlobeIcon, LockIcon } from "lucide-react"
 import { useState } from "react"
@@ -8,7 +9,7 @@ import { Sheet, SheetButton } from "@/components/sheet"
 import { Button } from "@/components/ui/button"
 import { copyText } from "@/lib/copy.ts"
 import { crashPreview, crashQuestion, usagePreview, usageQuestion } from "@/lib/questions.ts"
-import type { PreviewRow, QuestionRow } from "@/lib/questions.ts"
+import type { PreviewRow, QuestionRow, QuestionText } from "@/lib/questions.ts"
 import type { Question } from "@/lib/setup.ts"
 import { privacyAddress } from "@/lib/sites.ts"
 
@@ -16,11 +17,11 @@ import { privacyAddress } from "@/lib/sites.ts"
 
 const icons = { doc: FileTextIcon, lock: LockIcon, globe: GlobeIcon } satisfies Record<
   QuestionRow["symbol"],
-  unknown
+  LucideIcon
 >
 export const questionWords = { crash: crashQuestion, usage: usageQuestion } satisfies Record<
   Question,
-  unknown
+  QuestionText
 >
 
 export function QuestionRows({ question }: { question: Question }) {

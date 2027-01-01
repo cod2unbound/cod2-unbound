@@ -1,3 +1,4 @@
+import { lookup } from "../core/lookup.ts"
 import { keyFromEvent } from "../core/page-keys.ts"
 import { isSystemKey } from "./configs-binds.ts"
 
@@ -283,7 +284,7 @@ function sideRows(keyboard: Keyboard, pad: boolean): Array<Array<Cap>> {
 export const rowWidth = ({ caps }: CapRow): number =>
   caps.reduce((sum, item) => sum + ("code" in item ? item.width : item[0].width), 0)
 
-const layoutByLanguage: Readonly<Record<string, KeyboardLayout>> = {
+const layoutByLanguage = {
   de: "German",
   fr: "French",
   es: "Spanish",
@@ -293,7 +294,7 @@ const layoutByLanguage: Readonly<Record<string, KeyboardLayout>> = {
   nb: "Nordic",
   no: "Nordic",
   "en-gb": "British",
-}
+} as const satisfies Readonly<Record<string, KeyboardLayout>>
 
 /** A first guess, from the layout where the browser tells it and from the language where it does not. */
 export function guessKeyboard(
@@ -317,7 +318,7 @@ export function guessKeyboard(
     said ??
     (map && tag !== "en-gb"
       ? "ABC"
-      : (layoutByLanguage[tag] ?? layoutByLanguage[tag.split("-")[0] ?? ""] ?? "ABC"))
+      : (lookup(layoutByLanguage, tag) ?? lookup(layoutByLanguage, tag.split("-")[0] ?? "") ?? "ABC"))
   const shape = tag.startsWith("ja") ? "jis" : map?.has("IntlBackslash") || layout !== "ABC" ? "iso" : "ansi"
   return { shape, size: mac ? "75" : "full", layout, mac, pressed: {} }
 }

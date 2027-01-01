@@ -223,10 +223,7 @@ function Guided({
 }
 
 /** The words for a setting whose own summary says too little about a browser or about what the control shows. */
-function guidedWords(
-  { setting: { name, title, summary } }: ConfigSettingSpec,
-  dpi: number | null
-): { title: string; detail: string } {
+function guidedWords({ setting: { name, title, summary } }: ConfigSettingSpec, dpi: number | null) {
   if (name === "m_pitch") {
     return { title: "Invert up and down", detail: "Moving the mouse forward looks down." }
   }

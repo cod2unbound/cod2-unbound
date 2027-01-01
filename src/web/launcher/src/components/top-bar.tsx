@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react"
 import { cn } from "cn"
 import {
   CircleQuestionMarkIcon,
@@ -31,7 +32,7 @@ const icons = {
   servers: RadioIcon,
   library: FilmIcon,
   configs: LayersIcon,
-} satisfies Record<PageName, unknown>
+} satisfies Record<PageName, LucideIcon>
 
 /* The bar on every page: the logo at the left, one centred switch with everything a player can go to, and at the right
    the line about a newer version, Jump to and Help. Settings opens over the page and is marked while it is open. In a

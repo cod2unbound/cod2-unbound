@@ -1,3 +1,4 @@
+import { lookup } from "../core/lookup.ts"
 // Fetches a player's own Call of Duty 2 from Steam into this browser: a code to scan, what the account may have, the
 // sign-out, and then the files. The site only carries sealed bytes (tools/web/steam_relay.py). Nothing about the
 // account is stored, and the sign-in has ended before the first file is fetched.
@@ -48,7 +49,9 @@ export type FileWorker = Pick<Worker, "postMessage" | "terminate" | "onmessage" 
 
 const filesAtOnce = 4
 const lockName = "cod2-steam-download"
-const endings: Readonly<Record<number, SteamTrouble>> = { 4001: "full", 4002: "another", 4003: "unreachable" }
+const endings = { 4001: "full", 4002: "another", 4003: "unreachable" } as const satisfies Readonly<
+  Record<number, SteamTrouble>
+>
 
 const newWorker = (): FileWorker => new Worker(new URL("../worker/steam-worker.ts", import.meta.url))
 
@@ -91,7 +94,7 @@ function webPipe(address: string): Promise<BytePipe> {
       if (opened) {
         pipe.closed?.()
       } else {
-        reject(new SteamDownloadError(endings[code] ?? "unreachable"))
+        reject(new SteamDownloadError(lookup(endings, code) ?? "unreachable"))
       }
     })
   })

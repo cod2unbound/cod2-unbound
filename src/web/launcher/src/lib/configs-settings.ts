@@ -1,3 +1,4 @@
+import { lookup } from "../core/lookup.ts"
 import { checkConfig } from "../core/checker.ts"
 import type { ConfigCatalog } from "../core/config-catalog.ts"
 import { encodeConfigText } from "../core/config-document.ts"
@@ -376,12 +377,13 @@ export function numberText(spec: ConfigSettingSpec, typed: string): string | nul
   return formatNumber(value, spec.type === "int")
 }
 
-const parts: Readonly<Record<string, number>> = { vec2: 2, vec3: 3, vec4: 4, color: 4 }
+const parts = { vec2: 2, vec3: 3, vec4: 4, color: 4 } as const satisfies Readonly<Record<string, number>>
 
 /** The same for a colour or a position, which is a row of numbers. */
 export function vectorText({ type }: ConfigSettingSpec, typed: string): string | null {
   const words = typed.trim().split(/[\s,]+/)
-  return words.length === parts[type] && words.every((word) => /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(word))
+  return words.length === lookup(parts, type) &&
+    words.every((word) => /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(word))
     ? words.map((word) => formatNumber(Number(word))).join(" ")
     : null
 }

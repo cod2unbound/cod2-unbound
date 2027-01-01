@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react"
 import { cn } from "cn"
 import {
   BugIcon,
@@ -55,7 +56,7 @@ const icons = {
   updates: DownloadIcon,
   advanced: SlidersHorizontalIcon,
   about: InfoIcon,
-} satisfies Record<PaneName, unknown>
+} satisfies Record<PaneName, LucideIcon>
 
 /* Settings, opened over the page as a dialog: the Mac settings window's panes for a browser tab. Changes apply as
    they are made, as on the Mac. */
@@ -363,11 +364,13 @@ function ScreenPicture({ inTab, scale }: { inTab: boolean; scale: number }) {
   )
 }
 
-/** The hint after a match that ran slowly: once, the next time Display is opened. Shown is seen, whatever is done then. */
-function useSlowHint({ settings, page }: Launcher): {
+type SlowHint = {
   readonly shown: boolean
   readonly dismiss: () => void
-} {
+}
+
+/** The hint after a match that ran slowly: once, the next time Display is opened. Shown is seen, whatever is done then. */
+function useSlowHint({ settings, page }: Launcher): SlowHint {
   const { match, settingsOpen } = useStore(page)
   const [open, setOpen] = useState(() => !settings.page.slowHintSeen)
   const shown = open && settingsOpen && match?.slow === true && settings.preferences.renderScale > slowScale

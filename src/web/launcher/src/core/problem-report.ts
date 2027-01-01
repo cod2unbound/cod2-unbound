@@ -74,7 +74,7 @@ function configText(data: Uint8Array): string {
 }
 
 /** A log's last bytes, from a whole line on. */
-function endOf(data: Uint8Array): { text: string; cut: boolean } {
+function endOf(data: Uint8Array) {
   if (data.length <= logLimit) {
     return { text: utf8Text(data), cut: false }
   }

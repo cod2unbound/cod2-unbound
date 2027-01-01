@@ -138,6 +138,8 @@ const unsafe = (): never => {
   throw new ConfigImportSessionError("unsafeComposition")
 }
 
+type ImportedConfig = { readonly document: ConfigDocument; readonly metadata: ConfigMetadata }
+
 export class ConfigImportSession {
   readonly review: ConfigImportReview
   readonly dialect: ConfigDialect
@@ -265,7 +267,7 @@ export class ConfigImportSession {
   }
 
   /** The loadout as it would be after the import. */
-  preview(): { readonly document: ConfigDocument; readonly metadata: ConfigMetadata } {
+  preview(): ImportedConfig {
     this.#checkOpen()
     const chosen = this.#rows.filter((row) => this.#selected.has(row.id))
     if (chosen.length === 0) {

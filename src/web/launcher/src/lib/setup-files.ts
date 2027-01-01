@@ -58,12 +58,7 @@ export function filesStage({ view, busy, inspected, files, missing, short, steam
 }
 
 /** The heading and its sentence, then the card's line and the note under it. */
-export function readyWords({ place, size, whole, from }: ReadyFiles): {
-  title: string
-  detail: string
-  card: string
-  note: string
-} {
+export function readyWords({ place, size, whole, from }: ReadyFiles) {
   if (place === "site") {
     return {
       title: "The game files are ready",
