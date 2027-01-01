@@ -1,7 +1,7 @@
 /* The sort is shared. The serialized rows are private to each viewer.
    Never store automatically generated names and pings in the script values. */
 static struct {
-    int count, index[128], keys, key[32], descending[32], end;
+    int count, index[128], keys, key[32], descending[32];
     char automatic[64][2][64];
 } scoreTable;
 
@@ -37,7 +37,7 @@ static int ScoreBefore(int a, int b)
 
 static void ScorePrepare(void)
 {
-    scoreTable.count = scoreTable.keys = scoreTable.end = 0;
+    scoreTable.count = scoreTable.keys = 0;
     char sort[sizeof(scores.sort)];
     strcpy(sort,scores.sort);
     for (char *p = sort, *next; p && scoreTable.keys < 32; p = next) {
@@ -60,7 +60,6 @@ static void ScorePrepare(void)
             if (!BoardPlayer(i))
                 continue;
             const clientSession_t *s = &level.clients[i].sess;
-            scoreTable.end |= s->connected == 2 && s->sessionState == SESS_STATE_INTERMISSION;
             if (!r->active)
                 continue;
             r->team = boardMembership[i];
@@ -112,7 +111,7 @@ static void ScoreTable(int viewer, int snapshot)
         if (followed != viewer && BoardPlayer(followed))
             values = followed;
     }
-    int reveal = spectator || snapshot || scoreTable.end;
+    int reveal = spectator || snapshot || level.clients[viewer].sess.sessionState == SESS_STATE_INTERMISSION;
     for (int n = 0; n < scoreTable.count; ++n) {
         int i = scoreTable.index[n];
         const ScoreRow *r = scores.row+i;
@@ -261,7 +260,8 @@ static void ScoreFrame(void)
 {
     static Cod2xFields list;
     static char previous[COD2X_DATA_LIMIT+1];
-    static int followed[64], lastEnd;
+    static int followed[64];
+    static unsigned long long lastEnd;
     static unsigned teams;
     ScoreDefinition();
     if (definition.failed || progress.failed || footerText.failed)
@@ -272,7 +272,7 @@ static void ScoreFrame(void)
         FieldsPrint(&list,"%s%u,",i ? "|" : "",h->id);
         FieldsText(&list,h->label);
     }
-    int end = 0;
+    unsigned long long end = 0;
     for (int i = 0; i < 64; ++i) {
         if (!BoardPlayer(i))
             continue;
@@ -286,7 +286,8 @@ static void ScoreFrame(void)
             SV_Cod2xPublish(i,COD2X_DATA_TABLE,"");
             continue;
         }
-        end |= level.clients[i].sess.sessionState == SESS_STATE_INTERMISSION;
+        if (level.clients[i].sess.sessionState == SESS_STATE_INTERMISSION)
+            end |= 1ULL << i;
         if (followed[i] != level.clients[i].ps.clientNum) {
             followed[i] = level.clients[i].ps.clientNum;
             scores.nextUpdate = 0;

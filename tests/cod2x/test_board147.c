@@ -257,6 +257,13 @@ static void testScores(void)
     clients[1].sess.sessionState = SESS_STATE_INTERMISSION;
     G_Cod2xBoardFrame();
     assert(strstr(two,"One:50:2:") && !strstr(two,"only+mates"));
+    assert(strstr(one,"Two:51:-:"));
+    clients[0].sess.sessionState = SESS_STATE_INTERMISSION;
+    G_Cod2xBoardFrame();
+    assert(strstr(one,"Two:51:12:"));
+    clients[0].sess.sessionState = 0;
+    G_Cod2xBoardFrame();
+    assert(strstr(one,"Two:51:-:"));
     ScoreRemoveRow();
     args[0] = "match";
     args[1] = "First";
