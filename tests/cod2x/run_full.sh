@@ -23,6 +23,8 @@ clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_data147.c src/PC/client_mp/cl_co
 "$work/data147"
 clang $flags tests/cod2x/test_timer147.c -o "$work/timer147"
 "$work/timer147"
+clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_join147.c -o "$work/join147"
+"$work/join147"
 clang $flags tests/cod2x/test_hud147.c -o "$work/hud147"
 "$work/hud147"
 # export-end

@@ -658,6 +658,10 @@ static void UI_BuildServerDisplayList(qboolean force)
             goto reject;
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!UI_JoinMatch(info_buf))
+            goto reject;
+#endif
         {
             int joinGTIdx = (ui_joinGameType)->current.integer;
             const char *joinGTName;

@@ -112,6 +112,10 @@ void CL_Connect_f(void);
 int CL_ServerStatus(char *serverAddress, char *serverStatusString, int maxLen);
 void CL_ServerStatus_f(void);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "cl_cod2x_join147.inc"
+
+#endif
 static int CL_CompareAdrSigned(const void *a, const void *b)
 {
     serverInfo_t *serverA = (serverInfo_t *)a;
@@ -128,6 +132,10 @@ void CL_SetServerInfo(serverInfo_t *server, const char *info, int ping)
 
     if (info != NULL) {
         server->clients = (byte)atoi(Info_ValueForKey(info, "clients"));
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (ping > 0 && joinActive)
+            JoinRemember(server, Info_ValueForKey(info, "hostname"));
+#endif
         I_strncpyz(server->hostName, Info_ValueForKey(info, "hostname"), 0x20);
         I_strncpyz(server->mapName, Info_ValueForKey(info, "mapname"), 0x20);
         server->maxClients = (byte)atoi(Info_ValueForKey(info, "sv_maxclients"));
@@ -513,6 +521,9 @@ void CL_ServerStatusResponse(netadr_t from, msg_t *msg)
     char info[1024];
     int infoField;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    JoinStatus(from, msg);
+#endif
     for (i = 0; i < 16; i++) {
         if (NET_CompareAdr(from, cl_serverStatusList[i].address)) {
             serverStatus = &cl_serverStatusList[i];

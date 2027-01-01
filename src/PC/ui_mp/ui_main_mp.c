@@ -8,6 +8,7 @@
 #include "imports.h"
 #if defined(COD2_CODX_147) && COD2_CODX_147
 #include "ui_cod2x_menu.h"
+#include "PC/client_mp/cl_cod2x_join147.h"
 #endif
 #include "bytematch.h"
 #include "cod2_feature_config.h"
@@ -500,6 +501,48 @@ void UI_UpdateTime(int realtime)
 }
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static int UI_JoinMatch(const char *infoString)
+{
+    const char *filter = Dvar_GetString("ui_browserFilterText");
+    if (!filter[0] || JoinMatches(Info_ValueForKey(infoString, "hostname"), filter))
+        return 1;
+    const char *map = Info_ValueForKey(infoString, "mapname");
+    return JoinMatches(map, filter) || JoinMatches(UI_GetMapDisplayName(map), filter);
+}
+
+static void UI_JoinFrame(void)
+{
+    static int source = -1;
+    static char previous[1024];
+    menuDef_t *menu = Menu_GetFocused(&uiInfo->uiDC);
+    int active = menu && menu->window.name && !I_stricmp(menu->window.name, "joinserver");
+    int changed = CL_BrowserFrame(active);
+    if (!active)
+        return;
+    const char *filter = Dvar_GetString("ui_browserFilterText");
+    if (source != ui_netSource->current.integer || strcmp(previous, filter)) {
+        source = ui_netSource->current.integer;
+        I_strncpyz(previous, filter, sizeof(previous));
+        UI_BuildServerDisplayList(1);
+    } else if (changed) {
+        serverStatus_t *status = &sharedUiInfo.serverStatus;
+        int selected = status->currentServer;
+        if (selected >= 0 && selected < status->numDisplayServers)
+            selected = status->displayServers[selected];
+        else
+            selected = -1;
+        qsort(status->displayServers, status->numDisplayServers, sizeof(status->displayServers[0]), UI_ServersQsortCompare);
+        for (int i = 0; i < status->numDisplayServers; ++i)
+            if (status->displayServers[i] == selected) {
+                status->currentServer = i;
+                Menu_SetFeederSelection(&uiInfo->uiDC, 0, 2, i, 0);
+                break;
+            }
+    }
+}
+
+#endif
 static void UI_ProfileEditor_f(void)
 {
     extern char *Cmd_Argv(int);
@@ -522,6 +565,7 @@ static void UI_InitOptions147(void)
     UI_Cod2xCursorInit();
     UI_Cod2xBindInit();
     UI_Cod2xProfileInit();
+    Dvar_RegisterString_mac("ui_browserFilterText", "", 0);
     Cmd_RemoveCommand("config_editor");
     Cmd_AddCommand("config_editor", UI_ProfileEditor_f);
     Cmd_RemoveCommand("custom_binds");
@@ -2452,6 +2496,10 @@ static void __attribute_regparm__(0) UI_BuildServerDisplayList(qboolean force)
             goto reject;
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!UI_JoinMatch(info_buf))
+            goto reject;
+#endif
         {
             int joinGTIdx = (ui_joinGameType)->current.integer;
             const char *joinGTName;
@@ -2809,8 +2857,12 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
             return column == (COD2_IS_PATCH_13 ? 10 : 9) ? "..." : "";
         }
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        {
+#else
         if (column != lastColumn ||
             uiInfo->uiDC.realTime + 5000 < lastTime) {
+#endif
             LAN_GetServerInfo((ui_netSource)->current.integer,
                               sharedUiInfo.serverStatus.displayServers[index],
                               info, 0x400);
@@ -2840,8 +2892,12 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
             case 2:
                 if (pingVal <= 0)
                     return Info_ValueForKey(info, "addr");
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                return Info_ValueForKey(info, "hostname");
+#else
                 I_strncpyz(clientBuff, Info_ValueForKey(info, "hostname"), 0x14);
                 return clientBuff;
+#endif
             case 3: {
                 const char *mapName = Info_ValueForKey(info, "mapname");
                 int numM = sharedUiInfo.mapCount;
@@ -2862,9 +2918,19 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
                 return mapName;
             }
             case 4: {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                int maxClients = atoi(Info_ValueForKey(info, "sv_maxclients"));
+                int humans = atoi(Info_ValueForKey(info, "humans"));
+                int bots = atoi(Info_ValueForKey(info, "bots"));
+                if (bots > 0)
+                    Com_sprintf(clientBuff, sizeof(clientBuff), "%d (%d) / %d", humans, bots, maxClients);
+                else
+                    Com_sprintf(clientBuff, sizeof(clientBuff), "%d / %d", humans, maxClients);
+#else
                 const char *maxClients = Info_ValueForKey(info, "sv_maxclients");
                 const char *clients = Info_ValueForKey(info, "clients");
                 Com_sprintf(clientBuff, 0x20, "%s (%s)", clients, maxClients);
+#endif
                 return clientBuff;
             }
             case 5: {
@@ -3792,6 +3858,9 @@ void UI_Refresh(void)
         ++refreshTraceCount;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_JoinFrame();
+#endif
     Menu_PaintAll(&uiInfo->uiDC);
 
     if (sharedUiInfo.serverStatus.refreshActive) {
