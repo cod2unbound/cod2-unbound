@@ -309,6 +309,10 @@ internal sealed partial class WindowsLauncherSession
 
     internal Task SetCoD2xReportsAsync(bool enabled) =>
         UpdateSettingsAsync(Settings.Working with { SendCoD2xReports = enabled });
+#if COD2_CODX_147
+    internal Task SetTranslationsAsync(bool enabled) =>
+        UpdateSettingsAsync(Settings.Working.ShareTranslations(enabled));
+#endif
 
     internal ValueTask<ConfigProfile?> ReadLoadoutAsync() => ConfigProfileStore.ReadActiveForDisplayAsync(gameFolder, dialect: PlayerDialect);
 

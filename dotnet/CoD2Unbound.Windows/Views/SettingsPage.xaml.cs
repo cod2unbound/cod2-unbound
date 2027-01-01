@@ -348,6 +348,10 @@ public sealed partial class SettingsPage : Page
         Row(PrivacyPresentation.Cod2xSwitch,
             "Errors, crashes and freezes in CoD2x, sent by CoD2x to the people who make it. A report includes recent CoD2x log text and CoD2x’s IDs for this PC. A crash or freeze report can add selected game settings including your player name, a list of files and folders in the game’s main folder, and samples of the game’s memory. Changes apply the next time CoD2x starts.",
             PrivacySwitch(PrivacyPresentation.Cod2xSwitch, Current.SendCoD2xReports, "X", session.SetCoD2xReportsAsync));
+#if COD2_CODX_147
+        Row(TranslationConsent.Title, TranslationConsent.Description,
+            PrivacySwitch(TranslationConsent.Title, Current.ShareCoD2xTranslations, "T", session.SetTranslationsAsync));
+#endif
         if (reports.Usage.Available)
         {
             var usage = PrivacySwitch(PrivacyPresentation.UsageSwitch, reports.Usage.InstallNumber is not null, "U",

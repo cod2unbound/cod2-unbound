@@ -280,6 +280,11 @@ internal sealed partial class Window
             Row(Button("Delete Match Summaries…", DeleteMatchSummariesAsync, "danger", !launcher.Game.Running),
                 Text(launcher.Game.Running ? "Quit the game before deleting summaries." : "", "muted"))),
         Text("Sharing", "heading"),
+#if COD2_CODX_147
+        Card(Toggle(TranslationConsent.Title, app.Settings.ShareCoD2xTranslations,
+                on => SettingsSaveAsync(app.Settings.ShareTranslations(on))),
+            Text(TranslationConsent.Description, "muted")),
+#endif
         Card(Toggle("Send CoD2x crash reports to the CoD2x project", app.Settings.SendCoD2xReports, async on =>
             {
                 if (on && !await AskAsync("Allow automatic CoD2x reports?",

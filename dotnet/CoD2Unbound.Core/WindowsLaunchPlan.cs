@@ -66,6 +66,9 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
         var start = new EngineProcessStart(binary.Path, workingDirectory, request.HomePath, arguments, [])
         {
             EnvironmentChanges = CrashConsent(request.Edition == GameEdition.Cod2x && request.Settings.SendCoD2xReports)
+#if COD2_CODX_147
+                .WithTranslationConsent(request)
+#endif
                 .Add(ServerJoinVariable, join)
                 .Add("COD2_PRIVATE_INVITE", plan.Link?.Invitation?.EnvironmentValue)
                 .Add("COD2_VOICE_INPUT", request.Edition == GameEdition.Original ? VoiceInput(request.Settings.Microphone) : null)
@@ -88,6 +91,9 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
         var start = new EngineProcessStart(binary.Path, workingDirectory, homePath, arguments, [])
         {
             EnvironmentChanges = CrashConsent(enabled: false).Add("COD2_CAPTURE_SERVER_CONSOLE", "1")
+#if COD2_CODX_147
+                .WithTranslationConsent()
+#endif
                 .Add(ConfigureKeepVariable, null)
         };
         return new(start, false);

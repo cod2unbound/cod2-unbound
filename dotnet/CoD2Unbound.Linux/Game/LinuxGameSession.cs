@@ -78,6 +78,9 @@ internal sealed class LinuxGameSession(LinuxProcessSupervisor processes, string 
         var start = new EngineProcessStart(binary.Path, request.HomePath, request.HomePath, arguments, [])
         {
             EnvironmentChanges = ImmutableDictionary<string, string?>.Empty.Add(CrashReporting.ConsentVariable, consent ? "1" : null)
+#if COD2_CODX_147
+                .WithTranslationConsent(request)
+#endif
                 .Add(WindowsLaunchPlan.ServerJoinVariable, null).Add("COD2_CAPTURE_SERVER_CONSOLE", null)
                 .Add("COD2_PROFILE_CHOSEN", request.Studio is null ? null : "1")
                 .Add("COD2_UNBOUND_CONFIGURE_KEEP", keep.Length == 0 ? null : keep)
