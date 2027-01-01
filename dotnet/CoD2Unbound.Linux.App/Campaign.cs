@@ -132,8 +132,8 @@ internal sealed partial class Window
         DialogAction(dialog, menu.Page is CampaignPage.Home or CampaignPage.Warning ? "Cancel" : "Back", -6);
         if (menu.Page == CampaignPage.Home)
         {
-            if (menu.Returning) DialogAction(dialog, "New game", 2);
-            if (menu.CanSelect) DialogAction(dialog, "Mission select", 3);
+            if (menu.Returning) DialogAction(dialog, CampaignMenu.NewGameLabel, 2);
+            if (menu.CanSelect) DialogAction(dialog, CampaignMenu.MissionSelectLabel, 3);
         }
         Widget(DialogAction(dialog, primary, 1), menu.Page == CampaignPage.Warning ? "danger" : "primary");
         gtk_dialog_set_default_response(dialog, menu.Page == CampaignPage.Warning ? -6 : 1);

@@ -145,6 +145,11 @@ enum LaunchParity {
                 precondition(progress.requiresWarning(.mission(0, 0)) == replacement)
                 precondition(!progress.requiresWarning(.resume))
                 precondition((progress.arguments(.resume) == nil) == (progress.resume == nil))
+                precondition(progress.homeTitle == (progress.resume == nil ? "New Game" : "Continue your campaign"))
+                precondition(CampaignProgress.missionSelectLabel == "Mission Select")
+                row["homeTitle"] = progress.homeTitle
+                row["newGameLabel"] = CampaignProgress.newGameLabel
+                row["missionSelectLabel"] = CampaignProgress.missionSelectLabel
                 row["resume"] = progress.arguments(.resume)
                 row["select"] = progress.arguments(.mission(0, 3))
                 row["new"] = progress.arguments(.new(0))
