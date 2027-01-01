@@ -313,7 +313,7 @@ function Result({
   const fixed = fixedIds(state)
   const [marked, setMarked] = useState(false)
   const [chosen, setChosen] = useState<number | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<CheckState | null>(null)
   const line = useRef<HTMLLIElement>(null)
   const lines = useMemo(() => shownLines(report, fixed), [report, fixed])
   const left = report.findings.filter(({ id }) => !fixed.has(id))
@@ -323,12 +323,11 @@ function Result({
   useEffect(() => {
     void line.current?.scrollIntoView({ block: "nearest" })
   }, [chosen, marked])
-  useEffect(() => setCopied(false), [fixed])
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(latin1(result()))
-      setCopied(true)
+      setCopied(state)
     } catch {
       checker.fail("Your browser didn’t let the page write to the clipboard. Use Save to Computer instead.")
     }
@@ -348,7 +347,7 @@ function Result({
         Save as Loadout…
       </Button>
       <Button onClick={() => void copy()}>
-        {copied ? "Copied" : fixed.size > 0 ? "Copy Cleaned Config" : "Copy Config"}
+        {copied === state ? "Copied" : fixed.size > 0 ? "Copy Cleaned Config" : "Copy Config"}
       </Button>
       {fixed.size > 0 && (
         <>

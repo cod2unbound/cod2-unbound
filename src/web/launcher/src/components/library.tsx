@@ -181,9 +181,13 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
     }
   }, [demos, recording, status])
   // What was said, and what was chosen, belongs to the place it was about.
-  useEffect(() => {
+  const [place, setPlace] = useState({ shown, recording })
+  if (place.shown !== shown || place.recording !== recording) {
+    setPlace({ shown, recording })
     setChosen(null)
     setSavesStatistics(false)
+  }
+  useEffect(() => {
     library.moved(recording)
   }, [shown, recording])
 
@@ -973,8 +977,8 @@ function Screenshot({
   chosen: Chosen
   onChoose: (chosen: Chosen) => void
 }) {
-  const url = usePicture(shot.file)
-  const [undrawn, setUndrawn] = useState(false)
+  const picture = usePicture(shot.file)
+  const [undrawn, setUndrawn] = useState<File | null>(null)
   const title = titleOf(shot)
   const date = stamp(shot.file.lastModified)
   return (
@@ -991,14 +995,14 @@ function Screenshot({
       >
         <span className="relative block aspect-4/3">
           <MapScene map={shot.mapHint ?? shot.name} className="absolute inset-0" />
-          {url !== null && !undrawn && (
+          {undrawn !== shot.file && (
             <img
-              src={url}
+              ref={picture}
               alt=""
               loading="lazy"
               decoding="async"
               className="absolute inset-0 size-full bg-crate object-contain"
-              onError={() => setUndrawn(true)}
+              onError={() => setUndrawn(shot.file)}
             />
           )}
         </span>
