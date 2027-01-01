@@ -43,22 +43,33 @@ public static class Cod2xFiles
         return (false, dataRoot.Length > 0 && files.GameDataContains(dataRoot, PlacedPath) ? "Found in your game folder" : "Not installed");
     }
 
-    public static void InstallRelease(ICod2xFiles files, Stream zip)
+    public static void InstallRelease(ICod2xFiles files, Stream zip, CancellationToken token = default)
     {
         var data = ExtractDll(zip, ReleaseSize, ReleaseSha256);
+        token.ThrowIfCancellationRequested();
         var archive = ExtractArchive(data);
         if (!Convert.ToHexStringLower(SHA256.HashData(archive.AsSpan())).Equals(ArchiveSha256, StringComparison.Ordinal))
             throw new InvalidDataException($"The download didn’t match CoD2x {Version}, so it wasn’t used.");
-        Keep(files, archive);
+        Keep(files, archive, token);
     }
 
-    public static void InstallFromDll(ICod2xFiles files, ReadOnlySpan<byte> dll) => Keep(files, ExtractArchive(dll));
+    public static void InstallFromDll(ICod2xFiles files, ReadOnlySpan<byte> dll, CancellationToken token = default) =>
+        Keep(files, ExtractArchive(dll), token);
 
-    private static void Keep(ICod2xFiles files, ImmutableArray<byte> archive)
+    private static void Keep(ICod2xFiles files, ImmutableArray<byte> archive, CancellationToken token)
     {
         using var lease = files.Acquire();
-        if (!files.CompareAndReplace(StoredPath, files.ReadPrivate(StoredPath, ArchiveLimit), archive))
-            throw new IOException("Couldn’t save the files on this Mac.");
+        token.ThrowIfCancellationRequested();
+        var kept = files.ReadPrivate(StoredPath, ArchiveLimit);
+        if (Equal(kept, archive))
+            return;
+        // An older private copy may still be mounted after the last CoD2x game. Do not lose
+        // the evidence that it is ours. A failed install can remount the old set on launch.
+        if (kept is not null && Equal(kept, files.ReadPrivate(PlacedPath, ArchiveLimit)) &&
+            !files.CompareAndReplace(PlacedPath, kept, null))
+            throw new IOException("Couldn’t save the files.");
+        if (!files.CompareAndReplace(StoredPath, kept, archive))
+            throw new IOException("Couldn’t save the files.");
     }
 
     public static void Remove(ICod2xFiles files)
@@ -98,7 +109,10 @@ public static class Cod2xFiles
                 return Cod2xPlacement.InPlace;
             return target is null && files.CompareAndReplace(PlacedPath, null, kept) ? Cod2xPlacement.Placed : Cod2xPlacement.Failed;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return Cod2xPlacement.Failed; }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return Cod2xPlacement.Failed;
+        }
     }
 
     public static byte[] ExtractDll(Stream zip, int length, string sha256)

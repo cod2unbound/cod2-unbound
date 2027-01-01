@@ -74,7 +74,7 @@ internal static class LinuxJump
                 "General" => ["Game version", "Hide CoD2 Unbound while the game is running", "Appearance",
                     "Refresh the server list when Servers opens"],
                 "Display" => ["Mode", "Graphics", "Native resolution", "Vertical sync", "Refresh Displays", "Restore Defaults"],
-                "Game Data" => ["Change Folder…", "Set Up Again…", "Verify Game Files", "CD key", "Loadouts, demos and screenshots",
+                "Game Data" => ["Change Folder…", "Set Up Again…", "Verify Game Files", "CD key", Cod2xMenuSession.Title, "Loadouts, demos and screenshots",
                     "Server Downloads…", "Game versions installed"],
                 "Privacy" => ["Match summaries", "Delete Match Summaries…", "CoD2 Unbound crash reports and usage data",
                     "Send CoD2x crash reports to the CoD2x project"],

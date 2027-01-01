@@ -7,6 +7,7 @@
     <ProjectReference Include="../CoD2Unbound.Core/CoD2Unbound.Core.csproj" />
     <Compile Include="../CoD2Unbound.Windows/Platform/SetupPublisher.cs" Link="Windows/SetupPublisher.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsCommandLineActivation.cs" Link="Windows/WindowsCommandLineActivation.cs" />
+    <Compile Include="../CoD2Unbound.Windows/Platform/WindowsCod2xStorage.cs" Link="Windows/WindowsCod2xStorage.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsFiles.cs" Link="Windows/WindowsFiles.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsHostingFiles.cs" Link="Windows/WindowsHostingFiles.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsUdpTransport.cs" Link="Windows/WindowsUdpTransport.cs" />

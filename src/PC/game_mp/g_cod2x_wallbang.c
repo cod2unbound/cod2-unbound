@@ -143,7 +143,8 @@ static void WB_Normalize(vec_t *v)
 
 static int WB_SurfaceType(int surfaceFlags)
 {
-    return (surfaceFlags >> 20) & 0x1f;
+    int type = (surfaceFlags >> 20) & 0x1f;
+    return type < WALLBANG_SURFACES ? type : 0;
 }
 
 /* The stock range falloff of a bullet's damage. */
