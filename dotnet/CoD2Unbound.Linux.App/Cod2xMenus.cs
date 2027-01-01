@@ -20,7 +20,7 @@ internal sealed partial class Window
             _ = FinishMenusAsync(menus, Cod2xMenuAction.Check);
         }
         var state = menus;
-        var title = Text(Cod2xMenuSession.Title);
+        var title = Row(Icon("layout-grid"), Text(Cod2xMenuSession.Title));
         bool enabled = !launcher.Game.Running;
         nint actions;
         if (state.Busy)
