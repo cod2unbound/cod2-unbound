@@ -29388,7 +29388,7 @@
     "note" : "Missing values stay blank. The file includes player names. You can include recorded chat in JSON.",
     "title" : "Save the statistics"
   },
-  "swiftRevision" : "95b59c230d98fea047ed7abfaf01fb7936817663",
+  "swiftRevision" : "dc508468d305fb6c8679b04bb86cc14548c40f1a",
   "texts" : [
     {
       "runs" : [
