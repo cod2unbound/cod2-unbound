@@ -35,13 +35,16 @@ static struct {
 } picker;
 
 static void PreviewClear(void);
+static void PicturesClear(void);
 static int NewsClick(displayContextDef_t *dc, MenuControl *state);
 static void NewsRemember(MenuControl *, const rectDef_t *, float, float, float, float, const char *);
 
 void UI_Cod2xForgetMenu(menuDef_t *menu)
 {
-    if (!menu)
+    if (!menu) {
         PreviewClear();
+        PicturesClear();
+    }
     for (unsigned i = 0; i < 64; ++i)
         if (!menu || controls[i].menu == menu)
             memset(&controls[i], 0, sizeof(controls[i]));
@@ -112,6 +115,7 @@ static float Unit(float value)
 }
 
 #include "ui_cod2x_preview147.inc"
+#include "ui_cod2x_picture147.inc"
 
 static int BoxColor(itemDef_t *item, float color[4])
 {
@@ -503,11 +507,16 @@ static void NamePreview(itemDef_t *item, FontHandle font, const float *color)
 qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHandle font, const float *color)
 {
     int id = item->window.ownerDraw;
-    if ((id < 401 || id > 414) && id != 501 && (id < 503 || id > 505))
+    if ((id < 401 || id > 414) && (id < 501 || id > 505))
         return 0;
     const rectDef_t *r = item->window.rect;
     if (!(r->w > 0 && r->h > 0) || !item->parent)
         return 1;
+    if (id == 502) {
+        if (item->dvar && r->w <= 4096 && r->h <= 4096)
+            PictureDraw(Dvar_GetVariantString(item->dvar), r);
+        return 1;
+    }
     if (id == 404 || id == 405 || id == 407) {
         if (r->w > 4096 || r->h > 4096)
             return 1;

@@ -890,11 +890,30 @@ static void testConfigEditor(void)
 static int extendedPreview = 1;
 int Cod2x_TextEnabled(void) { return extendedPreview; }
 
+#include "PC/qcommon/cod2x_http.h"
+#include "PC/qcommon/cod2x_image_address147.h"
+static int webRequests, webUploads, webClock;
+static Cod2xHttpDone webDone;
+static void *webContext;
+int Sys_Milliseconds(void) { return webClock; }
+int Cod2x_HttpStart(const Cod2xHttpRequest *request, Cod2xHttpDone done, void *context)
+{
+    assert(request->publicPicture && request->maxBody == 2560*1024 && request->timeoutMs == 15000);
+    ++webRequests;
+    webDone = done;
+    webContext = context;
+    return 1;
+}
 static int uploads[2];
 static byte sample[2][4];
 MaterialHandle R_Cod2xPreviewImage(int team, byte *pixels, int changed)
 {
     static Material result;
+    if (team >= 2) {
+        assert(team < 34 && pixels[0] == 1 && pixels[1] == 2 && pixels[2] == 3 && pixels[3] == 255);
+        webUploads += changed;
+        return &result;
+    }
     assert(team == 0 || team == 1);
     uploads[team] += !!changed;
     memcpy(sample[team], pixels + (team ? 4*(87*320+125) : 0), 4);
@@ -918,6 +937,51 @@ static byte *pictureFixture(int slot, int team)
     data[26] = 1;
     data[28] = 32;
     return data+54;
+}
+
+static void testPictures(void)
+{
+    const byte blocked[][4] = {{0}, {10}, {100, 64}, {127}, {169,254}, {172,31}, {192,168}, {198,18}, {224}};
+    for (unsigned i = 0; i < sizeof(blocked)/sizeof(*blocked); ++i)
+        assert(!Cod2x_PublicPictureAddress(blocked[i], 4, 443));
+    byte v6[16] = {0x26, 0x06};
+    assert(Cod2x_PublicPictureAddress(v6, 16, 443));
+    assert(!Cod2x_PublicPictureAddress(v6, 16, 8080));
+    v6[0] = 0xfe;
+    assert(!Cod2x_PublicPictureAddress(v6, 16, 443));
+    reset();
+    extern const dvar_t *Dvar_RegisterString(const char *, const char *, unsigned short);
+    Dvar_RegisterString("localPicture", "", 0);
+    assert(load("menudef { name main fullscreen 1 rect 0 0 640 480 0 0 "
+                "itemdef { rect 0 0 320 240 0 0 visible 1 decoration dvar localPicture ownerdraw 502 } }"));
+    assert(Menus_OpenByName(dc, "main"));
+    Dvar_SetFromStringByName("localPicture", "file:///bad");
+    paint();
+    assert(!webRequests);
+    Dvar_SetFromStringByName("localPicture", "https://example.invalid/icon.bmp");
+    paint();
+    paint();
+    assert(webRequests == 1);
+    byte file[58] = {'B','M', [10]=54, [14]=40, [18]=1, [22]=1, [26]=1, [28]=24, [54]=1, 2, 3};
+    Cod2xHttpResponse reply = {.body=(char *)file, .length=57, .status=200};
+    webDone(webContext, &reply);
+    paint();
+    assert(!webUploads && webRequests == 1);
+    webClock = 60000;
+    paint();
+    assert(webRequests == 2);
+    reply.length = 58;
+    webDone(webContext, &reply);
+    paint();
+    paint();
+    assert(webUploads == 1 && webRequests == 2);
+    Dvar_SetFromStringByName("localPicture", "https://example.invalid/late.bmp");
+    paint();
+    assert(webRequests == 3);
+    UI_Cod2xForgetMenu(NULL);
+    webDone(webContext, &reply);
+    assert(webUploads == 1);
+    puts("PASS public addresses, bitmap bounds, retry, caching and late completion");
 }
 
 static void testPreviews(void)
@@ -1678,6 +1742,7 @@ int main(int argc, char **argv)
     testPanels();
     testNews();
     testPreviews();
+    testPictures();
     testConfigEditor();
     testRecordings();
     {

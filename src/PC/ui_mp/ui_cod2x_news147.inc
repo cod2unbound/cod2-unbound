@@ -192,8 +192,17 @@ static void NewsDraw(displayContextDef_t *dc, MenuControl *state, itemDef_t *ite
         UI_FillRect(r->x, r->y, r->w, r->h, ha, va, bg);
         r->y += pad;
         r->h -= 2*pad;
-        if (r->h > 0)
+        if (r->h > 0) {
+            rectDef_t image = *r;
+            image.w = fminf(r->w*.25f, r->h);
+            image.h = image.w;
+            image.x += pad;
+            if (PictureDraw(feed->post[0].image, &image)) {
+                r->x += image.w+pad;
+                r->w -= image.w+pad;
+            }
             PanelDraw(state, &part, font, color, posts);
+        }
     }
     if (feed->events) {
         char event[12288] = "";
@@ -211,7 +220,15 @@ static void NewsDraw(displayContextDef_t *dc, MenuControl *state, itemDef_t *ite
                         item->textscale, color, item->textStyle);
             r->h -= UI_TextHeight(font, item->textscale)+3;
         }
-        NewsAppend(event, sizeof(event), &feed->event[newsView.index], 1);
+        const Cod2xCard *card = &feed->event[newsView.index];
+        rectDef_t image = *r;
+        image.x += pad;
+        image.w = fminf(r->w*.3f, r->h);
+        if (image.w > 0 && PictureDraw(card->image, &image)) {
+            r->x += image.w+pad;
+            r->w -= image.w+pad;
+        }
+        NewsAppend(event, sizeof(event), card, 1);
         MenuControl temp = {0};
         if (r->h > 0)
             PanelDraw(state ? &temp : NULL, &part, font, color, event);

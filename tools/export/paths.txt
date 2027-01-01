@@ -58,6 +58,8 @@ src/PC/ui_mp/ui_cod2x_binds147.inc
 src/PC/ui_mp/ui_cod2x_config147.inc
 src/PC/ui_mp/ui_cod2x_demos147.inc
 src/PC/ui_mp/ui_cod2x_news147.inc
+src/PC/ui_mp/ui_cod2x_picture147.inc
+src/PC/qcommon/cod2x_image_address147.h
 src/PC/qcommon/cod2x_news147.h
 src/PC/qcommon/cod2x_news147.inc
 src/PC/qcommon/cod2x_text147.h
