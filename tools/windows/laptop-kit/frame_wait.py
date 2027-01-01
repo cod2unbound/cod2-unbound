@@ -41,8 +41,12 @@ def compare(rows, frequency):
 
 
 def read_steps(stream, header):
-    """Report each block separately. C must preserve the control's steps."""
+    """Read the earlier ABC and current ACD experiments without mixing the arms."""
+    phase = " D=" in header
+    order = "ACDDCA" if phase else "ABCCBA"
     match = re.fullmatch(r"A=v0\.6\.3 B=[a-f0-9]{40}\+qpc C=[a-f0-9]{40}\+ticks QPC_Hz=([1-9][0-9]*)", header)
+    if phase:
+        match = re.fullmatch(r"A=v0\.6\.3 C=[a-f0-9]{40}\+ticks D=[a-f0-9]{40}\+phase QPC_Hz=([1-9][0-9]*)", header)
     if not match:
         raise ValueError("Missing timer revisions or counter frequency")
     print(header)
@@ -51,7 +55,7 @@ def read_steps(stream, header):
     power = set()
     for load in (0, 1):
         for cap in CAPS:
-            for block, variant in enumerate("ABCCBA", 1):
+            for block, variant in enumerate(order, 1):
                 line = stream.readline().strip()
                 label = f"{load} {cap} {block} {variant}"
                 sample = re.fullmatch(rf"CAP {label} thread_pct=([0-9]+\.[0-9]+) "
@@ -81,12 +85,28 @@ def read_steps(stream, header):
         intervals[key].extend(times)
         times.sort()
         print(f"load={load} {cap} {block} {variant} thread={cpu}% steps={dict(sorted(steps.items()))} "
-              f"mean={sum(times)/SAMPLES:.4f} p99.9={times[-2]:.4f} max={times[-1]:.4f} ms")
+              f"mean={sum(times)/SAMPLES:.4f} p99={times[-11]:.4f} p99.9={times[-2]:.4f} max={times[-1]:.4f} ms")
     if next(rows, None) is not None:
         raise ValueError("Unexpected intervals after the last block")
     for load in (0, 1):
         for cap in CAPS:
             label = f"load={load} {cap}"
+            if phase:
+                target = 1000 // cap
+                totals = 2 * SAMPLES
+                exact, p99 = {}, {}
+                for arm in "ACD":
+                    steps = histograms[load, cap, arm]
+                    exact[arm] = steps[target]
+                    p99[arm] = sorted(intervals[load, cap, arm])[totals * 99 // 100 - 1]
+                    if min(steps) < target:
+                        failures.append(f"{label} {arm}: frame taken before the target tick")
+                print(f"{label} exact/{totals}={exact} p99 ms={p99}")
+                if (exact["A"] - exact["D"]) * 1000 > 3 * totals:
+                    failures.append(f"{label}: D lost more than 3 exact steps per thousand against A")
+                if p99["D"] > p99["A"] + 0.10:
+                    failures.append(f"{label}: D p99 grew by more than 0.10 ms against A")
+                continue
             if histograms[load, cap, "A"] != histograms[load, cap, "C"]:
                 failures.append(f"{label}: different engine step histograms for A and C")
             for variant in "AC":

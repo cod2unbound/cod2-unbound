@@ -372,7 +372,7 @@ installation, test key slot and profile.
 
 The shipping build keeps the original wait. Build an x64 client with
 `-DCOD2_WIN_QPC_WAIT=ON` to try the millisecond-gated timer. To compare it
-with the release and the earlier counter experiment, use the same pinned
+with the release and the earlier three-tick reserve, use the same pinned
 SDK as the client build. Set `sdl` to the x86_64-w64-mingw32 directory
 of SDL 2.30.9. The source checkout needs both historical commits.
 
@@ -382,7 +382,7 @@ python3 -B tools/windows/laptop-kit/build-frame-wait.py "$engine" "$work/steps" 
   cd "$work/steps"
   x86_64-w64-mingw32-gcc -std=gnu99 -O2 -Wall -Wextra -Wundef -Werror -fwrapv \
     -static -Wl,--no-insert-timestamp -I"$sdl/include/SDL2" \
-    old.c counter.c candidate.c measure.c "$sdl/lib/libSDL2.a" -lm \
+    old.c fixed.c candidate.c measure.c "$sdl/lib/libSDL2.a" -lm \
     -lkernel32 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lversion \
     -luuid -ladvapi32 -lsetupapi -lshell32 -ldinput8 -lwinpthread -o frame-wait.exe
 )
@@ -395,16 +395,21 @@ No game installation, network, audio, admin rights or settings changes
 are needed. The check runs in a private temporary folder and writes
 one Wait-Result.txt beside the script. It stops after 750 seconds.
 
-The program runs the extracted Original loops in ABCCBA order, first
-alone, then with one busy worker. A is v0.6.3. B measures the deadline
-on the performance counter. C uses the original event time to accept
-each frame and only sleeps with four or more ticks remaining. At 333
-the three-tick budget leaves no room to sleep. SDL pumps and drains
+The program runs the extracted Original loops in ACDDCA order, first
+alone, then with one busy worker. A is v0.6.3. C reserves three whole ticks, so it
+never sleeps at 333. D measures tick phase between adjacent polls, aims
+short timer slices at the last tick and adapts to wake delays. Every arm
+uses the original event reading to decide when the frame starts. SDL pumps and drains
 the real queue with the same cadence and limit as the client. A marker
 checks each warmup. No input is recorded. The trace gives the raw
 millisecond step at normal timescale and the interval in counter ticks.
 
 Run `python3 -B tools/windows/laptop-kit/frame_wait.py Wait-Result.txt`.
-Check each block’s step histogram, intervals and share of a core. Any
-difference between A and C step histograms needs investigation. The
-check cannot establish packet timing, rendering or input latency.
+Check each block’s step histogram, intervals and share of a core. For
+each load and cap, D may lose at most three exact steps per thousand
+against A. Reject any early step and flag a p99 increase over 0.10 ms.
+The main thread still checks the queue just before accepting a frame.
+A sleep can delay a pending event by the slice (up to 0.5 ms) plus wake
+delay. SDL pumps the OS queue at most once per millisecond and drains
+queued events on every pass. This does not measure input-to-screen delay,
+rendering or packet timing.

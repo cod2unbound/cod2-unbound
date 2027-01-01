@@ -91,3 +91,25 @@ class FrameWaitTests(unittest.TestCase):
                 bad = text.replace("1,333,4,C,30000,3", f"1,333,4,C,30000,{step}", 1)
                 self.assertTrue(check(io.StringIO(bad)))
             self.assertTrue(check(io.StringIO(text.replace("power=AC/AC", "power=AC/battery", 1))))
+
+    def test_phase_trial_allows_three_more_late_steps_per_thousand(self):
+        check = runpy.run_path(str(kit / "frame_wait.py"))["read_check"]
+        stream = io.StringIO()
+        print("Windows build 19045", file=stream)
+        print(f"A=v0.6.3 C={'c' * 40}+ticks D={'d' * 40}+phase QPC_Hz=10000000", file=stream)
+        rows = []
+        for load in (0, 1):
+            for cap in (60, 125, 250, 333):
+                for block, variant in enumerate("ACDDCA", 1):
+                    print(f"CAP {load} {cap} {block} {variant} thread_pct=10.000 power=battery/battery", file=stream)
+                    step = 1000 // cap
+                    rows.extend([[load, cap, block, variant, step * 10000, step]] * 1000)
+        print("load,cap,block,wait,interval_qpc_ticks,step_ms", file=stream)
+        csv.writer(stream).writerows(rows)
+        text = stream.getvalue()
+        row = "1,333,4,D,30000,3"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check(io.StringIO(text.replace(row, "1,333,4,D,40000,4", 6))), [])
+            self.assertTrue(check(io.StringIO(text.replace(row, "1,333,4,D,40000,4", 7))))
+            self.assertTrue(check(io.StringIO(text.replace(row, "1,333,4,D,30000,2", 1))))
+            self.assertTrue(check(io.StringIO(text.replace(row, "1,333,4,D,35000,3", 21))))

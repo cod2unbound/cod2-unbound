@@ -9,7 +9,7 @@ parser.add_argument("probe", type=Path)
 parser.add_argument("folder", type=Path)
 args = parser.parse_args()
 binary = args.probe.read_bytes()
-if not re.search(rb"A=v0\.6\.3 B=[a-f0-9]{40}\+qpc C=[a-f0-9]{40}\+ticks QPC_Hz=", binary):
+if not re.search(rb"A=v0\.6\.3 C=[a-f0-9]{40}\+ticks D=[a-f0-9]{40}\+phase QPC_Hz=", binary):
     parser.error("Build the experimental probe with --qpc first")
 args.folder.mkdir()
 (args.folder / "frame-wait.exe").write_bytes(binary)

@@ -7,9 +7,9 @@
 #include <stdint.h>
 #include <stdio.h>
 
-void prepare_old(int), prepare_counter(int), prepare_candidate(int);
-int frame_old(void), frame_counter(void), frame_candidate(void);
-int counter_failed(void), candidate_failed(void);
+void prepare_old(int), prepare_fixed(int), prepare_candidate(int);
+int frame_old(void), frame_fixed(void), frame_candidate(void);
+int fixed_failed(void), candidate_failed(void);
 
 static int pumpFailed;
 static unsigned markers;
@@ -74,12 +74,12 @@ static const char *power_source(void)
 static int blocks(FILE *csv, int load, LONGLONG hz)
 {
     static const int caps[] = {60, 125, 250, 333};
-    static void (*const prepare[])(int) = {prepare_old, prepare_counter, prepare_candidate};
-    static int (*const frame[])(void) = {frame_old, frame_counter, frame_candidate};
+    static void (*const prepare[])(int) = {prepare_old, prepare_fixed, prepare_candidate};
+    static int (*const frame[])(void) = {frame_old, frame_fixed, frame_candidate};
     for (int k = 0; k < 4; ++k) {
         for (int b = 0; b < 6; ++b) {
-            char variant = "ABCCBA"[b];
-            int which = variant - 'A';
+            char variant = "ACDDCA"[b];
+            int which = variant == 'A' ? 0 : variant == 'C' ? 1 : 2;
             prepare[which](caps[k]);
             SDL_Event event = {0};
             event.type = SDL_USEREVENT;
@@ -102,7 +102,7 @@ static int blocks(FILE *csv, int load, LONGLONG hz)
                     return 2;
             }
             uint64_t end = thread_time();
-            if (pumpFailed || (which == 1 && counter_failed()) || (which == 2 && candidate_failed()) ||
+            if (pumpFailed || (which == 1 && fixed_failed()) || (which == 2 && candidate_failed()) ||
                 end <= start || times[1000].QuadPart <= times[0].QuadPart)
                 return 2;
             double seconds = (double)(times[1000].QuadPart - times[0].QuadPart) / hz;
@@ -123,7 +123,7 @@ static int measure(FILE *csv)
     LARGE_INTEGER hz;
     if (!QueryPerformanceFrequency(&hz) || hz.QuadPart <= 0)
         return 2;
-    printf("A=v0.6.3 B=COUNTER_REVISION+qpc C=ENGINE_REVISION+ticks QPC_Hz=%lld\n", hz.QuadPart);
+    printf("A=v0.6.3 C=FIXED_REVISION+ticks D=ENGINE_REVISION+phase QPC_Hz=%lld\n", hz.QuadPart);
     fprintf(csv, "load,cap,block,wait,interval_qpc_ticks,step_ms\n");
     if (blocks(csv, 0, hz.QuadPart))
         return 2;

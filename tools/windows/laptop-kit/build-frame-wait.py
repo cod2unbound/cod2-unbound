@@ -6,7 +6,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 BASE = "1e7947bd97f80a0eb2b2e76250a9241d8e17f212"  # v0.6.3
-QPC = "2577781efb4f24f798505c336aecdbc8c156b9fa"  # independent deadline, experiment B
+FIXED = "3b7bae3652fb2ecb77b038d0c9c51a41643f8a56"  # three-tick guard, experiment C
 
 
 def git(*args):
@@ -51,10 +51,10 @@ def stage(out, rev, name, qpc=False):
                 raise ValueError("This engine does not have the experimental QPC wait")
             helpers = "#define COD2_WIN_QPC_WAIT 1\n" + helpers
             failure = "frameTimerFailed"
-            if name == "counter":
-                failure += " || !frameClock.cap"
-            elif "WinFrame_CanSleep(" not in helpers:
-                raise ValueError("Expected the millisecond-gated candidate")
+            if name == "fixed" and "WinFrame_CanSleep(" not in helpers:
+                raise ValueError("Expected the three-tick reserve")
+            if name == "candidate" and "WinFrame_Plan(" not in helpers:
+                raise ValueError("Expected the adaptive timer")
             helpers += f"\nint {name}_failed(void) {{ return {failure}; }}\n"
     sleep = between(net, "void NET_Sleep(int msec)\n{", "\n}") + "\n}\n"
     prefix = "#define PROBE_STEPS 1\n" if qpc else ""
@@ -71,15 +71,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", help="engine commit used for the kit")
     parser.add_argument("output", type=Path, help="new directory for the MinGW inputs")
-    parser.add_argument("--qpc", action="store_true", help="compare original, counter and millisecond waits")
+    parser.add_argument("--qpc", action="store_true", help="compare original, fixed and adaptive waits")
     args = parser.parse_args()
     revision = git("rev-parse", "--verify", "--end-of-options", args.engine + "^{commit}").strip()
     (args.output / "platform").mkdir(parents=True)
     stage(args.output, BASE, "old", args.qpc)
     if args.qpc:
-        stage(args.output, QPC, "counter", True)
+        stage(args.output, FIXED, "fixed", True)
     stage(args.output, revision, "candidate", args.qpc)
     harness = HERE / ("qpc/Steps.c" if args.qpc else "FrameWait.c")
     (args.output / "measure.c").write_text(harness.read_text().replace("ENGINE_REVISION", revision)
-                                          .replace("COUNTER_REVISION", QPC))
-    print(f"A={BASE} B={QPC} C={revision}" if args.qpc else f"A={BASE} B={revision}")
+                                          .replace("FIXED_REVISION", FIXED))
+    print(f"A={BASE} C={FIXED} D={revision}" if args.qpc else f"A={BASE} B={revision}")
