@@ -25,6 +25,8 @@ clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_data147.c src/PC/client_mp/cl_co
 "$work/data147"
 clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_tune147.c -o "$work/tune147"
 "$work/tune147"
+clang $flags tests/cod2x/test_history147.c -o "$work/history147"
+(cd "$work" && ./history147)
 clang $flags tests/cod2x/test_timer147.c -o "$work/timer147"
 "$work/timer147"
 clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_join147.c -o "$work/join147"
