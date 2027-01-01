@@ -70,6 +70,11 @@ unzFile unzOpen(const char *path);
 int unzClose(unzFile file);
 int unzOpenCurrentFile(unzFile file);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !COD2_HOSTED
+#include <limits.h>
+#include "unz_index147.inc"
+#define FS_FileRead DirectoryRead147
+#endif
 static int unzlocal_ReadShort(FILE *file, uLong *value)
 {
     unsigned short raw;
@@ -98,6 +103,9 @@ static int unzlocal_ReadLong(FILE *file, uLong *value)
     *value = raw;
     return UNZ_OK;
 }
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !COD2_HOSTED
+#undef FS_FileRead
+#endif
 
 static int unzlocal_CheckCurrentFileCoherencyHeader(
     unz_s *s,
@@ -433,6 +441,10 @@ int unzCloseCurrentFile(unzFile file)
     return UNZ_OK;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !COD2_HOSTED
+#define FS_FileSeek DirectorySeek147
+#define FS_FileRead DirectoryRead147
+#endif
 /* line 522 — replaced naked+regparm(3) asm with clean C (naked unsupported on x86 gcc 4.0.4) */
 static int __attribute_regparm__(3)
 unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz_file_info_internal *pfile_info_internal, char *szFileName, uLong fileNameBufferSize, void *extraField, uLong extraFieldBufferSize, char *szComment, uLong commentBufferSize)
@@ -580,6 +592,10 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
     }
 
 #undef UNZ_DIRECTORY_STREAM
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !COD2_HOSTED
+#undef FS_FileSeek
+#undef FS_FileRead
+#endif
     if ((err == UNZ_OK) && (pfile_info != NULL))
         *pfile_info = file_info;
 
@@ -787,6 +803,9 @@ int unzClose(unzFile file)
     if (s->pfile_in_zip_read != NULL)
         unzCloseCurrentFile(file);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !COD2_HOSTED
+    unzFinishDirectory147(file);
+#endif
 #ifdef WEB_WASMFS
     unzWebReleaseDirectory(file);
 #endif

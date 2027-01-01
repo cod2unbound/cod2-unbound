@@ -92,6 +92,7 @@ src/win32/win_cod2x_timer147.inc
 tests/cod2x/test_timer147.c
 tests/cod2x/test_tune147.c
 src/PC/qcommon/cod2x_history147.h
+src/PC/zlib/unz_index147.inc
 tests/cod2x/test_history147.c
 src/PC/client_mp/cl_cod2x_data147.c
 src/PC/client_mp/cl_cod2x_zpam147.inc

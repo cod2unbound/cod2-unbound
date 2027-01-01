@@ -111,6 +111,10 @@ static int SafeFile(const wchar_t *path)
     return ok;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static FILE *HistoryStream(HANDLE file, int flags, const char *mode);
+
+#endif
 FILE *Win_FileOpen(const char *path, const char *mode)
 {
     int writing = mode[0] != 'r' || strchr(mode, '+') != NULL;
@@ -118,6 +122,17 @@ FILE *Win_FileOpen(const char *path, const char *mode)
     wchar_t *wideMode = Win_UTF16(mode);
     FILE *file = NULL;
     if (filename && wideMode) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        /* A running client keeps the old archive handle when another
+           installation atomically replaces its copy of the IWD. */
+        const wchar_t *ext = wcsrchr(filename,L'.');
+        if (ext && !_wcsicmp(ext,L".iwd") && !strcmp(mode,"rb")) {
+            HANDLE h = CreateFileW(filename,GENERIC_READ,FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                   NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+            if (h == INVALID_HANDLE_VALUE) FileError();
+            else file = HistoryStream(h,_O_RDONLY,"rb");
+        } else
+#endif
         if (!writing || SafeFile(filename)) file = _wfopen(filename, wideMode);
         else errno = EACCES;
     }

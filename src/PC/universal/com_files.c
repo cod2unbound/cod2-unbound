@@ -1736,6 +1736,10 @@ static pack_t *FS_LoadIwd(const char *iwdfile, const char *basename, const char 
     }
 
     fs_packFiles += gi.number_entry;
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !COD2_HOSTED
+    extern void unzStartDirectory147(unzFile);
+    unzStartDirectory147(uf);
+#endif
     unzGoToFirstFile(uf);
 
     len = 0;
@@ -1810,6 +1814,10 @@ static pack_t *FS_LoadIwd(const char *iwdfile, const char *basename, const char 
     /* The list can break off early; the rest of the names were never read. */
     iwd->numfiles = i;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !COD2_HOSTED
+    extern void unzFinishDirectory147(unzFile);
+    unzFinishDirectory147(uf);
+#endif
 #ifdef WEB_WASMFS
     unzWebFinishIndex(uf);
 #endif
