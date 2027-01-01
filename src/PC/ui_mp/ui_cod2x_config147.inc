@@ -409,6 +409,10 @@ static int ProfilePublish(const char *data, int size, char *backup)
 
 static int ProfileKey(const char *name)
 {
+    if (*name >= 'A' && *name <= 'Z' && !name[1])
+        return *name + ('a' - 'A');
+    if (*name >= 'a' && *name <= 'z' && !name[1])
+        return *name;
     for (int i = 1; i < 256; ++i)
         if (!I_stricmp(name, Key_KeynumToString(i, 0)))
             return i;

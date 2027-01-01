@@ -631,6 +631,8 @@ int Com_BuildPlayerProfilePath(char *out, int size, const char *fmt, ...)
 char *Key_KeynumToString(int key, qboolean translate)
 {
     static char name[16];
+    if (key == 'A' || key == 'a')
+        return "A";
     Key_KeynumToStringBuf(key, name, sizeof(name));
     return name;
 }
@@ -970,6 +972,21 @@ static void testConfigEditor(void)
     *backupPath = 0;
     checkProfileFile(path, kept);
     Key_SetBinding(110, "");
+    UI_Cod2xProfileSelect(1);
+    UI_Cod2xProfileCommand(dc, "edit", "");
+    Dvar_SetFromStringByName("ui_configLine", "bind A \"vstr first\"");
+    UI_Cod2xProfileCommand(dc, "ok", "");
+    assert(!*bindings['A'] && !strcmp(bindings['a'], "vstr first"));
+    assert(*backupPath && !remove(backupPath));
+    *backupPath = 0;
+    UI_Cod2xProfileSelect(1);
+    UI_Cod2xProfileCommand(dc, "edit", "");
+    Dvar_SetFromStringByName("ui_configLine", "bind KEY110 \"vstr first\"");
+    UI_Cod2xProfileCommand(dc, "ok", "");
+    assert(!*bindings['a']);
+    assert(*backupPath && !remove(backupPath));
+    *backupPath = 0;
+    checkProfileFile(path, kept);
     UI_Cod2xProfileSelect(5);
     UI_Cod2xProfileCommand(dc, "edit", "");
     Dvar_SetFromStringByName("ui_configLine", "seta j4lChallenge_9 \"4\"");
