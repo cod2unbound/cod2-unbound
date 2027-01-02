@@ -912,15 +912,28 @@ static void ClearPassage(SpSquad *s, SpSoldier *a, const float *to, float radius
     }
 }
 
+/* A stand cover mark describes the exposed firing pose. While idle
+   the soldier can hide below it and look out from the standing pose. */
+static int StandCover(SpSquad *s, SpSoldier *a)
+{
+    if (!s->scripted || a->cover < 0 || !(a->agent.stances & NAV_CROUCH) ||
+        !(a->agent.stances & NAV_STAND)) return 0;
+    NavNode *n = s->nav->nodes+a->cover;
+    return n->type && !strcmp(n->type,"Cover Stand");
+}
+
 static int Arrive(SpSquad *s, SpSoldier *a, int node)
 {
     if (node >= 0)
         a->stance = NavStance(s->nav->nodes[node].stance & a->agent.stances);
+    if (node >= 0 && node == a->cover && !a->target.generation && StandCover(s,a))
+        a->stance = NAV_CROUCH;
     if (!a->arrived && a->order != ACT_AUTO) {
         /* A scripted mark includes its facing. Apply it once before
            goal wakes the script, leaving later animation turns alone. */
         if (node >= 0 && a->order == ACT_NODE) {
-            SpEntity *mark = SpResolve(Host(s),s->nav->nodes[node].id);
+            int facing = a->cover >= 0 ? a->cover : node;
+            SpEntity *mark = SpResolve(Host(s),s->nav->nodes[facing].id);
             SpEntity *actor = SpResolve(Host(s),a->agent.who);
             if (mark && actor)
                 memcpy(actor->pose.angles,mark->pose.angles,sizeof(actor->pose.angles));
@@ -944,8 +957,7 @@ static int AreaCover(SpSquad *s, SpSoldier *a, int goal)
 {
     Nav *g = s->nav;
     if (a->arrived || a->volume.generation ||
-        NavDistance2(Pos(s,a),g->nodes[goal].pos) > a->radius*a->radius ||
-        (s->goalListener && s->goalListener(a->agent.who))) return -1;
+        NavDistance2(Pos(s,a),g->nodes[goal].pos) > a->radius*a->radius) return -1;
     unsigned j;
     for (j = 0; j < s->count; ++j) {
         SpSoldier *b = s->soldiers+j;
@@ -961,7 +973,12 @@ static int AreaCover(SpSquad *s, SpSoldier *a, int goal)
         if (!n->cover || NavDistance2(n->pos,g->nodes[goal].pos) > a->radius*a->radius ||
             !NavAllowed(g,i,a->agent)) continue;
         float d = NavDistance2(n->pos,Pos(s,a));
-        if (d < distance && NavNext(g,start,i,a->agent,NULL) >= 0) {
+        if (d >= distance) continue;
+        /* The nearest node can be an isolated area marker. Accept the
+           same short, unobstructed walk that Advance can make directly. */
+        if (NavNext(g,start,i,a->agent,NULL) >= 0 ||
+            (g->groundMarks && g->trace && d < NAV_APPROACH*NAV_APPROACH &&
+             Clear(s,a,n->pos) && NavWalkClear(g,Pos(s,a),n->pos,a->stance))) {
             distance = d;
             best = i;
         }
@@ -985,7 +1002,10 @@ static int Think(SpSquad *s, SpSoldier *a)
     }
     /* During a scripted ceasefire an automatic chain follower must
        stay with the squad instead of pursuing a visible opponent. */
+    int hidden = a->arrived && a->stance == NAV_CROUCH && StandCover(s,a);
+    if (hidden) a->stance = NAV_STAND;
     SpSoldier *enemy = s->scripted && a->pacifist && a->order == ACT_AUTO ? NULL : Acquire(s,a);
+    if (hidden && !enemy) a->stance = NAV_CROUCH;
     float eye[3], target[3];
     if (enemy) {
         ActorEye(s,enemy,target);
@@ -1034,7 +1054,14 @@ static int Think(SpSquad *s, SpSoldier *a)
                     !s->nav->nodes[a->cover].cover || !NavAllowed(s->nav,a->cover,a->agent) ||
                     NavDistance2(s->nav->nodes[a->cover].pos,s->nav->nodes[node].pos) > radius*radius))
                     Release(s,a);
-                if (a->cover < 0) a->cover = AreaCover(s,a,node);
+                if (a->cover < 0) {
+                    a->cover = AreaCover(s,a,node);
+                    /* Wake the waiting path script at the perimeter.
+                       If it leaves the order in place, keep walking to
+                       the reserved cover on the next tick. */
+                    if (a->cover >= 0 && s->goalListener && s->goalListener(a->agent.who))
+                        return Arrive(s,a,node);
+                }
                 if (a->cover >= 0) {
                     node = a->cover;
                     radius = .1f;
@@ -1105,7 +1132,10 @@ static int Think(SpSquad *s, SpSoldier *a)
         ClearPassage(s,a,to,radius);
         return Arrive(s,a,node);
     } else {
-        a->arrived = a->pendingGoal = 0;
+        /* Taking cover inside the assigned area is still the same
+           arrival. Do not send a second goal when the walk ends. */
+        if (a->order != ACT_NODE || node == a->goal)
+            a->arrived = a->pendingGoal = 0;
         const char *action = Advance(s, a, to, node);
         Log(s, a, action);
     }
