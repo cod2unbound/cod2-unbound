@@ -37,6 +37,8 @@ typedef struct SpWorld {
     int using, playerStance; /* PM_GetEffectiveStance after collision */
     uint32_t mapGeneration; /* Last entity loaded from the map, before script spawns. */
     float (*itemTrace)(struct SpWorld *, const float *, const float *, float *);
+    struct SpPlayer *movement;
+    int (*pushPlayer)(struct SpPlayer *, const float *);
 } SpWorld;
 extern const SpField spBodyFields[], spWorldFields[];
 typedef int (*SpContact)(const SpBody *, const SpPose *, const float *);

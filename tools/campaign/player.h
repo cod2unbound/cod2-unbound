@@ -5,7 +5,7 @@ typedef struct {
     int forward, right, buttons, use, weapon, offhand;
     float pitch, yaw;
 } SpInput;
-typedef struct {
+typedef struct SpPlayer {
     playerState_t ps;
     usercmd_t previous;
     SpInput input;
