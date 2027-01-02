@@ -34,7 +34,7 @@ static float Spread(Fleet *f, const Gun *g, int player)
 {
     const SpRecord *r = f->world->records+g->id.slot;
     const char *field = player ? "playerspread" : "aispread";
-    float spread = f->scriptSpread ? f->scriptSpread(g->id,field) : -1;
+    float spread = f->scriptNumber ? f->scriptNumber(g->id,field) : -1;
     if (spread < 0) spread = Number(r,field,-1,player ? 90 : 180);
     if (spread < 0) {
         SpMission *m = f->mission;

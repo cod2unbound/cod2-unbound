@@ -74,10 +74,16 @@ int VehicleTouch(Fleet *f, Vehicle *v, const SpPose *old, SpVehiclePush push)
            closing speed and the angle from the vehicle's path. */
         float length = distance*hypotf(x,y);
         float dot = length > 0 ? (dx*x+dy*y)/length : 0;
+        int frontal = dot > .8f && damage > 0;
         int amount = 0;
-        if (touched < 0) amount = b->health;
-        else if (dot > .8f && damage > 0)
-            amount = stance == NAV_PRONE ? b->health : (int)(damage*(5*fminf(dot,1)-4));
+        if (touched < 0 || (frontal && stance == NAV_PRONE)) {
+            /* The mission shield restores a large health reserve after
+               pain. Taking that exact reserve skips the script entirely. */
+            if (a && f->scriptNumber && f->scriptNumber(id,"magic_bullet_shield") > 0)
+                continue;
+            amount = b->health;
+        } else if (frontal)
+            amount = (int)(damage*(5*fminf(dot,1)-4));
         if (amount <= 0) continue;
         if (a ? !ActorDamageBy(f->squad,a,amount,v->id) : !SpHurtBy(w,id,amount,v->id)) return 0;
     }

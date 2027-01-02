@@ -448,6 +448,22 @@ static int PushActor(SpWorld *w, unsigned hull, const SpPose *old, const SpPose 
     return 1;
 }
 
+static float shield;
+static float ReadShield(SpId id, const char *field)
+{
+    assert(id.slot == 3 && !strcmp(field,"magic_bullet_shield"));
+    return shield;
+}
+
+static int PushAlly(SpWorld *w, unsigned hull, const SpPose *old, const SpPose *next,
+                    SpPose *pose, int height)
+{
+    assert(pose->id.slot == 3);
+    if (height != 30) return -1;
+    pose->origin[0] += next->origin[0]-old->origin[0];
+    return 1;
+}
+
 static void Pedestrians(void)
 {
     SpHost h = {0};
@@ -480,6 +496,23 @@ static void Pedestrians(void)
     assert(h.entities[2].pose.origin[0] == 75 && w.bodies[2].dead && squad.deaths == 1);
     assert(h.queue[h.pending-1].attacker.generation == truck->id.generation);
     assert(!w.bodies[0].dead && !w.bodies[3].dead);
+
+    /* A blocked push and a prone frontal impact both used to take
+       exactly the remaining health, even under the mission shield. */
+    b->noclip = 0;
+    f.scriptNumber = ReadShield;
+    shield = 1;
+    h.entities[3].pose.origin[0] = 55;
+    w.bodies[3].health = 100000000;
+    assert(VehicleTouch(&f,v,&old,PushAlly));
+    assert(!w.bodies[3].dead && w.bodies[3].health == 100000000);
+    b->stance = NAV_PRONE;
+    assert(VehicleTouch(&f,v,&old,PushAlly));
+    assert(h.entities[3].pose.origin[0] == 75 && !w.bodies[3].dead);
+    shield = 0;
+    b->stance = NAV_STAND;
+    assert(VehicleTouch(&f,v,&old,PushAlly));
+    assert(w.bodies[3].dead && squad.deaths == 2);
     SpEnd(&h);
 }
 

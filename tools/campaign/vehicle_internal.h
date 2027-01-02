@@ -52,7 +52,7 @@ typedef struct {
     SpMission *mission;
     SpSquad *squad;
     struct Gun **guns;
-    float (*scriptSpread)(SpId, const char *);
+    float (*scriptNumber)(SpId, const char *);
     const struct GunDef *weapons;
     unsigned *gunSlots, gunCount, gunDefs;
     const SpPair *tags;

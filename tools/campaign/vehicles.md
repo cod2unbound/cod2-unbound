@@ -199,7 +199,10 @@ offsets used by moving platforms. A blocked push can crush the pedestrian. Side
 contact alone displaces the body. Frontal damage scales with the angle
 and speed of approach, using the vehicle's collisionDamage and
 collisionSpeed in miles per hour. A prone pedestrian can be run over.
-Normal health protection still applies. Pedestrians do not cancel a
+A soldier with the mission’s `magic_bullet_shield` can still be pushed.
+Crushing and running over that soldier no longer consume the entire
+health reserve before the script can respond. This keeps Price alive
+to open the bunker in El Alamein. Pedestrians do not cancel a
 route order. World obstacles, disabled tracks, stops and mission scripts
 still control travel.
 
