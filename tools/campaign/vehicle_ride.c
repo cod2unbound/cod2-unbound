@@ -51,10 +51,26 @@ void VehicleJolt(Vehicle *v, const SpPose *pose, unsigned tick, const float *poi
     v->impulse[2] = -strength*fminf(1,fmaxf(-1,left/46));
 }
 
+/* An amphibious vehicle rides a submerged vehicle ramp where present.
+   In deep water its wake marks the waterline. Above the beach, tall
+   vertical barriers must not become roads under raised route markers. */
+SpRayHit VehicleGroundTrace(Fleet *f, const Vehicle *v, const float *from, const float *to)
+{
+    if (!v->wakeHeight || !f->masked) return f->line(f->world,from,to,v->id);
+    SpRayHit floor = f->masked(f->world,from,to,v->id,1);
+    SpRayHit water = f->masked(f->world,from,to,v->id,0x20);
+    if (water.fraction <= 0 || water.fraction >= floor.fraction) return floor;
+    SpRayHit ramp = f->masked(f->world,from,to,v->id,0x200);
+    if (ramp.fraction >= water.fraction && ramp.fraction < floor.fraction) floor = ramp;
+    water.fraction += v->wakeHeight/(from[2]-to[2]);
+    if (water.fraction < floor.fraction) floor = water;
+    return floor;
+}
+
 float VehicleRoadAt(Fleet *f, const Vehicle *v, const float *p)
 {
     float high[] = {p[0],p[1],p[2]+32}, low[] = {p[0],p[1],p[2]-1024};
-    SpRayHit hit = f->line(f->world,high,low,v->id);
+    SpRayHit hit = VehicleGroundTrace(f,v,high,low);
     /* Below a one-sided hillside the downward ray can miss the road
        altogether. Check above the marker before looking for a valley. */
     if ((!hit.fraction || hit.fraction == 1) && !strcmp(v->def->kind,"tank")) {
@@ -74,9 +90,11 @@ float VehicleRoadAt(Fleet *f, const Vehicle *v, const float *p)
        trace, never a solid start or a steep first contact. */
     if (hit.fraction == 1) {
         low[2] = p[2]-4096;
-        hit = f->line(f->world,high,low,v->id);
+        hit = VehicleGroundTrace(f,v,high,low);
     }
-    return hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] > .6f ?
+    /* A scripted landing can cross a steeper bank than a drivable
+       wheeled vehicle. Keep its contact instead of jumping to the node. */
+    return hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] > (v->wakeHeight ? 0 : .6f) ?
            32-(high[2]-low[2])*hit.fraction : 0;
 }
 
@@ -87,7 +105,8 @@ float VehicleRoadOffset(Fleet *f, const Vehicle *v)
 
 static float Road(Fleet *f, const Vehicle *v)
 {
-    if (!v || v->owner.generation || v->grounded || v->parkedBelowNode || v->wreck || !f->line) return 0;
+    if (!v || v->grounded || v->parkedBelowNode || v->wreck || !f->line) return 0;
+    if (v->wakeHeight || v->owner.generation) return 0;
     if (strcmp(v->def->kind,"tank") && (!v->distance || strcmp(v->def->kind,"4_wheel"))) return 0;
     return VehicleRoadOffset(f,v);
 }
@@ -268,6 +287,10 @@ static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
         a[1] = yaw + fminf(limit,fmaxf(-limit,offset));
         a[0] = fminf(65,fmaxf(-65,remainderf(a[0],360)));
     }
+    /* The amphibious gunner turns with the deck. Carry the requested
+       heading too, even when the barrel is still catching up. */
+    if (v && v->wakeHeight && v->owner.generation == e->pose.id.generation && f->input.active)
+        f->input.yaw += remainderf(yaw-r->yaw,360);
     r->yaw = yaw;
     float height = PassengerSeat(f) ? h->state.eye[2]-h->state.player.feet[2] : 60;
     memcpy(h->state.player.feet,e->pose.origin,sizeof(h->state.player.feet));

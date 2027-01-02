@@ -30,6 +30,7 @@ void MissionSound(scr_entref_t,const char *,const char *);
 void MissionProjectile(const char *, const char *);
 void MissionGun(const char *, const char *);
 #include "live.h"
+SpMaskedLine CallsMaskedLine(void);
 void MissionPresentation(SpPresentation *, SpHost *);
 void MissionHudField(int, int, int);
 void MissionFades(void);

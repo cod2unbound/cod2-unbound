@@ -123,7 +123,6 @@ static void Wreck(Fleet *f, Vehicle *v, SpBody *b)
     b->solid = 1;
     b->damageable = -1;
     b->move.duration = b->turn.duration = 0;
-    h->entities[v->id.slot].visible = 1;
     for (unsigned i = 0; i < f->riderCount; ++i) {
         Rider *r = f->riders[f->riderSlots[i]];
         if (r->parent.generation != v->id.generation || !SpResolve(h,r->id)) continue;
