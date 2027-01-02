@@ -1171,11 +1171,16 @@ static void testPreviews(void)
 {
     static const char *menu =
         "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 "
-        "itemdef { rect 0 0 320 240 0 0 visible 1 decoration ownerdraw 404 } "
+        "itemdef { rect 0 0 320 240 0 0 visible 1 decoration ownerdraw 404 "
+        "dvarTest ui_options_previewShown showDvar { \"1\" } } "
         "itemdef { rect 0 240 320 240 0 0 visible 1 decoration ownerdraw 405 } "
         "itemdef { rect 320 0 320 240 0 0 visible 1 decoration ownerdraw 407 } }";
     reset();
     byte *scene = pictureFixture(1, 0), *team = pictureFixture(2, 1);
+    UI_Cod2xBackgroundInit();
+    Dvar_SetFromStringByName("ui_options_preview", "1");
+    assert(!UI_Cod2xBackgroundFrame(0));
+    assert(!number("ui_options_showGame") && !number("ui_background_hide"));
     scene[2] = scene[3] = 255;
     team[4*((240+4*129)*320+130)+2] = 176;
     Dvar_SetFromStringByName("ui_options_section", "options_interface_teammates_settings");
@@ -1185,7 +1190,23 @@ static void testPreviews(void)
     assert(uploads[0] == 1 && uploads[1] == 1 && !openHandles);
     assert(sample[0][2] == 255 && sample[1][2] == 176);
     assert(findDraw("cg_drawLagometer") && findDraw("^2Fox"));
+    assert(findDraw("[F]  M1 Garand"));
+    assert(!UI_Cod2xBackgroundFrame(1) && number("ui_options_showGame") == 1);
+    Dvar_SetFromStringByName("ui_showGame", "1");
+    Dvar_SetFromStringByName("ui_background_dim", "0");
+    assert(UI_Cod2xBackgroundFrame(1) && number("ui_options_showGame") == 2);
+    assert(number("ui_background_hide") && !number("ui_options_previewShown"));
     paint();
+    assert(!findDraw("[F]  M1 Garand"));
+    Dvar_SetFromStringByName("ui_options_preview", "5");
+    assert(UI_Cod2xBackgroundFrame(1) && !number("ui_options_previewShown"));
+    assert(!UI_Cod2xBackgroundFrame(0));
+    assert(!number("ui_showGame") && !number("ui_background_hide") && number("ui_background_dim"));
+    assert(!number("ui_options_showGame") && number("ui_options_previewShown") == 5);
+    Dvar_SetFromStringByName("ui_options_preview", "1");
+    assert(!UI_Cod2xBackgroundFrame(0) && number("ui_options_previewShown") == 1);
+    paint();
+    assert(findDraw("[F]  M1 Garand"));
     assert(uploads[0] == 1 && uploads[1] == 1);
     Dvar_SetFromStringByName("r_filmTweakSkySaturation", "0");
     paint();
