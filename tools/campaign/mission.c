@@ -2616,6 +2616,9 @@ static void NotifyEvent(SpHost *h, SpCommand *event)
     if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
     unsigned count = 0;
     if (trigger) {
+        if (!event->attacker.generation &&
+            !strcmp(Read(event->source.slot,"classname") ?: "","trigger_friendlychain"))
+            ActorVMChainTouch(levelWorld.bodies[event->source.slot].target);
         if (event->weapon > 0 && event->weapon <= mission.live.inventory.count) {
             const char *ammo = Read(event->source.slot,"exchangeammo");
             if (ammo) {

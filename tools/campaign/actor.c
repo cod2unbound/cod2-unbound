@@ -126,6 +126,7 @@ int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point
     a->agent.avoid = -1;
     a->order = order;
     a->follow = follow;
+    if (a->agent.who.slot) a->friendlyChain = (SpId){0};
     a->volume = (SpId){0};
     a->goal = order == ACT_NODE || order == ACT_COVER ? node : -1;
     if (point)
@@ -663,7 +664,7 @@ static int RegroupRoute(SpSquad *s, SpSoldier *a, int goal, int next)
 static int NextLink(SpSquad *s, SpSoldier *a, int goal)
 {
     Nav *g = s->nav;
-    if (s->scripted && a->order == ACT_FOLLOW && a->agent.avoid < 0) {
+    if (s->scripted && a->order == ACT_FOLLOW && !a->friendlyChain.generation && a->agent.avoid < 0) {
         SpEntity *target = SpResolve(Host(s),a->follow);
         if (target) return NavFollow(g,a->anchor,goal,a->agent,target->pose.origin);
     }
@@ -884,16 +885,21 @@ static void ClearPassage(SpSquad *s, SpSoldier *a, const float *to, float radius
     float *p = Pos(s,a);
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if ((b->order != ACT_NODE && !(follower && b->order == ACT_POSITION)) ||
-            b->arrived || b->passive || b->noclip ||
-            b->agent.team != a->agent.team || b->radius >= radius ||
+        /* A broad formation radius may stop the front rank halfway
+           down a shared link. Let the following rank pass through. */
+        int sameLink = follower && a->friendlyChain.generation &&
+                       b->order == ACT_FOLLOW && b->friendlyChain.generation &&
+                       b->anchor == a->anchor && b->next == a->next;
+        if (b->arrived || b->passive || b->noclip || b->agent.team != a->agent.team ||
             b->next < 0 || b->anchor < 0 || b->hopStep || !Alive(s,b)) continue;
-        if (follower) {
+        if (!sameLink && (b->radius >= radius ||
+            (b->order != ACT_NODE && !(follower && b->order == ACT_POSITION)))) continue;
+        if (follower && !sameLink) {
             int onMark = b->next == b->goal && (b->order == ACT_POSITION ?
                 NavDistance2(p,b->position) < 30*30 :
                 b->goal == a->anchor && NavDistance2(p,s->nav->nodes[b->goal].pos) < 30*30);
             if (!onMark && !ScriptWalk(s,b)) continue;
-        } else if (b->goal == a->goal) continue;
+        } else if (!follower && b->goal == a->goal) continue;
         const float *q = Pos(s,b);
         if (fabsf(q[0]-p[0]) > 30+NAV_WALK_UNITS || fabsf(q[1]-p[1]) > 30+NAV_WALK_UNITS)
             continue;
@@ -903,8 +909,12 @@ static void ClearPassage(SpSquad *s, SpSoldier *a, const float *to, float radius
         if (x*x+y*y >= 30*30 || fabsf(step[2]-p[2]) >= 72 ||
             NavDistance2(step,p) >= NavDistance2(q,p)) continue;
         const NavLink *edge = NavEdge(s->nav,b->anchor,b->next);
-        if (!edge || edge->clearance || edge->ladder ||
-            !s->nav->trace || s->nav->trace(s->nav->context,q,p,b->stance)) continue;
+        if (!edge || edge->clearance || edge->ladder || !s->nav->trace) continue;
+        /* A jamb can clip the sweep to the follower's centre. For a
+           waiting script, check the actual footstep that would meet
+           the follower. The sidestep still needs its own clear walk. */
+        const float *end = (sameLink || (follower && ScriptWalk(s,b))) ? step : p;
+        if (s->nav->trace(s->nav->context,q,end,b->stance)) continue;
         float dx = step[0]-q[0], dy = step[1]-q[1];
         float left[] = {q[0]-dy,q[1]+dx,q[2]}, right[] = {q[0]+dy,q[1]-dx,q[2]};
         if (!follower && (Clear(s,b,left) || Clear(s,b,right))) continue;
@@ -928,6 +938,8 @@ static int StandCover(SpSquad *s, SpSoldier *a)
     if (!s->scripted || a->cover < 0 || !(a->agent.stances & NAV_CROUCH) ||
         !(a->agent.stances & NAV_STAND)) return 0;
     NavNode *n = s->nav->nodes+a->cover;
+    /* A follower can wait low at a corner that permits both poses. */
+    if (a->order == ACT_FOLLOW && (n->stance & NAV_STAND) && (n->stance & NAV_CROUCH)) return 1;
     return n->type && !strcmp(n->type,"Cover Stand");
 }
 
@@ -940,7 +952,7 @@ static int Arrive(SpSquad *s, SpSoldier *a, int node)
     if (!a->arrived && a->order != ACT_AUTO) {
         /* A scripted mark includes its facing. Apply it once before
            goal wakes the script, leaving later animation turns alone. */
-        if (node >= 0 && a->order == ACT_NODE) {
+        if (node >= 0 && (a->order == ACT_NODE || a->order == ACT_FOLLOW)) {
             int facing = a->cover >= 0 ? a->cover : node;
             SpEntity *mark = SpResolve(Host(s),s->nav->nodes[facing].id);
             SpEntity *actor = SpResolve(Host(s),a->agent.who);
@@ -957,6 +969,17 @@ static int Arrive(SpSquad *s, SpSoldier *a, int node)
     a->arrived = 1;
     Log(s, a, "arrived");
     return 1;
+}
+
+/* The nearest node can be an isolated marker. Accept the same
+   unobstructed final approach used by Advance in that case. */
+int ActorCanReachMark(SpSquad *s, SpSoldier *a, int start, int goal)
+{
+    Nav *g = s->nav;
+    if (NavNext(g,start,goal,a->agent,NULL) >= 0) return 1;
+    const float *to = g->nodes[goal].pos;
+    return g->groundMarks && g->trace && NavDistance2(Pos(s,a),to) < NAV_APPROACH*NAV_APPROACH &&
+           Clear(s,a,to) && NavWalkClear(g,Pos(s,a),to,a->stance);
 }
 
 /* A squad sent to hold an area can spread out among its cover
@@ -983,11 +1006,7 @@ static int AreaCover(SpSquad *s, SpSoldier *a, int goal)
             !NavAllowed(g,i,a->agent)) continue;
         float d = NavDistance2(n->pos,Pos(s,a));
         if (d >= distance) continue;
-        /* The nearest node can be an isolated area marker. Accept the
-           same short, unobstructed walk that Advance can make directly. */
-        if (NavNext(g,start,i,a->agent,NULL) >= 0 ||
-            (g->groundMarks && g->trace && d < NAV_APPROACH*NAV_APPROACH &&
-             Clear(s,a,n->pos) && NavWalkClear(g,Pos(s,a),n->pos,a->stance))) {
+        if (ActorCanReachMark(s,a,start,i)) {
             distance = d;
             best = i;
         }
@@ -1103,7 +1122,18 @@ static int Think(SpSquad *s, SpSoldier *a)
     case ACT_FOLLOW: {
         radius = fmaxf(radius, 36);
         SpEntity *e = SpResolve(Host(s), a->follow);
-        if (e)
+        SpSoldier *leader = e ? ActorFor(s,a->follow) : NULL;
+        if (leader && leader->agent.team == a->agent.team && leader->friendlyChain.generation)
+            node = CallsFollowPoint(s,a,leader);
+        if (a->cover >= 0 && node != a->cover) Release(s,a);
+        SpId assignment = node >= 0 ? s->nav->nodes[node].id : (SpId){0};
+        if (a->friendlyChain.generation != assignment.generation) {
+            a->friendlyChain = assignment;
+            a->arrived = 0;
+        }
+        if (node >= 0)
+            radius = CallsFollowRadius(s,a);
+        else if (e)
             to = e->pose.origin;
         else
             ActorOrder(s, a, ACT_HOLD, -1, NULL, (SpId){0});
@@ -1157,7 +1187,19 @@ static int Think(SpSquad *s, SpSoldier *a)
     if (!to)
         Log(s, a, "hold");
     else if (AtGoal(s,a,Pos(s,a),to,radius)) {
+        unsigned moves = s->moves;
         ClearPassage(s,a,to,radius);
+        /* Announce arrival anywhere in the formation radius. Keep
+           closing the last gap to cover if the direct step is free. */
+        if (a->order == ACT_FOLLOW && node >= 0 && node == a->cover &&
+            !a->target.generation && s->moves == moves && s->nav->trace) {
+            float *p = Pos(s,a), step[3];
+            if (NavWalkStep(p,to,step) && Clear(s,a,step) &&
+                NavWalkClear(s->nav,p,step,a->stance)) {
+                memcpy(p,step,sizeof(step));
+                ++s->moves;
+            }
+        }
         return Arrive(s,a,node);
     } else {
         /* Taking cover inside the assigned area is still the same

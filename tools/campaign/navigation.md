@@ -475,6 +475,24 @@ These are the behaviors in the map-backed worker.
 | Soldier fields | `enemy`, `node`, `covernode` | Read current target, route anchor and claim as live references. |
 | Soldier fields | `team`, `health`, `goalradius`, `maxsightdistsqrd`, `pacifist`, `ignoreme`, `threatbias` | Set or read affiliation, health, arrival and sight limits, withholding fire and exclusion from targeting. Health loss emits damage and, if lethal, death. |
 
+A soldier ordered to follow a teammate with a friendly chain can
+take a separate position on that chain. The player selects a chain by
+script or by entering a friendly chain trigger. Targets with the same
+name form a row. `followmin` and `followmax` count rows from the one
+nearest the leader, with defaults of −5 and −1. A reversed range disables
+the preference. Each follower keeps a usable place in range, looks for
+a reachable alternative when displaced and releases it on a new order.
+Arrival inside the radius wakes the script. A free last step brings the
+soldier up to the cover itself. At a corner that permits both poses,
+the soldier waits low until an enemy appears.
+If a script is waiting for another soldier to arrive, followers leave
+the ends of his current link free when he comes within 48 units of
+them. A follower waiting halfway down a link can step aside for the
+next man on that link. Both still have to clear the ground and other
+soldiers. These distances and priorities are estimates.
+Equal candidates use stable map order. The exact random choices and
+hold times of the original are unverified.
+
 When a whole squad is sent to one area, each soldier can reserve a
 separate cover position. A script waiting for arrival still hears
 `goal` once at the perimeter. If the order stays in place, the soldier

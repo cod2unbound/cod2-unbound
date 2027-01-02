@@ -33,6 +33,7 @@ typedef struct {
     FILE *log;
     uint64_t digest;
     unsigned decisions, shots, moves, deaths;
+    struct ChainMark *chain; /* derived from map targets */
 } SpSquad;
 /* Transient drive option. Keep bodies in the trace and leave explicit
    script damage, including staged deaths, under mission control. */
@@ -54,6 +55,10 @@ int ActorSafe(SpSquad *, SpSoldier *, const float *, const float *);
 enum CoverChoice { COVER_ANY, COVER_PREFER, COVER_BETTER, COVER_IGNORE };
 int ActorChooseCover(SpSquad *, SpSoldier *, const float *, enum CoverChoice, int);
 int ActorCover(SpSquad *, SpSoldier *, const float *);
+int ActorCanReachMark(SpSquad *, SpSoldier *, int, int);
+int CallsFollowPoint(SpSquad *, SpSoldier *, SpSoldier *);
+int CallsFollowLimit(SpSquad *, SpSoldier *, int);
+float CallsFollowRadius(SpSquad *, SpSoldier *);
 int CallsChainPoint(SpSquad *, SpSoldier *);
 int ActorTick(SpSquad *);
 int ActorBenchmark(Nav *, unsigned, FILE *);
