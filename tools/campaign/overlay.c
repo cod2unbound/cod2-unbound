@@ -301,22 +301,6 @@ static void DrawPrompt(SpPresentation *ui)
     }
 }
 
-static void LookAt(SpWorld *w, const SpClock *s)
-{
-    float forward[3], to[3];
-    AngleVectors(s->viewAngles,forward,NULL,NULL);
-    for (int i = 0; i < 3; i++) to[i] = s->eye[i]+forward[i]*512;
-    SpId player = w->host->entities[0].pose.id;
-    SpRayHit hit = {.fraction=1};
-    SpTraceSoldiers(&hit,s->eye,to,player);
-    if (!hit.surface.generation) return;
-    SpRecord *record = w->records+hit.surface.slot;
-    const char *name = SpRead(record,"lookatname");
-    if (!name || !*name || SpLine(w,s->eye,to,player).fraction < hit.fraction) return;
-    Text(Local(name),320,278,.63f,gold,1);
-    Text(Local(SpRead(record,"lookatrole")),320,295,.53f,light,1);
-}
-
 static const char *subtitle;
 static unsigned subtitleEnd;
 
@@ -377,8 +361,6 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     for (int i = 0; i < count; ++i)
         if (ordered[i]->foreground) DrawElement(ordered[i], f->state.tick);
     char hintText[1024];
-    if (!ui->hintStyle && ui->hintUntil > f->state.tick)
-        Text(SpHintText(hintText,sizeof(hintText),Local(ui->hint),ui->hintKeys),320,365,.65f,light,1);
     if (presentation) {
         BriefingSubtitle(f->state.tick);
         return;
@@ -401,7 +383,6 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         return;
     }
     if (!list) {
-        LookAt(mission->world,&f->state);
         const char *hint = SpUseHint(mission->world);
         if (hint) Text(SpHintText(hintText,sizeof(hintText),Local(hint),NULL),320,325,.65f,light,1);
         if (SpShowSubtitles()) MessageLines(&dialogue,f->state.tick,120,400,0);

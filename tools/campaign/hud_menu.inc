@@ -195,6 +195,7 @@ static void HudObjectives(const itemDef_t *item, rectDef_t r, const SpPresentati
     }
 }
 
+#include "hud_labels.inc"
 #include "hud_weapons.inc"
 
 static void DrawHud(const SpMission *m, const SpFrame *f, int list)
@@ -209,7 +210,7 @@ static void DrawHud(const SpMission *m, const SpFrame *f, int list)
     cg->refdefViewAngles[1] = atan2f(axis[1],axis[0])*57.2957795f;
     CG_UpdateCompassOrientation();
     int mounted = SpPlayerAtGun(world);
-    HudAim(m,mounted);
+    HudAim(m,mounted,!list && LookAt(world,f));
     for (int i = 0; i < hud.count; ++i) {
         const itemDef_t *item = hud.items[i];
         rectDef_t r = HudRect(item);

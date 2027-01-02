@@ -10,7 +10,7 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class TestActors(unittest.TestCase):
-    def run_script(self, body, stop, clips=b'', extra=(), play_errors=False, protect=False, **scripts):
+    def run_script(self, body, stop, clips=b'', extra=(), play_errors=False, protect=False, labels=False, **scripts):
         records = [
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {'targetname': 'near'}),
@@ -31,6 +31,8 @@ class TestActors(unittest.TestCase):
             command.append('--play-errors')
         if protect:
             command.append('--protect-squad')
+        if labels:
+            command.append("--labels")
         result = subprocess.run(command, input=payload,
                                 capture_output=True, timeout=10)
         if stop is None:
@@ -959,6 +961,27 @@ class TestActors(unittest.TestCase):
             complete();
         }
         """, b'function complete')
+
+    def test_companion_identity(self):
+        log = self.run_script(b"""
+        main() {
+            friend = getent("reserve","targetname");
+            friend.name = "Pvt. Sample";
+            bullettrace((0,0,45),(30,0,45),false,friend);
+            friend setlookattext("Medic","Treatment");
+            bullettrace((0,0,45),(30,0,45),false,friend);
+            sp = getspawnerarray();
+            other = sp[0] dospawn();
+            other.name = "Enemy";
+            bullettrace((0,0,45),(30,0,45),false,other);
+            complete();
+        }
+        """, b'function complete', clips=b'field string name\n', labels=True, extra=[
+            ('actor_ally_demo', '0 90 0', dict(targetname='reserve')),
+        ])
+        self.assertIn(b'Identity [Pvt. Sample] []', log)
+        self.assertIn(b'Identity [Medic] [Treatment]', log)
+        self.assertNotIn(b'Identity [Enemy]', log)
 
     def test_trace_actor_bounds(self):
         self.run_script(b"""

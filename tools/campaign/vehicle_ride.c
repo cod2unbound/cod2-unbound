@@ -279,6 +279,8 @@ static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
 
 /* A short, unobstructed look may display the script's vehicle name.
    The mission's own timed messages always have priority. */
+/* Keep the transient hint for replay of existing journals. The HUD
+   translates both parts from the vehicle under the camera sight. */
 static void LookHint(Fleet *f)
 {
     SpHost *h = f->world->host;

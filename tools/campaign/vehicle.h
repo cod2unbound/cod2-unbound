@@ -21,6 +21,13 @@ SP_API void SpVehiclePushProvider(SpVehiclePush);
 SP_API void SpVehicleGroundProvider(const char *(*)(SpWorld *,const float *));
 SP_API void SpVehicleInput(int, int, int, int, float, float);
 SP_API int SpVehicleViewFor(SpWorld *, SpId, SpVehicleView *);
+typedef struct {
+    SpPose body;
+    unsigned hull;
+    char name[160];
+    const char *role;
+} SpVehicleLabel;
+SP_API int SpVehicleIdentity(SpWorld *, SpId, SpVehicleLabel *);
 SP_API unsigned SpVehicleHull(SpWorld *, SpId, SpPose *);
 #ifndef CAMPAIGN_ACTOR_BINDINGS
 const char *VehicleTerrain(SpWorld *,const float *);

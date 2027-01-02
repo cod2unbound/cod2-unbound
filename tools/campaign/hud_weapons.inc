@@ -17,7 +17,7 @@ static const WeaponDef *HudMountedWeapon(SpWorld *world)
     return guns[count++].def;
 }
 
-static void HudAim(const SpMission *m, int mounted)
+static void HudAim(const SpMission *m, int mounted, int friendly)
 {
     const SpInventory *inv = &m->inventory;
     const playerState_t *ps = &cg->predictedPlayerState;
@@ -49,7 +49,7 @@ static void HudAim(const SpMission *m, int mounted)
     float gap = fov > 0 ? 240*tanf(spread*.01745329252f)/fov : 0;
     float size = def->iReticleSideSize*scale;
     float radius = fmaxf(def->iReticleMinOfs,gap)*sy + size*(.5f-def->fHipReticleSidePos);
-    const float color[4] = {1,1,1,1-fraction};
+    const float color[4] = {friendly ? .25f : 1,1,friendly ? .25f : 1,1-fraction};
     const int dx[] = {0,1,0,-1}, dy[] = {-1,0,1,0};
     MaterialHandle material = SpHudMaterial(side,7);
     /* Match CG_DrawCrosshair's eighth-tile correction when the same

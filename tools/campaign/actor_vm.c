@@ -855,6 +855,27 @@ static const WeaponDef *WeaponFor(SpMission *m, unsigned slot, const char *key, 
     return *index && m->definition ? m->definition(*index) : NULL;
 }
 
+/* Most allies are named by the spawn script. Reading a label must
+   not allocate an entity, intern a string or advance the name list. */
+const char *SpSoldierIdentity(SpId id, const char **role)
+{
+    if (!vm.squad.nav) return NULL;
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    if (!a || a->agent.team != NAV_ALLY || vm.graph.world->bodies[id.slot].dead) return NULL;
+    const SpRecord *record = vm.graph.world->records+id.slot;
+    const char *name = SpRead(record,"lookatname");
+    if (name && *name) {
+        *role = SpRead(record,"lookatrole");
+        return name;
+    }
+    name = SpRead(record,"name");
+    if (!name || !*name) return NULL;
+    int index;
+    const WeaponDef *gun = WeaponFor(MissionLive(),id.slot,"weapon",&index);
+    *role = gun ? gun->szOverlayName : NULL;
+    return name;
+}
+
 static void CampaignShot(scr_entref_t ref)
 {
     SpSoldier *a = Soldier(ref);

@@ -156,6 +156,10 @@ int main(int argc, char **argv)
     const int walk = 0x02810011;
     SpId tank = h->entities[4].pose.id;
     cm.numSubModels = 3;
+    SpVehicleLabel label;
+    assert(!SpVehicleIdentity(w,car,&label));
+    assert(SpVehicleIdentity(w,tank,&label) && label.hull == 2);
+    assert(!strcmp(label.name,"Lucky Star") && !strcmp(label.role,"VEHICLENAME_TEST_TANK"));
     /* A linked player keeps the seat. A player on foot must stop at
        the same tank before it takes damage or becomes a wreck. */
     SpId parent = h->entities[0].parent;
@@ -205,6 +209,7 @@ int main(int argc, char **argv)
     assert(SpHurt(w,tank,200));
     assert(SpAdvance(h,SP_TICK_MS,SpMissionTick,NULL,NULL));
     SpVehicleView view;
+    assert(!SpVehicleIdentity(w,tank,&label));
     assert(SpVehicleViewFor(w,tank,&view) && view.hull == 2 && view.wreck);
     cm.numSubModels = 3;
     hit = (trace_t){.fraction=.75f};

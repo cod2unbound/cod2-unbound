@@ -35,6 +35,12 @@ static void Replay(SpPose *poses)
     Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
     assert(v && !RouteAttach(&f,v,v->id) && RouteAttach(&f,v,h.entities[2].pose.id));
     v->running = 1;
+    assert(!VehicleRole(v));
+    VehicleSetLabel(v,"Name with spaces","VEHICLE_TYPE");
+    assert(!strcmp(v->label,"Name with spaces VEHICLE_TYPE"));
+    assert(v->nameLength == strlen("Name with spaces") && !strcmp(VehicleRole(v),"VEHICLE_TYPE"));
+    VehicleSetLabel(v,"Second","Role with spaces");
+    assert(!strcmp(VehicleRole(v),"Role with spaces"));
     v->waitNode = v->node;
     obstruction = 1;
     assert(RouteStep(&f,v) && RouteStep(&f,v) && !v->distance && h.pending == 1);
