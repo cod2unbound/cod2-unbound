@@ -670,6 +670,24 @@ The 25 December review at `4bfefaea` found one changed dependency, `common.c`. O
 
 The browser shares the native port's Windows 1.3 texture tiers. At a 256 MB texture budget the DX7 renderer selected full detail for all three maps. DX9 selected full detail for color and normal maps and one mip level lower for specular maps. With each edition and renderer, the automatic and corresponding manual settings produced byte-identical 800×600 Farmhouse captures. The Mac reported a 1024 MB texture budget on the same machine. In each edition, switching only the DX9 specular maps to full detail changed 5,473 pixels in the same 800×600 frame. Issue #762 tracks the browser budget.
 
+## Browser games on a phone
+
+In both editions, a tab with touch controls fits the picture inside the
+visible viewport, including when the keyboard pans it. The margins are
+black. Turning the phone or changing the browser bars also changes the
+native render size between frames. The old canvas could extend 55 CSS
+pixels past each edge of a 330-pixel-tall tab.
+
+The [size selection](../../src/web/seams/r_init/01.inc) uses the tab even
+before a phone grants full screen. The screen may still report portrait
+dimensions. A desktop keeps the previous full screen estimate and both
+viewport lengths. Explicit resolutions and render scale still work as
+before. The [display tests](../../tests/browser/display_size.mjs) cover
+the pending request and [the page tests](../../tests/browser/fullscreen.mjs)
+cover the turn, keyboard and cleanup. The upright defaults separate the
+touch buttons without moving a player's saved edits. The console key,
+chat and menu input paths are unchanged.
+
 ## Browser display modes and archived graphics settings
 
 Fresh browser profiles start windowed at native resolution with manual texture quality enabled. Stock and CoD2x saved all five preset-managed settings, four texture settings, resolution and window mode across separate Chrome processes. Both rendered at the selected 1024×768 after restart. A separate dimension-selection test covered all eighteen fixed modes and native device-pixel sizing. In-game soft-particle rendering remains tracked in #614.
@@ -1298,8 +1316,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
-  "wasm_reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
+  "reviewed": "fe129bf268090425f6a6902bae9405d86ed30538",
+  "wasm_reviewed": "fe129bf268090425f6a6902bae9405d86ed30538",
   "wasm_source_reviews": [
     {
       "label": "Browser CoD2x wall materials",
@@ -1721,7 +1739,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
+      "reviewed": "fe129bf268090425f6a6902bae9405d86ed30538",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -2179,7 +2197,7 @@ and their reviewed commit.
     {
       "label": "Browser revision 7 input from the stable game page",
       "base": "4e9a3b95db6067acfa3ae210f628def2aacda319",
-      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+      "reviewed": "fe129bf268090425f6a6902bae9405d86ed30538",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2210,7 +2228,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+      "reviewed": "fe129bf268090425f6a6902bae9405d86ed30538",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2574,7 +2592,7 @@ and their reviewed commit.
     {
       "label": "Browser render scale",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "fe129bf268090425f6a6902bae9405d86ed30538",
       "dependencies": [
         "src/web/seams/r_rendertarget/03.inc",
         "src/web/seams/rb_backend/01.inc",
@@ -2695,6 +2713,7 @@ and their reviewed commit.
   "entries": [
     {"id": "Voice monitoring (issue 5)", "source": "src/PC/win32/win_voice.c"},
     {"id": "Touch look and chat entry", "source": "src/web/seams/linux_input/01.inc"},
+    {"id": "Touch viewport while full screen is pending", "source": "src/web/seams/r_init/01.inc"},
     {"id": "Browser brightness table", "source": "src/web/seams/r_init/04.inc"},
     {"id": "Chat input while the phone keyboard is open", "source": "src/web/seams/linux_input/07.inc"},
     {"id": "Complete paths when visiting directory entries", "source": "src/Mac/Tools/MacFiles.c"},
