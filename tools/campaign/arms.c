@@ -657,8 +657,11 @@ void SpArmsDraw(refdef_t *camera)
     cg->frametime = SP_TICK_MS;
     cg->predictedPlayerState = *ps;
     cg->refdef = *camera;
+    SpArmsZoom(camera);
+    /* Set distance culling from the final view even with no weapon.
+       A zero LOD scale admits distant grass ahead of weather effects. */
+    re.SetLodOrigin(camera);
     if (id && arms.guns[id].object && !SpPlayerAtGun(arms.mission->world)) {
-        SpArmsZoom(camera);
         CG_WeaponRunXModelAnims(ps, &cg_weaponsArray[id]);
         if (ps->fWeaponPosFrac == 0) cg->playerEntity.bPositionToADS = 1;
         if (ps->fWeaponPosFrac == 1) cg->playerEntity.bPositionToADS = 0;
