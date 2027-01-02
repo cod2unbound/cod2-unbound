@@ -132,6 +132,8 @@ A rotation node retains its authored angles. Missing wheel support keeps
 the previous tilt. The script still sees the route coordinates. An
 active scripted clip controls the model during loading or unloading.
 Between clips the chassis renderer controls its wheels and suspension.
+During a clip it still traces the rear contacts for tracks and dust.
+Only the animated body goes to the renderer in that case.
 
 The stock data has six links without a vehicle node at the other end.
 The audit reports their target names. Four lead to missing names on
