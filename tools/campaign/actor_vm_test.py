@@ -437,8 +437,7 @@ class TestActors(unittest.TestCase):
         ''', b'function complete')
 
     def test_exposed_volley_and_bolt_recovery(self):
-        # Compile the real adapter with fixtures for the installed script calls.
-        self.run_script(br"""
+        self.run_fight(br"""
         main() {
             wait .05;
             start = gettime();
@@ -479,7 +478,12 @@ class TestActors(unittest.TestCase):
             if (isdefined(a.campaignWaiting)) held_too_long();
             complete();
         }
-        """, b'function complete', clips=b'clip stand_rechamber 20 20 0 0 0 0 0 0 0 0 0\n',
+        """)
+
+    def run_fight(self, body):
+        # Compile the real adapter with fixtures for the installed script calls.
+        self.run_script(body, b'function complete',
+            clips=b'range rifle 50 100\nclip stand_rechamber 20 20 0 0 0 0 0 0 0 0 0\n',
             **{'campaign/fight.gsc': Path(__file__).with_name('fight.gsc').read_bytes(),
                'maps/_gameskill.gsc': b"""
                waitTimeIfPlayerIsHit() { return .25; }
@@ -494,9 +498,33 @@ class TestActors(unittest.TestCase):
                RefillClip() {} crouchAimShootAnims() {} standAimShootAnims() {}
                shootAnimTime() {} waitAfterShot() {}""",
                'animscripts/death.gsc': b'playDeathAnim() {}',
-               'animscripts/exposedcombat.gsc': b'panzerGuyShootsTarget() {}',
+               'animscripts/exposedcombat.gsc': b'panzerGuyShootsTarget() { wait .2; }',
                'animscripts/pain.gsc': b'PlayHitAnimation() {}',
                'animscripts/shared.gsc': b'DropAIWeapon() {}'})
+
+    def test_scripted_rocket_owns_the_weapon_until_the_shot_finishes(self):
+        self.run_fight(br"""
+        main() {
+            wait .05;
+            a = spawnstruct();
+            a.panzer_node = getnode("safe","targetname");
+            a.panzer_pos = (60,0,0);
+            a.origin = (0,0,0);
+            a.enemy = level.player;
+            a.weapon = "rifle";
+            anim.aiweapon["rifle"]["type"] = "bolt";
+            // An ordinary engagement drops a target beyond the weapon's range.
+            a.campaignTarget = 42;
+            a thread campaign\fight::arrive();
+            wait .05;
+            a campaign\fight::engage();
+            if (!isdefined(a.campaignTarget)) interrupted_aim();
+            wait .2;
+            a campaign\fight::engage();
+            if (isdefined(a.campaignTarget)) stuck_after_shot();
+            complete();
+        }
+        """)
 
     def test_death_reports_the_attacker(self):
         self.run_script(b"""
