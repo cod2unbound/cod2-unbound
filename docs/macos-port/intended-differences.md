@@ -466,6 +466,18 @@ The browser uses the native client-info array, scoreboard column order and width
 
 The browser allocates separate full-size images for the post-sun and saved-screen captures and releases each at renderer shutdown. The previous build shared both with the dynamic shadow image. In a Farmhouse replay, red, green and blue writes to the three textures read back as blue in all three. Both revised editions retained the three colors and restarted from 800×600 to 1024×768 before playing the demo. The renderer fixture checks independence and release counts across two initializations.
 
+## Browser brightness
+
+The browser applies the game's brightness ramp to the finished canvas. Passing
+the 16-bit values straight to the SVG filter left some colours one step too
+dark in Brave and Firefox. The [browser ramp](../../src/web/seams/r_init/04.inc)
+now rounds each entry to the nearest 8-bit value, as the [Linux pass](../../src/platform/linux_gamma.c)
+does. Interior values sit 1/1024 of a step above that level so conversion to
+a float followed by truncation preserves the same byte as rounding. Black and
+white stay exact. Normal brightness and the hardware gamma opt-out still
+remove the filter. [The test](../../tests/browser/display_size.mjs) covers every
+16-bit input with both conversions.
+
 ## Browser Gaussian and glow filters
 
 WebGL allocates color targets at their requested dimensions, so each pass samples the full normalized texture extent. The browser uses the native per-axis radius, unsigned viewport height, empty-pass source selection and residual-radius comparisons. Eight filter construction cases passed on arm64 and wasm32 in both editions. A four-corner WebGL readback on Chrome, Edge, Firefox and Safari checked 200×150 and 201×151 targets and a 256×128 control. The previous wasm32 code missed three corners per pass on both non-power-of-two targets. The revised passes sampled all four in each orientation.
@@ -1273,8 +1285,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
-  "wasm_reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+  "reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
+  "wasm_reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
   "wasm_source_reviews": [
     {
       "label": "Browser CoD2x wall materials",
@@ -1696,7 +1708,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
+      "reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -2670,6 +2682,7 @@ and their reviewed commit.
   "entries": [
     {"id": "Voice monitoring (issue 5)", "source": "src/PC/win32/win_voice.c"},
     {"id": "Touch look and chat entry", "source": "src/web/seams/linux_input/01.inc"},
+    {"id": "Browser brightness table", "source": "src/web/seams/r_init/04.inc"},
     {"id": "Chat input while the phone keyboard is open", "source": "src/web/seams/linux_input/07.inc"},
     {"id": "Complete paths when visiting directory entries", "source": "src/Mac/Tools/MacFiles.c"},
     {"id": "Room for a folder separator and item", "source": "src/Mac/Tools/MacFolders.c"},
