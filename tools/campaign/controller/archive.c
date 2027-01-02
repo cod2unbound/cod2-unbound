@@ -120,8 +120,9 @@ void SpCloseStock(SpStock *s)
 int SpOpenStock(SpStock *s, const char *main)
 {
     SpPackName names[SP_PACKS];
-    s->packs = SpListPacks(main, names, &s->numbered, &s->english);
-    if (!s->packs) return 0;
+    int packs = SpListPacks(main, names, &s->numbered, &s->english);
+    if (packs <= 0) return 0;
+    s->packs = (unsigned)packs;
     Sha256 digest;
     Sha256_Init(&digest);
     for (unsigned i = 0; i < s->packs; ++i) {

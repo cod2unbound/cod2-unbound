@@ -28,6 +28,7 @@ typedef struct {
 } SpStock;
 
 typedef struct { char file[SP_PACK_NAME], key[SP_PACK_NAME]; } SpPackName;
+/* Archive count, zero for absent stock, -1 if the scan failed. */
 int SpListPacks(const char *main, SpPackName *names, unsigned *numbered, int *english);
 int SpOpenStock(SpStock *, const char *main);
 void SpCloseStock(SpStock *);

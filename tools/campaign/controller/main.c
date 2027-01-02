@@ -66,7 +66,9 @@ static const char *Inspect(SpInstall *game, const Request *r, const char **reaso
     SpPackName names[SP_PACKS];
     unsigned numbered;
     int english;
-    if (!SpListPacks(main, names, &numbered, &english) || numbered < 16) return "missing";
+    int packs = SpListPacks(main, names, &numbered, &english);
+    if (packs < 0) return "unavailable";
+    if (!packs || numbered < 16) return "missing";
     for (unsigned i = 1; i < numbered; ++i) {
         if (!strcmp(names[i-1].key, names[i].key)) {
             *reason = "Two campaign archives have the same name apart from capitalization.";
@@ -76,8 +78,8 @@ static const char *Inspect(SpInstall *game, const Request *r, const char **reaso
     for (unsigned i = 0; i < 16; ++i) {
         char name[16];
         snprintf(name, sizeof(name), "iw_%02u.iwd", i);
-        if (strcmp(names[i].key, name) || !SpJoin(file, main, names[i].file) || !SpRegular(file))
-            return "missing";
+        if (strcmp(names[i].key, name)) return "missing";
+        if (!SpJoin(file, main, names[i].file) || !SpRegular(file)) return "unavailable";
     }
     if (!SpRoots(r->data, r->output) || !SpExecutable(r->client) || !SpRegular(r->script) ||
         !SpInspect(game, main)) return "unavailable";

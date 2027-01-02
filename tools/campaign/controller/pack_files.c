@@ -52,12 +52,17 @@ int SpListPacks(const char *main, SpPackName *names, unsigned *numbered, int *en
 {
 #ifdef _WIN32
     wchar_t wide[4096];
-    if (!SpFolderPath(wide, 4096, main)) return 0;
+    if (!SpFolderPath(wide, 4096, main)) return -1;
     _WDIR *dir = _wopendir(wide);
+    if (!dir) {
+        if (GetFileAttributesW(wide) != INVALID_FILE_ATTRIBUTES) return -1;
+        DWORD error = GetLastError();
+        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? 0 : -1;
+    }
 #else
     DIR *dir = opendir(main);
+    if (!dir) return errno == ENOENT || errno == ENOTDIR ? 0 : -1;
 #endif
-    if (!dir) return 0;
     char language[SP_PACK_NAME] = "";
     unsigned stock = 0, voices = 0;
     int ok = 0;
@@ -107,7 +112,8 @@ int SpListPacks(const char *main, SpPackName *names, unsigned *numbered, int *en
 #else
     closedir(dir);
 #endif
-    if (!ok || !stock) return 0;
+    if (!ok) return -1;
+    if (!stock) return 0;
     *numbered = stock;
     *english = !strcmp(language, "english");
     memmove(names + stock, names + 100, voices * sizeof(*names));

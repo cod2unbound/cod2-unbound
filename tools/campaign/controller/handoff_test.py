@@ -50,10 +50,28 @@ def exercise(client, root):
 
     run('--campaign', 'invalid', code=2)
     assert status()['state'] == 'missing'
+    other = game / 'held'
+    main.rename(other)
+    assert status()['state'] == 'missing'
+    main.mkdir()
+    assert status()['state'] == 'missing'
+    main.rmdir()
+    other.rename(main)
     for i in range(2, 16):
         with zipfile.ZipFile(main / f'iw_{i:02}.iwd', 'w') as archive:
             archive.writestr('empty', b'')
     assert status()['state'] == 'ready'
+    if os.name == 'posix' and os.geteuid():
+        mode = main.stat().st_mode & 0o777
+        try:
+            # Search without reading, then read without searching.
+            for access in (0o100, 0o400):
+                main.chmod(access)
+                state = json.loads(run('--campaign', 'status'))['state']
+                assert state == 'unavailable', (oct(access), state)
+        finally:
+            main.chmod(mode)
+        assert status()['state'] == 'ready'
     (main / 'iw_00.iwd').rename(main / 'IW_00.IWD')
     assert json.loads(run('--campaign', 'status'))['state'] == 'ready'
     (main / 'IW_00.IWD').rename(main / 'iw_00.iwd')
