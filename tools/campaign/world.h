@@ -35,6 +35,8 @@ typedef struct SpWorld {
     int healthShield;
     int playerIgnoresRadiusDamage;
     int using, playerStance; /* PM_GetEffectiveStance after collision */
+    uint32_t mapGeneration; /* Last entity loaded from the map, before script spawns. */
+    float (*itemTrace)(struct SpWorld *, const float *, const float *, float *);
 } SpWorld;
 extern const SpField spBodyFields[], spWorldFields[];
 typedef int (*SpContact)(const SpBody *, const SpPose *, const float *);
@@ -44,6 +46,7 @@ int SpPrepare(SpWorld *, SpHost *, SpRecord *, const char *);
 void SpIndexCollider(SpWorld *, unsigned);
 SpBody *SpBodyFor(SpWorld *, SpId);
 const char *SpPickupName(SpWorld *, SpId);
+int SpPlaceMapPickup(SpWorld *, SpId);
 int SpTakePickup(SpWorld *, SpId);
 int SpMove(SpWorld *, SpId, int, const float *, float, float, float);
 int SpGravity(SpWorld *, SpId, const float *, float, float);

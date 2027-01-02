@@ -2706,6 +2706,17 @@ static void RetireCorpses(SpHost *h)
 int MissionTick(SpHost *h)
 {
     Scr_IncTime();
+    /* The map gives scripts 100 ms to set up before placing its weapons. */
+    if (h->state.tick == 2 && levelWorld.itemTrace) {
+        for (unsigned i = 1; i < h->count; ++i) {
+            SpId id = h->entities[i].pose.id;
+            if (!SpPlaceMapPickup(&levelWorld,id)) {
+                const float *o = h->entities[i].pose.origin;
+                fprintf(stderr,"Campaign %s in solid at %g %g %g\n",Read(i,"classname"),o[0],o[1],o[2]);
+                FreeEntity(id);
+            }
+        }
+    }
     SyncProjectiles();
     MissionFades();
     SpPresentation *ui = &mission.live.display;
