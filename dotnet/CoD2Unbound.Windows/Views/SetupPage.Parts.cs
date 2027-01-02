@@ -254,76 +254,40 @@ public sealed partial class SetupPage
         CoD2Unbound.Core.SetupStep.UsageData => "Usage data", CoD2Unbound.Core.SetupStep.Ready => "Ready", _ => "Welcome"
     };
 
-    private readonly Image SceneArt = new() { Stretch = Stretch.UniformToFill, VerticalAlignment = VerticalAlignment.Top };
-    private readonly Border SceneEdge = new() { VerticalAlignment = VerticalAlignment.Top };
     private readonly Border Vignette = new();
     private readonly Grid Backdrop;
 
-    /// <summary>The scene, handed to the shell's backdrop host so it fills the whole window.</summary>
-    /// <summary>SetupBackdrop: the scene with the board's sky, edge and vignette, every colour from the tokens.</summary>
+    // A brush fills both Setup rows without contributing the SVG's natural
+    // dimensions to the layout of the scrolling form or the button bar.
     internal void RenderBackdrop()
     {
         bool light = ActualTheme == ElementTheme.Light;
-        bool contrast = shell.IsHighContrast;
-        SceneArt.Visibility = IsVisible(!contrast);
-        SceneEdge.Visibility = IsVisible(light && !contrast);
-        Vignette.Visibility = IsVisible(!contrast);
         var ground = Token("ground");
-        if (contrast || ground is not SolidColorBrush groundBrush)
+        if (shell.IsHighContrast || ground is not SolidColorBrush groundBrush)
         {
             Backdrop.Background = ground;
+            Vignette.Background = null;
             return;
         }
-        var g = groundBrush.Color;
-        SceneArt.Source = new SvgImageSource(new Uri($"ms-appx:///Assets/hero-{(light ? "light" : "dark")}.svg"));
-        if (light)
-            Backdrop.Background = ground;
-        else
+        Backdrop.Background = new ImageBrush
         {
-            var blue = ((SolidColorBrush)Token("GameBlueBrush")).Color;
-            var sky = Mix(blue, g, 0.07);
-            Backdrop.Background = new LinearGradientBrush
-            {
-                StartPoint = new(0, 0), EndPoint = new(0, 1),
-                GradientStops =
-                {
-                    new GradientStop { Color = sky, Offset = 0 }, new GradientStop { Color = sky, Offset = 180 / 900.0 },
-                    new GradientStop { Color = g, Offset = 780 / 900.0 }
-                }
-            };
-        }
-        SceneEdge.Background = new LinearGradientBrush
-        {
-            StartPoint = new(0, 0), EndPoint = new(0, 1),
-            GradientStops =
-            {
-                new GradientStop { Color = g, Offset = 0 }, new GradientStop { Color = Alpha(g, 0), Offset = 0.22 },
-                new GradientStop { Color = Alpha(g, 0), Offset = 0.76 }, new GradientStop { Color = g, Offset = 1 }
-            }
+            ImageSource = new SvgImageSource(new Uri($"ms-appx:///Assets/hero-{(light ? "light" : "dark")}.svg")),
+            Stretch = Stretch.UniformToFill
         };
+        var shade = light ? groundBrush.Color : Microsoft.UI.Colors.Black;
         Vignette.Background = new RadialGradientBrush
         {
             MappingMode = BrushMappingMode.RelativeToBoundingBox, Center = new(0.5, 0.46), GradientOrigin = new(0.5, 0.46),
-            RadiusX = 0.7, RadiusY = 0.62,
+            RadiusX = 0.7, RadiusY = 0.7,
             GradientStops =
             {
-                new GradientStop { Color = Alpha(g, 0.86), Offset = 0 }, new GradientStop { Color = Alpha(g, 0.66), Offset = 0.6 },
-                new GradientStop { Color = Alpha(g, 0.40), Offset = 1 }
+                new GradientStop { Color = Alpha(shade, light ? 0.75 : 0.55), Offset = 0 },
+                new GradientStop { Color = Alpha(shade, light ? 0.55 : 0.45), Offset = 0.6 },
+                new GradientStop { Color = Alpha(shade, light ? 0.30 : 0.25), Offset = 1 }
             }
         };
 
-        static global::Windows.UI.Color Mix(global::Windows.UI.Color a, global::Windows.UI.Color b, double share) => global::Windows.UI.Color.FromArgb(255,
-            (byte)Math.Round(a.R * share + b.R * (1 - share)), (byte)Math.Round(a.G * share + b.G * (1 - share)),
-            (byte)Math.Round(a.B * share + b.B * (1 - share)));
         static global::Windows.UI.Color Alpha(global::Windows.UI.Color color, double alpha) =>
             global::Windows.UI.Color.FromArgb((byte)Math.Round(255 * alpha), color.R, color.G, color.B);
-    }
-
-    /// <summary>The scene sits where the board puts it: from 19% of the window's height, 69% tall.</summary>
-    private void PlaceScene(double height)
-    {
-        SceneArt.Margin = new Thickness(0, height * 170 / 900, 0, 0);
-        SceneArt.Height = SceneEdge.Height = height * 620 / 900;
-        SceneEdge.Margin = SceneArt.Margin;
     }
 }

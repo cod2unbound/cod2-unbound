@@ -43,9 +43,11 @@ internal sealed partial class Window
             return Task.CompletedTask;
         }, "quiet");
         // Preserve the wizard's Continue default unless a picker button has keyboard focus.
+        nint discsButton = Button("Install from Discs…", () => AddDiscAsync(setup));
+        gtk_widget_set_receives_default(discsButton, 1);
         gtk_widget_set_receives_default(choose, 1);
         gtk_widget_set_receives_default(check, 1);
-        return Stack(Text("Drag your Call of Duty 2 folder here", "heading"), Row(choose, check));
+        return Stack(Text("Drag your Call of Duty 2 folder here", "heading"), Row(choose, discsButton, check));
     }
 
     nint SetupFolderCard(SetupSession setup, nint card) =>
