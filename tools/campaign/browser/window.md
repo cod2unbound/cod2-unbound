@@ -61,6 +61,14 @@ page. It creates a disposable database, checks the menu and film mixer,
 plays the Moscow opening, verifies Continue and credits, and checks that
 an incompatible save is refused. It removes its test database afterwards.
 
+For a later checkpoint, load [check_resume.js](check_resume.js) in the
+same outer page and call `await checkResume(training)`. Supply the encoded
+string from `play.training_input` for a Regular Moscow recording that
+reaches the checkpoint after tick 5225 by tick 5300. Keep recordings local.
+The check reopens its own database and selects Continue. During replay
+there are no draws to load models before a bullet trace needs them. The
+VM asks the game thread to register those models on its WebGL context.
+
 The client presents the worker's completed WebGL image at swap. SDL keeps
 the original canvas for input. The worker reads back a frame into one
 reusable RGBA buffer. On the next refresh the page copies it into one
