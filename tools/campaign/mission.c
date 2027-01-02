@@ -550,6 +550,27 @@ static const char *Value(void)
         return "0000000000" "0000000000" "0000000000" "0000000000" "0000000000";
     return v ? v->value : "";
 }
+
+/* The level art script sets defaults and then overrides them by map.
+   Pass only its final numeric bloom settings across the VM boundary.
+   The player still controls whether the renderer enables glow. */
+void SpApplyGlow(void (*set)(const char *, float))
+{
+    static const char *const names[] = {
+        "r_glowRadius0", "r_glowRadius1", "r_glowBloomCutoff", "r_glowBloomDesaturation",
+        "r_glowBloomIntensity0", "r_glowBloomIntensity1",
+        "r_glowSkyBleedIntensity0", "r_glowSkyBleedIntensity1"
+    };
+    for (unsigned i = 0; i < sizeof(names)/sizeof(*names); ++i) {
+        const Setting *setting = FindSetting(names[i],0);
+        if (!setting || !setting->saved || !setting->value) continue;
+        char *end;
+        float value = strtof(setting->value,&end);
+        if (end != setting->value && !*end && isfinite(value) && value >= 0)
+            set(names[i],value);
+    }
+}
+
 float SpCompassRange(void)
 {
     const Setting *setting = FindSetting("cg_hudCompassMaxRange",0);

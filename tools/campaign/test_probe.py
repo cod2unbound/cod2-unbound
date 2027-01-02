@@ -1380,6 +1380,30 @@ seta sensitivity "3"; quit
         self.assertIn(b'failed random-limit', result.stdout)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
 
+    def test_only_mission_glow_controls_reach_renderer(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main()
+            {
+                setsavedcvar("r_glowradius0", "7");
+                setsavedcvar("R_GLOWRADIUS0", "12");
+                setsavedcvar("r_glowbloomcutoff", ".96");
+                setsavedcvar("r_glowbloomintensity0", "0");
+                setsavedcvar("r_glowskybleedintensity0", "nan");
+                setsavedcvar("r_glowskybleedintensity1", "1.0x");
+                setsavedcvar("r_glowradius1", "1e90");
+                setsavedcvar("r_glowbloomdesaturation", "");
+                setsavedcvar("r_glowbloomintensity1", "-1");
+                setsavedcvar("r_glow", "0");
+                setsavedcvar("r_fullscreen", "1");
+            }
+        """})
+        result = subprocess.run([BUILD/'campaign_live_test', 'glow'], input=payload,
+                                capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertCountEqual([row for row in result.stdout.splitlines() if row.startswith(b'Glow ')],
+                              [b'Glow r_glowRadius0 12', b'Glow r_glowBloomCutoff 0.96',
+                               b'Glow r_glowBloomIntensity0 0'])
+
     def test_live_loop_effects(self):
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main()
