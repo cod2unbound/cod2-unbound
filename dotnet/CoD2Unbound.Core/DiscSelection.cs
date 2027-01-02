@@ -3,7 +3,7 @@ namespace CoD2Unbound.Core;
 /// <summary>Retain incomplete CDs while their drive is reused. Setup serializes
 /// selection and installation, then disposes the set on Cancel, Back or success.</summary>
 public sealed class DiscSelection(StringComparer? folderNames = null,
-    Func<(FileStream Output, Func<Stream> Open)>? temporaryCopy = null) : IDisposable
+    Func<(FileStream Output, Func<Stream> Open)>? temporaryCopy = null, Func<long>? temporarySpace = null) : IDisposable
 {
     private readonly List<DiscFile> saved = [];
     private readonly List<FileStream> copies = [];
@@ -47,7 +47,7 @@ public sealed class DiscSelection(StringComparer? folderNames = null,
                 bytes += file.Bytes;
             }
             string temp = Path.GetTempPath();
-            long free = available ?? new DriveInfo(Path.GetPathRoot(temp)!).AvailableFreeSpace;
+            long free = available ?? temporarySpace?.Invoke() ?? new DriveInfo(Path.GetPathRoot(temp)!).AvailableFreeSpace;
             if (free < bytes + 1_048_576)
                 throw new IOException("Make more room on this PC to copy the disc, then try again.");
 
