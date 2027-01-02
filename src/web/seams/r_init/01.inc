@@ -10,9 +10,11 @@ static void R_GetBrowserRenderSize(int *width, int *height)
         sscanf(r_mode->domain.enumeration.strings[index], "%dx%d", width, height) == 2)
         return;
     /* Native allocates the render targets before the player can accept
-     * fullscreen. Once granted, the viewport gives the actual dimensions. */
+     * fullscreen. Once granted, the viewport gives the actual dimensions.
+     * Touch games follow the tab throughout. The phone can report an
+     * upright screen even when the visible page has turned sideways. */
     MAIN_THREAD_EM_ASM({
-        var display = $2 && document.fullscreenEnabled && !document.fullscreenElement && window.screen;
+        var display = $2 && !Module['touchViewport'] && document.fullscreenEnabled && !document.fullscreenElement && window.screen;
         var pending = display && display.width > 0 && display.height > 0;
         var w = pending ? display.width : window.innerWidth;
         var h = pending ? display.height : window.innerHeight;

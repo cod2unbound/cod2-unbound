@@ -31,6 +31,7 @@ type Engine = Play["Module"] &
   Parameters<Brand["keepRecord"]>[0] &
   Parameters<typeof loadEngine>[1] & {
     arguments: Array<string>
+    touchViewport?: boolean
     _cod2_web_canvas_size?: (width: number, height: number) => void
     _cod2_web_packet_ready: () => void
     _cod2_forget_player_key(): void
@@ -500,6 +501,7 @@ export function initialize(
     (request, touch) => {
       state.gameLaunch = request
       if (request && touch) {
+        window.Module.touchViewport = true
         touchCapture = TouchControls.install({
           scope: request.scope,
           canvas,

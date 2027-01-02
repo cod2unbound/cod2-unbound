@@ -2558,14 +2558,17 @@ var GameStart = (function(exports) {
 		Object.assign(window.Module, callbacks);
 		loadEngine(engineRecord, window.Module, (home) => startCard.open(home), (request, touch) => {
 			state.gameLaunch = request;
-			if (request && touch) touchCapture = TouchControls.install({
-				scope: request.scope,
-				canvas,
-				module: window.Module,
-				command: network.hosting.gameCommand,
-				accepts: acceptsGameInput,
-				signal: inputEvents.signal
-			});
+			if (request && touch) {
+				window.Module.touchViewport = true;
+				touchCapture = TouchControls.install({
+					scope: request.scope,
+					canvas,
+					module: window.Module,
+					command: network.hosting.gameCommand,
+					accepts: acceptsGameInput,
+					signal: inputEvents.signal
+				});
+			}
 			if (request) brand?.keepRecord(window.Module, request);
 		}).catch(startupError);
 	}
