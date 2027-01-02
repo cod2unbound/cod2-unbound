@@ -248,7 +248,7 @@ static int Replay(unsigned tick, int fixture, int checkMark)
     };
     static const Action walk[] = {
         {165, 0, 0, -100, 0},
-        {168, SDL_SCANCODE_W, 1},
+        {169, SDL_SCANCODE_W, 1},
         {213, 0, 0, -530, 0},
         {230, SDL_SCANCODE_W, 0},
         {410, SDL_SCANCODE_W, 1},
