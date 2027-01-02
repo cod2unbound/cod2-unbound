@@ -312,6 +312,8 @@ const char *CL_GetConfigString(int index) { (void)index; return ""; }
 int SEH_GetCurrentLanguage(void) { return 0; }
 const char *SEH_StringEd_GetString(const char *key)
 {
+    if (!strcmp(key, "KEY120")) return "Translated key";
+    if (!strcmp(key, "KEY121")) return NULL;
     if (!strcmp(key,"TEST_TALLY")) return "&&2 of &&1";
     return key;
 }
@@ -1316,10 +1318,12 @@ static void testCustomBinds(void)
     assert(Menu_GetFocused(dc) != base);
     press('x');
     assert(!number("ui_customBindCapture"));
+    assert(!strcmp(Dvar_GetVariantString("ui_customBindKey"), "Translated key"));
     Dvar_SetFromStringByName("ui_customBindText", "hi; there");
     UI_Cod2xBindCommand(dc, "ok", "");
     assert(!strcmp(bindings['x'], "say \"hi\xcd\xbe there\""));
     assert(UI_Cod2xBindCount() == 1 && !strcmp(UI_Cod2xBindCell(0, 2), "hi; there"));
+    assert(!strcmp(UI_Cod2xBindCell(0, 0), "Translated key"));
     UI_Cod2xBindCommand(dc, "edit", "");
     UI_Cod2xBindCommand(dc, "capture", "");
     Key_SetBinding('y', "vstr next");
@@ -1334,6 +1338,7 @@ static void testCustomBinds(void)
     Dvar_SetFromStringByName("ui_customBindValue", "4");
     UI_Cod2xBindCommand(dc, "ok", "");
     assert(!*bindings['x'] && !strcmp(bindings['y'], "set cg_drawFPS 4"));
+    assert(!strcmp(UI_Cod2xBindCell(0, 0), "KEY121"));
     UI_Cod2xBindSelect(0);
     UI_Cod2xBindCommand(dc, "delete", "");
     paint();

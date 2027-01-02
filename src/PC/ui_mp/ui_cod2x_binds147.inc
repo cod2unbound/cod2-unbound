@@ -101,6 +101,17 @@ static int BindParse(char *command, char **text)
     return type;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+extern const char *SEH_StringEd_GetString(const char *);
+
+static void BindKeyLabel(int key, char *out, int size)
+{
+    char name[128];
+    Key_KeynumToStringBuf(key, name, sizeof(name));
+    const char *text = name[0] && name[1] ? SEH_StringEd_GetString(name) : NULL;
+    I_strncpyz(out, text && *text ? text : name, size);
+}
+#endif
 const char *UI_Cod2xBindCell(int row, int column)
 {
     static char cell[1024];
@@ -109,7 +120,11 @@ const char *UI_Cod2xBindCell(int row, int column)
         return "";
     int key = binds.keys[row];
     if (!column) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        BindKeyLabel(key, cell, sizeof(cell));
+#else
         Key_KeynumToStringBuf(key, cell, sizeof(cell));
+#endif
         return cell;
     }
     Key_GetBindingBuf(key, cell, sizeof(cell));
@@ -127,7 +142,11 @@ static void BindCapture(int active)
     if (active || binds.pending < 0)
         I_strncpyz(name, UI_SafeTranslateString(active ? "COD2X_BINDS_PRESS_KEY" : "KEY_UNBOUND"), sizeof(name));
     else
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        BindKeyLabel(binds.pending, name, sizeof(name));
+#else
         Key_KeynumToStringBuf(binds.pending, name, sizeof(name));
+#endif
     Dvar_SetFromStringByName("ui_customBindKey", name);
 }
 
