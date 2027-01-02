@@ -22,8 +22,21 @@ internal static class DiscCases
                 LinuxDiscs.IsMedia("/media/player/CD/main", root) &&
                 !LinuxDiscs.IsMedia("/media-copy/disc", root), "mount boundaries");
 
+            string? previous = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
+            string cache = Path.Join(root, "cache");
+            try
+            {
+                Environment.SetEnvironmentVariable("XDG_CACHE_HOME", cache);
+                using var fallback = new LinuxDiscs(root, "/proc");
+                fallback.Read(media);
+                Check(TemporaryFiles(Path.Join(cache, "cod2-unbound")) == 15, "unwritable disk temp uses launcher cache");
+            }
+            finally { Environment.SetEnvironmentVariable("XDG_CACHE_HOME", previous); }
+            Check(TemporaryFiles(cache) == 0, "disc cache released");
+
             using var discs = new LinuxDiscs(root);
             var first = discs.Read(media);
+            Check(TemporaryFiles("/var/tmp") == 15, "ejected discs use disk even with a memory-backed TMPDIR");
             Check(first.Missing is ["iw_15.iwd"] && discs.CanEject, "opaque portal grant can be ejected");
             Directory.Delete(media, recursive: true);
             Directory.CreateDirectory(media);
@@ -59,6 +72,11 @@ internal static class DiscCases
         }
         finally { temp.Delete(recursive: true); }
     }
+
+    private static int TemporaryFiles(string directory) =>
+        new DirectoryInfo("/proc/self/fd").EnumerateFiles().Count(file =>
+            file.LinkTarget is { } path && path.StartsWith(directory + "/", StringComparison.Ordinal) &&
+            path.EndsWith(" (deleted)", StringComparison.Ordinal));
 
     private static void Archive(string folder, int number)
     {

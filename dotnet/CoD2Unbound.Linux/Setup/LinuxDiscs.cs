@@ -4,9 +4,18 @@ using Microsoft.Win32.SafeHandles;
 
 namespace CoD2Unbound.Linux;
 
-internal sealed class LinuxDiscs(string? runtimeDirectory) : IDisposable
+internal sealed class LinuxDiscs : IDisposable
 {
-    private readonly DiscSelection selection = new(StringComparer.Ordinal, TemporaryCopy);
+    private readonly string? runtimeDirectory;
+    private readonly DiscSelection selection;
+
+    internal LinuxDiscs(string? runtimeDirectory, string diskTemp = "/var/tmp")
+    {
+        this.runtimeDirectory = runtimeDirectory;
+        selection = new(StringComparer.Ordinal, TemporaryCopy, () => TemporarySpace(diskTemp));
+    }
+
+    private SafeFileHandle? storage;
     internal bool CanEject => selection.CanEject;
     public void Dispose() => selection.Dispose();
 
@@ -22,13 +31,37 @@ internal sealed class LinuxDiscs(string? runtimeDirectory) : IDisposable
     {
         string source = LinuxGameFiles.NormalizeFolder(root);
         bool media = IsMedia(source, runtimeDirectory);
-        return selection.Add(source, () => Scan(source), media,
-            media ? new DriveInfo(Path.GetTempPath()).AvailableFreeSpace : null);
+        try { return selection.Add(source, () => Scan(source), media); }
+        finally
+        {
+            storage?.Dispose();
+            storage = null;
+        }
     }
 
-    private static (FileStream, Func<Stream>) TemporaryCopy()
+    // Only incomplete media need storage. TMPDIR may be a small memory
+    // filesystem. Pin the disk folder for both the space check and the copy.
+    private long TemporarySpace(string diskTemp)
     {
-        string path = Path.Join(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            storage = LinuxGameFiles.OpenDirectory(diskTemp);
+            TemporaryCopy().Output.Dispose();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            storage?.Dispose();
+            string? cache = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
+            if (string.IsNullOrEmpty(cache) || !Path.IsPathFullyQualified(cache))
+                cache = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
+            storage = LinuxGameFiles.CreatePrivateDirectory(Path.Join(cache, "cod2-unbound"));
+        }
+        return new DriveInfo(LinuxGameFiles.Descriptor(storage)).AvailableFreeSpace;
+    }
+
+    private (FileStream Output, Func<Stream> Open) TemporaryCopy()
+    {
+        string path = Path.Join(LinuxGameFiles.Descriptor(storage!), Path.GetRandomFileName());
         var file = LinuxGameFiles.CreatePrivateFile(path, FileShare.Read | FileShare.Delete);
         try
         {
