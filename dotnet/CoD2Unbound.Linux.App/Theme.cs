@@ -88,12 +88,32 @@ internal sealed partial class Window
         int barHeight = gtk_widget_get_allocated_height(titleBar);
         if (widget != titleBar) cairo_translate(cr, 0, -barHeight);
         var (red, green, blue) = lightAppearance ? (239d / 255, 232d / 255, 216d / 255) : (13d / 255, 15d / 255, 12d / 255);
-        cairo_scale(cr, gtk_widget_get_allocated_width(widget) / 1440d, (gtk_widget_get_allocated_height(area) + barHeight) / 900d);
+        double width = gtk_widget_get_allocated_width(widget);
+        double height = gtk_widget_get_allocated_height(area) + barHeight;
         cairo_set_source_rgb(cr, red, green, blue);
         cairo_paint(cr);
+        if (launcher.Desktop.Page == LinuxPage.Setup)
+        {
+            // The title bar and content paint separate clips of the same centered scene.
+            double scale = Math.Max(width / 1440, height / 620);
+            var scene = new Gtk.Rect((width - 1440 * scale) / 2, (height - 620 * scale) / 2,
+                1440 * scale, 620 * scale);
+            rsvg_handle_render_document(svg, cr, ref scene, 0);
+            cairo_scale(cr, width, height);
+            var vignette = cairo_pattern_create_radial(.5, .46, 0, .5, .46, .7);
+            foreach (var (stop, alpha) in new[] { (0d, lightAppearance ? .75 : .55),
+                (.6, lightAppearance ? .55 : .45), (1d, lightAppearance ? .30 : .25) })
+                cairo_pattern_add_color_stop_rgba(vignette, stop, lightAppearance ? red : 0,
+                    lightAppearance ? green : 0, lightAppearance ? blue : 0, alpha);
+            cairo_set_source(cr, vignette);
+            cairo_paint(cr);
+            cairo_pattern_destroy(vignette);
+            return;
+        }
+        cairo_scale(cr, width / 1440, height / 900);
         bool homeScene = launcher.Desktop.Page == LinuxPage.Home && !PlayerOpen && !jumpOpen &&
             !showHelp && launcher.Desktop.Review is null;
-        if (!homeScene && launcher.Desktop.Page != LinuxPage.Setup && !PlayerOpen && !jumpOpen) return;
+        if (!homeScene && !PlayerOpen && !jumpOpen) return;
         var view = new Gtk.Rect(0, 0, 1440, 620);
         rsvg_handle_render_document(svg, cr, ref view, 0);
         if (homeScene)
