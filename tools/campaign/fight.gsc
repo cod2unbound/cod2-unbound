@@ -114,7 +114,7 @@ lostSight(ready)
     target = self.campaignTarget;
     self.campaignTarget = undefined;
     self.campaignBurst = 0;
-    if (!ready || !isdefined(target) || isdefined(self.campaignWaiting) ||
+    if (!ready || !isdefined(target) || isdefined(self.campaignWaiting) || isdefined(self.campaignPanzer) ||
         !isdefined(self.enemy) || !isalive(self.enemy) || self.enemy campaigngeneration() != target ||
         !isdefined(self.campaignSight) || !isdefined(self.weapon))
         return;
@@ -154,7 +154,8 @@ firstAim(stance, kind)
 
 engage()
 {
-    if (isdefined(self.campaignWaiting) || !isdefined(self.weapon) || !isdefined(self.enemy))
+    if (isdefined(self.campaignWaiting) || isdefined(self.campaignPanzer) ||
+        !isdefined(self.weapon) || !isdefined(self.enemy))
         return;
     gun = anim.aiweapon[tolower(self.weapon)];
     if (!isdefined(gun) || self.weapon == "none")
@@ -334,5 +335,9 @@ arrive()
     if (!isdefined(self.panzer_node) || (!isdefined(self.panzer_pos) && !isdefined(self.panzer_ent)))
         return;
     self endon("death");
+    // A normal volley or suppression throw can replace the aim animation
+    // before the script notifies the waiting mission of its shot.
+    self.campaignPanzer = true;
     self animscripts\exposedcombat::panzerGuyShootsTarget();
+    self.campaignPanzer = undefined;
 }
