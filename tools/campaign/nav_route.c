@@ -220,7 +220,7 @@ int NavNearest(const Nav *g, const float *p, NavAgent a)
    node order, independent of the order of the links in each row. */
 typedef struct NavSearch {
     double cost;
-    int at, first, heap;
+    int at, first, second, heap;
 } Search;
 
 static int Before(Search *s, int i, int j)
@@ -240,7 +240,7 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
 }
 
 static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius,
-                 int finishStance, int occupied, const float *follow, double *cost)
+                 int finishStance, int occupied, const float *follow, double *cost, int *turn)
 {
     if (start >= g->count || !NavAllowed(g, goal, a))
         return -1;
@@ -254,12 +254,14 @@ static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius
     int count = 1, nearby = -1;
     Place(s, 0, start);
     s[start].first = start;
+    s[start].second = -1;
     s[start].cost = 0;
     while (count) {
         int u = s[0].heap, last = s[--count].heap;
         if (u == (int)goal) {
             if (cost)
                 *cost = s[u].cost;
+            if (turn) *turn = s[u].second;
             return s[u].first;
         }
         /* Preserve the route to the precise mark whenever it exists.
@@ -296,6 +298,7 @@ static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius
                 continue;
             s[v].cost = alt;
             s[v].first = u == (int)start ? v : s[u].first;
+            s[v].second = u != (int)start && s[u].first == u ? v : s[u].second;
             int at = s[v].at < 0 ? count++ : s[v].at;
             while (at && Before(s, v, s[(at-1)/2].heap)) {
                 Place(s, at, s[(at-1)/2].heap);
@@ -320,6 +323,7 @@ static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius
     }
     if (nearby >= 0) {
         if (cost) *cost = s[nearby].cost;
+        if (turn) *turn = s[nearby].second;
         return s[nearby].first;
     }
     return -1;
@@ -327,22 +331,26 @@ static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius
 
 int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius, double *cost)
 {
-    return Route(g,start,goal,a,radius,0,-1,NULL,cost);
+    return Route(g,start,goal,a,radius,0,-1,NULL,cost,NULL);
 }
 
-int NavFollow(Nav *g, unsigned start, unsigned goal, NavAgent a, const float *target)
+/* Return the turn after the first step from this same search. A moving
+   target can still be approached via the nearest reachable node. */
+int NavWalkPlan(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius,
+                const float *target, int *turn)
 {
-    return Route(g,start,goal,a,0,0,-1,target,NULL);
+    if (turn) *turn = -1;
+    return Route(g,start,goal,a,radius,0,-1,target,NULL,turn);
 }
 
 int NavDetour(Nav *g, unsigned start, unsigned goal, NavAgent a, int occupied)
 {
-    return Route(g,start,goal,a,0,0,occupied,NULL,NULL);
+    return Route(g,start,goal,a,0,0,occupied,NULL,NULL,NULL);
 }
 
 int NavNextToMark(Nav *g, unsigned start, unsigned goal, NavAgent a, int stance)
 {
-    return Route(g,start,goal,a,NAV_APPROACH,stance,-1,NULL,NULL);
+    return Route(g,start,goal,a,NAV_APPROACH,stance,-1,NULL,NULL,NULL);
 }
 
 /* Evaluate exactly the same samples during planning and movement. A

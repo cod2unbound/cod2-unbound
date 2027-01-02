@@ -140,6 +140,11 @@ mission's actual waves.
   the whole approach. The 192-unit limit is the same estimate as for
   the final approach. This covers both a firing mark beside the path in
   Beltot and the longer crouched walk into the pipe in Trainyard.
+  For walking orders and followers, test the next link and the turn
+  after it against live vehicles. A clear return to the last junction
+  can lead straight back to a blocked road. If either link hits a
+  vehicle, search again with live sweeps along the route. Keep the
+  authored costs and links intact so a vehicle can move away.
   A new scripted goal clears the previous
   detour, even when it names the avoided step. The soldier still waits
   for occupied cover to become free. Body and claim references include the slot
