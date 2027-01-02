@@ -141,8 +141,20 @@ int PlayerGun(Fleet *f, Gun *g)
     float muzzle[3];
     GunMuzzle(f,g,muzzle);
     const float *sight = VehicleTag(f,g->id,v ? "tag_turret" : "tag_aim");
-    LocalPoint(v ? base : &barrel,sight ? sight : (float[3]){0,0,16},h->state.eye);
-    if (v) h->state.eye[2] += 18;
+    const float *seat = v && v->wakeHeight && h->entities[0].parent.generation == g->id.generation
+                      ? VehicleTag(f,g->id,"tag_player") : NULL;
+    if (seat && sight) {
+        /* Follow the ring as it turns, keeping standing eye height in
+           deck space. The player tag itself stays fixed to the hull. */
+        SpPose hull = VehicleBody(f,g->id), pivot = hull;
+        LocalPoint(&hull,sight,pivot.origin);
+        pivot.angles[1] = g->angles[1];
+        float offset[3] = {seat[0]-sight[0],seat[1]-sight[1],seat[2]+60-sight[2]};
+        LocalPoint(&pivot,offset,h->state.eye);
+    } else {
+        LocalPoint(v ? base : &barrel,sight ? sight : (float[3]){0,0,16},h->state.eye);
+        if (v) h->state.eye[2] += 18;
+    }
     g->firing = 0;
     if (!f->input.attack || h->state.tick < g->next) return 1;
     float spread = GunPlayerSpread(f,g);

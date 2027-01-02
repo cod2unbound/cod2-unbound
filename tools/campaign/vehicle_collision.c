@@ -114,7 +114,11 @@ int VehicleClip(SpWorld *w, SpId id, SpId ignore, trace_t *hit, const float *fro
         }
         SpVehicleHull(w,id,&chassis);
         pose = &chassis;
-    } else if (!SpVehicleViewFor(w,id,&view) || (!view.wreck && !incoming)) return 0;
+    } else {
+        if (!SpVehicleViewFor(w,id,&view) || (!view.wreck && !incoming)) return 0;
+        if (incoming && !view.wreck && SpVehicleHull(w,id,&chassis))
+            pose = &chassis;
+    }
     float old = hit->fraction;
     if (view.hull && view.hull < (unsigned)cm.numSubModels) {
         trace_t next = *hit;

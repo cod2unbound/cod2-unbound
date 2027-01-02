@@ -921,10 +921,87 @@ static void Driver(void)
     SpEnd(&h);
 }
 
+static SpRayHit RiverBed(SpWorld *w, const float *from, const float *to, SpId ignore, int mask)
+{
+    assert(ignore.slot == 1 && from[2] > to[2]);
+    int station = (int)(from[0]/200);
+    float z = 0, slope = 1;
+    if (mask == 1) {
+        z = station < 2 ? -160 : 6;
+        if (station == 2) slope = .54f;
+    } else if (mask == 0x20 && station < 2) z = 10;
+    else if (mask == 0x200 && !station) z = -20;
+    else if (mask == 0x200 && station == 3) z = 204;
+    else return (SpRayHit){.fraction=1};
+    return (SpRayHit){.fraction=(from[2]-z)/(from[2]-to[2]),.normal={0,0,slope}};
+}
+
+static void Crossing(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"origin\" \"0 0 258\" \"model\" \"demo\" \"vehicletype\" \"carrier\"}"
+        "{\"classname\" \"actor_ally_demo\"}";
+    const VehicleDef def = {.kind="4_wheel",.name="carrier",.weapon="main",.left=60,.traverse=60};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,&def,1));
+    const SpPair mounts[] = {{"demo","tag_turret"},{"demo","tag_flash"},{"demo","tag_player"},{"demo","tag_guy1"}};
+    const float poses[4][4][3] = {{[3]={8,31,100}},{[3]={32,31,109}},{[3]={-14,33,56}},{[3]={-13,1,34}}};
+    f.tags = mounts;
+    f.poses = poses;
+    f.tagCount = 4;
+    f.masked = RiverBed;
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v);
+    v->wakeHeight = 44;
+    SpId player = h.entities[0].pose.id;
+    assert(VehicleUse(&f,v,player,1));
+    assert(Ride(&f,h.entities[2].pose.id,v->id,"tag_guy1",1,0));
+    Gun *g = GunAdd(&f,v->id);
+    assert(g);
+    /* Temporary ramp, open water, steep bank, vertical vehicle barrier. */
+    const float expected[] = {-20,-34,6,6};
+    for (int step = 0; step < 4; ++step) {
+        float z = expected[step], muzzle[3];
+        h.entities[1].pose.origin[0] = 200*step;
+        ++h.state.tick;
+        RidersStep(&f);
+        assert(PlayerGun(&f,g));
+        GunMuzzle(&f,g,muzzle);
+        assert(h.entities[1].pose.origin[2] == 258);
+        assert(fabsf(VehicleBody(&f,v->id).origin[2]-z) < .001f);
+        assert(fabsf(h.state.eye[2]-z-116) < .001f);
+        assert(fabsf(h.state.eye[0]-(200*step-14)) < .001f);
+        assert(fabsf(h.entities[2].pose.origin[2]-z-34) < .001f);
+        assert(fabsf(h.state.player.feet[2]-z-56) < .001f);
+        assert(fabsf(muzzle[2]-z-109) < .001f);
+    }
+    /* The head follows the turret ring while the boots stay on deck.
+       A thirty degree turn moves the head, not the player or the hull. */
+    g->angles[1] = f.input.yaw = 30;
+    assert(PlayerGun(&f,g));
+    assert(fabsf(h.state.eye[0]-(608-22*cosf(M_PI/6)-1)) < .001f);
+    assert(fabsf(h.state.eye[1]-(31-11+2*cosf(M_PI/6))) < .001f);
+    assert(fabsf(h.state.player.feet[0]-586) < .001f);
+    h.entities[1].pose.angles[2] = 10;
+    g->angles[1] = f.input.yaw = 0;
+    RidersStep(&f);
+    assert(PlayerGun(&f,g));
+    assert(fabsf(h.state.eye[1]-(33*cosf(M_PI/18)-116*sinf(M_PI/18))) < .001f);
+    assert(LeaveRide(&f,player,0));
+    assert(fabsf(VehicleBody(&f,v->id).origin[2]-6) < .001f);
+    SpEnd(&h);
+}
+
 int main(void)
 {
     SpPose a[32], b[32];
     RaisedMarker();
+    Crossing();
     RoadsidePost();
     StreetTurn(1,0);
     StreetTurn(0,0);

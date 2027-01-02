@@ -118,6 +118,7 @@ void CallsSight(void)
 }
 
 static SpMaskedLine masked;
+SpMaskedLine CallsMaskedLine(void) { return masked; }
 void SpSetMaskedLine(SpMaskedLine fn) { masked = fn; }
 
 static void Passed(int sight)

@@ -94,6 +94,12 @@ int VehicleDefinition(const char *line)
     return 1;
 }
 
+static void SetVehicleSurface(Vehicle *v)
+{
+    const float *wake = !strcmp(v->def->kind,"4_wheel") ? VehicleTag(&fleet,v->id,"tag_wake") : NULL;
+    v->wakeHeight = wake && wake[2] > 0 ? wake[2] : 0;
+}
+
 void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
                   const float (*poses)[4][3], unsigned count)
 {
@@ -103,6 +109,9 @@ void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
     fleet.tags = tags;
     fleet.poses = poses;
     fleet.tagCount = count;
+    fleet.masked = CallsMaskedLine();
+    for (unsigned i = 0; i < fleet.count; ++i)
+        SetVehicleSurface(fleet.bySlot[fleet.slots[i]]);
     fleet.mission = m;
     TurretReady(&fleet);
     if (!RideInit(&fleet)) Failure("vehicle-seats",0);
@@ -111,7 +120,9 @@ void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
 
 void VehicleSpawn(SpId id)
 {
-    if (!FleetAdd(&fleet,id)) Failure("vehicle-spawn",id.slot);
+    Vehicle *v = FleetAdd(&fleet,id);
+    if (!v) Failure("vehicle-spawn",id.slot);
+    else SetVehicleSurface(v);
 }
 
 void VehicleAttach(SpId id, SpId node)
