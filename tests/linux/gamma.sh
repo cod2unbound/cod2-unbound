@@ -20,3 +20,14 @@ includes=(-I"$root/src" -I"$prefix/include" -isystem "$dxvk/include/dxvk")
     -Wl,--gc-sections linux_d3d9.o linux_gamma.o d3d9_shader_readback.o -L"$prefix/lib" -L"$dxvk/lib" \
     -lSDL2 -l:libdxvk_d3d9.so.0 -lvkd3d-shader -o gamma
 ./gamma
+# export-begin: app
+# Exercise the CoD2x spectator mask on the same display and Vulkan driver.
+"${CC:-gcc-14}" -std=gnu99 -O2 -ffunction-sections -DCOD2_CODX=1 -DCOD2_CODX_147=1 -DCOD2_X64=1 \
+    -DCOD2_LINUX_CLIENT=1 -DCOD2_LINUX_D3D9=1 -DCOD2_WIN32_D3D9=1 -D__cdecl= -D__stdcall= \
+    -I"$root/src" -I"$root/src/headers" -I"$root" -c "$root/tests/cod2x/xray_device147.c" \
+    "$root/src/PC/gfx_d3d/r_cod2x_xray.c"
+"${CXX:-g++-14}" -std=c++17 -O2 -Wall -Wextra "${includes[@]}" "$root/tests/cod2x/xray_device147.cpp" \
+    -Wl,--gc-sections linux_d3d9.o d3d9_shader_readback.o xray_device147.o r_cod2x_xray.o \
+    -L"$prefix/lib" -L"$dxvk/lib" -lSDL2 -l:libdxvk_d3d9.so.0 -lvkd3d-shader -o xray
+./xray
+# export-end

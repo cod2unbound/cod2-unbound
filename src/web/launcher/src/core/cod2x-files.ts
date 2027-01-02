@@ -4,11 +4,21 @@ import { IwdDirectory } from "./iwd-directory.ts"
 // the page brings neither. The player gets the release, or chooses the mss32.dll of a Windows game folder with CoD2x.
 
 /** The one release this version uses, never "the latest". The same as CoD2xFiles in launcher/Core.swift. */
-export const cod2xRelease = {
-  version: "1.4.6.8",
-  bytes: 2_577_745,
-  sha256: "c33f52037e67eaa948746a93967d27d8c70ab58623abab48d07803600a6a8555",
-} as const
+declare const COD2_CODX_147: boolean
+// Raw source tests do not run the Vite build that supplies this constant.
+export const menuSet147 = typeof COD2_CODX_147 === "boolean" && COD2_CODX_147
+export const cod2xRelease = menuSet147
+  ? ({
+      version: "1.4.7.1-test.3",
+      bytes: 6_732_605,
+      sha256: "25669c06b3eba20a8abdff6aa0967fc3aafdd656d0b730e2460b3baad1e600a6",
+    } as const)
+  : ({
+      version: "1.4.6.8",
+      bytes: 2_577_745,
+      sha256: "c33f52037e67eaa948746a93967d27d8c70ab58623abab48d07803600a6a8555",
+    } as const)
+
 /** The archive in that release, which tells it apart from a copy of another version. */
 export const cod2xArchiveSha256 = "fcb20f972cea3ed57eb2479976626fbe34bc1a58cea2d626135e379b51c2fa16"
 

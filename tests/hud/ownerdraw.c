@@ -248,12 +248,17 @@ static void materials(void)
         CHECK(register_calls == valid && config_calls == valid);
         if (valid) CHECK(last_config == icons[i] + 0x61e);
     }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* Revision 7 also checks the persistent server icon table. */
+    char long_name[55];
+#else
     char long_name[65];
-    memset(long_name, 'x', sizeof(long_name) - 1); long_name[64] = 0;
+#endif
+    memset(long_name, 'x', sizeof(long_name) - 1); long_name[sizeof(long_name) - 1] = 0;
     for (int i = 0; i < 3; ++i) {
         reset();
         material_name = i == 0 ? "" : long_name;
-        if (i == 2) long_name[63] = 0;
+        if (i == 2) long_name[sizeof(long_name) - 2] = 0;
         objective(0, 200, 0, 0)->icon = 1;
         draw(86);
         CHECK(picture_count == 1 && pictures[0].material == (i == 2 ? &server_icon : &default_icon));

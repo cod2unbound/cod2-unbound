@@ -377,7 +377,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               title="Game versions"
               detail="Both come with this page and update with it."
             >
-              <Badge variant="accent">CoD2x 1.4.6.8</Badge>
+              <Badge variant="accent">{COD2X_TITLE}</Badge>
               <Badge>Original 1.3</Badge>
             </Row>
           )}

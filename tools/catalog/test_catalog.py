@@ -8,6 +8,57 @@ from pathlib import Path
 import catalog
 
 
+class FrameCounterTests(unittest.TestCase):
+    def test_external_choices_follow_the_export(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            client = root / 'src/PC/client_mp/cl_scrn_mp.c'
+            game = root / 'src/PC/cgame_mp/cg_main_mp.c'
+            client.parent.mkdir(parents=True)
+            game.parent.mkdir(parents=True)
+            call = 'void Init(void) { Dvar_RegisterEnum("cg_drawFPS", cg_drawFpsNames, 0, 0x1001); }'
+            client.write_text('extern const char *cg_drawFpsNames[];\n' + call)
+            game.write_text('const char *cg_drawFpsNames[3] = { "Off", "Number", NULL };\n' + call)
+            with patch.object(catalog, 'native_sources', return_value=[client, game]):
+                sites = catalog.extract_source(root, 'cod2x')['settings']['cg_drawfps']
+                self.assertEqual([site['enumValues']['value'] for site in sites], [['Off', 'Number']] * 2)
+                game.write_text('static ' + game.read_text())
+                with self.assertRaises(catalog.CatalogError):
+                    catalog.extract_source(root, 'cod2x')
+
+
+class WindowsTimingTests(unittest.TestCase):
+    def test_timing_uses_windows_branch(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict('os.environ', COD2_CODX_147='1'):
+            root = Path(folder)
+            source = root / 'src/PC/qcommon/cod2x_features.c'
+            source.parent.mkdir(parents=True)
+            source.write_text("""
+void Init(void) {
+#if COD2_WINDOWS_NATIVE && COD2_CODX_147 && !defined(__APPLE__)
+    Dvar_RegisterBool("com_timerResolution", 1, 0x1001);
+    Dvar_RegisterFloat("com_timerResolutionValue", .75f, .5f, 16, 0x1001);
+    Dvar_RegisterInt("com_affinity", 0, 0, 3, 0x1001);
+    Dvar_RegisterInt("com_priority", 0, 0, 2, 0x1001);
+    Dvar_RegisterInt("com_frameSleepType", 0, 0, 2, 0x1001);
+    Dvar_RegisterInt("ui_fpstune", 0, 0, 3, 0);
+    Cmd_AddCommand("fpstune", Tune);
+#else
+    Dvar_RegisterBool("com_autoaffinity", 1, 0x1001);
+#endif
+}
+""")
+            result = catalog.windows_timing(root)
+            values = {s['name']: s['variants']['cod2x']['sites'][0]['default']['value']
+                      for s in result['settings']}
+            self.assertEqual(values['com_timerResolutionValue'], .75)
+            self.assertNotIn('com_autoaffinity', values)
+            self.assertEqual([cmd['name'] for cmd in result['commands']], ['fpstune'])
+            source.write_text(source.read_text().replace('com_priority', 'old_priority'))
+            with self.assertRaises(catalog.CatalogError):
+                catalog.windows_timing(root)
+
+
 class CoverageTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -196,6 +247,40 @@ void Init(void) {
         self.assertEqual(len(facts['settings']['shared']), 1)
         self.assertEqual(facts['settings']['shared'][0]['flags'], 8)
         self.assertEqual(facts['settings']['shared'][0]['line'], 2)
+
+    def test_menu_font_limits_take_flags_from_the_registration(self):
+        helper = self.root / 'src/PC/ui_mp/ui_cod2x_menu.c'
+        helper.parent.mkdir(parents=True)
+        helper.write_text("""
+const dvar_t *UI_Cod2xFontLimit(const char *name, float value) {
+    return Dvar_RegisterFloat(name, value, 0, 1, 0x1040);
+}
+""")
+        call = self.root / 'src/fixture.c'
+        call.write_text('void Init(void) { UI_Cod2xFontLimit("ui_bigFont", .4f); }')
+        site, = catalog.extract_source(self.root, 'cod2x')['settings']['ui_bigfont']
+        self.assertEqual((site['flags'], site['minimum']['value'], site['maximum']['value']), (0x1040, 0, 1))
+        self.assertAlmostEqual(site['default']['value'], 0.4)
+        helper.write_text('')
+        with self.assertRaisesRegex(catalog.CatalogError, 'unresolved font limit'):
+            catalog.extract_source(self.root, 'cod2x')
+
+    def test_sized_string_table_requires_its_own_element_count(self):
+        path = self.root / 'src/fixture.c'
+        source = """
+void Init(void) {
+    static const char *const fields[] = {"first", "second"};
+    for (unsigned i = 0; i < sizeof(fields) / sizeof(*fields); ++i)
+        Dvar_RegisterString(fields[i], "", 0);
+}
+"""
+        path.write_text(source)
+        self.assertEqual(set(catalog.extract_source(self.root, 'stock')['settings']), {'first', 'second'})
+        for invalid in [source.replace('*fields)', '*other)'), source.replace('sizeof(fields)', 'sizeof(other)'),
+                        source.replace('"second"', 'anotherName'), source.replace('fields[]', 'fields[3]')]:
+            path.write_text(invalid)
+            with self.assertRaisesRegex(catalog.CatalogError, 'unreviewed table registration'):
+                catalog.extract_source(self.root, 'stock')
 
     def test_constant_name_index_does_not_claim_the_rest_of_the_table(self):
         (self.root / 'src/fixture.c').write_text('static const char *names[] = {"present", "never_registered"}; void Init(void) { Dvar_RegisterBool(names[0], 0, 1); }')

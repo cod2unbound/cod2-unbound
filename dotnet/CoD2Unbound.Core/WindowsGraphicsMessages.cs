@@ -165,7 +165,7 @@ public static class WindowsGraphicsMessages
 
     /// <summary>The first summary line: launcher version, game version and Windows version.</summary>
     public static string SummaryVersions(string launcherVersion, GameEdition edition, string windows) =>
-        $"CoD2 Unbound {launcherVersion} · {(edition == GameEdition.Cod2x ? "CoD2x 1.4.6.8" : "Original 1.3")} · {windows}";
+        $"CoD2 Unbound {launcherVersion} · {(edition == GameEdition.Cod2x ? "CoD2x " + Cod2xFiles.Version : "Original 1.3")} · {windows}";
 
     /// <summary>The second summary line: how long after Launch the game stopped, and its exit code.</summary>
     public static string SummaryExit(TimeSpan elapsed, int code)

@@ -66,8 +66,13 @@ build_app() {
     else
         datagen_args=("-DCOD2_REGENERATE_TYPED_DATA=OFF" "-DCOD2_STABS_BINARY=" "-DCOD2_VALUES_BINARY=")
     fi
-    "$python" "$root/tools/catalog/catalog.py" check --source-root "$root" --catalog "$root/launcher/Resources/ConfigCatalog.json" --mode stock
-    "$python" "$root/tools/catalog/catalog.py" check --source-root "$root" --catalog "$root/launcher/Resources/ConfigCatalog.json" --mode cod2x
+    local catalog=ConfigCatalog.json preview=OFF
+    if [[ ${COD2_CODX_147:-0} == 1 ]]; then
+        catalog=ConfigCatalog147.json
+        preview=ON
+    fi
+    "$python" "$root/tools/catalog/catalog.py" check --source-root "$root" --catalog "$root/launcher/Resources/$catalog" --mode stock
+    "$python" "$root/tools/catalog/catalog.py" check --source-root "$root" --catalog "$root/launcher/Resources/$catalog" --mode cod2x
     "$root/scripts/build-sdl.sh" "$build/deps"
     "$root/scripts/build-vkd3d.sh" "$build/vkd3d"
     "$root/scripts/build-d3d9metal.sh" "$build/d3d9metal"
@@ -83,13 +88,13 @@ build_app() {
         "-DZLIB_LIBRARY=$sdk/usr/lib/libz.tbd" "-DZLIB_INCLUDE_DIR=$sdk/usr/include"
         "-DCOD2_CURL_LIBRARY=$sdk/usr/lib/libcurl.tbd" "-DCOD2_VKD3D_PREFIX=$build/vkd3d/install"
         "${datagen_args[@]}" "-DPython3_EXECUTABLE=$python")
-    run_build cmake -S "$root" -B "$build/client" -DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1 \
+    run_build cmake -S "$root" -B "$build/client" -DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1 "-DCOD2_CODX_147=$preview" \
         "${configure[@]}" "-DCOD2_TYPED_DATA_DIR=$build/typed"
     run_build cmake -S "$root" -B "$build/client-stock" -DCOD2_FEATURE_CFLAGS= \
         "${configure[@]}" "-DCOD2_TYPED_DATA_DIR=$build/typed-stock"
     # The same two engines once more, drawing with Metal (libd3d9metal) instead of OpenGL.
     local metal=(-DCOD2_MAC_D3D9=ON "-DCOD2_D3D9METAL_DIR=$build/d3d9metal/install")
-    run_build cmake -S "$root" -B "$build/client-metal" -DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1 \
+    run_build cmake -S "$root" -B "$build/client-metal" -DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1 "-DCOD2_CODX_147=$preview" \
         "${configure[@]}" "${metal[@]}" "-DCOD2_TYPED_DATA_DIR=$build/typed-metal"
     run_build cmake -S "$root" -B "$build/client-stock-metal" -DCOD2_FEATURE_CFLAGS= \
         "${configure[@]}" "${metal[@]}" "-DCOD2_TYPED_DATA_DIR=$build/typed-stock-metal"

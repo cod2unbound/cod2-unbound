@@ -16,7 +16,7 @@ mkdir -p "$output"
 
 exec docker run --rm --init -i --pull=never --platform linux/amd64 \
     --label cod2.windows.check=matrix \
-    -e COD2_PRODUCT_VERSION \
+    -e COD2_CODX_147 -e COD2_PRODUCT_VERSION \
     -v "$root:/src:ro" -v "$output:/out" \
     "${COD2_WINDOWS_IMAGE:-cod2-build-win}" bash -s -- "${COD2_WINDOWS_JOBS:-3}" "${1:-}" <<'BASH'
 set -euo pipefail
@@ -69,6 +69,11 @@ build() {
     fi
     if [[ $edition == cod2x ]]; then
         features=-DCOD2_CODX=1
+        if [[ $arch == 64 && ${COD2_CODX_147:-0} == 1 ]]; then
+            deps+=(-DCOD2_CODX_147=ON)
+        else
+            deps+=(-DCOD2_CODX_147=OFF)
+        fi
     fi
     if [[ $renderer != dedicated || $edition == cod2x ]]; then
         deps+=("-DCOD2_CURL_DIR=/out/deps/curl$arch")

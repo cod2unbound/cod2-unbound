@@ -103,6 +103,10 @@ def check_icons(database, out):
     if any(Path(row['file']).resolve() == ROOT / spectator for row in database):
         compile_object(database, spectator, ROOT / spectator, out / 'controls.o')
         objects.append('controls.o')
+    if '-DCOD2_CODX_147=1' in cmd:
+        data = 'src/PC/client_mp/cl_cod2x_data147.c'
+        compile_object(database, data, ROOT / data, out / 'data.o')
+        objects.append('data.o')
     link(cmd, out, 'icons.js', *objects)
     subprocess.run(['node', 'icons.js'], cwd=out, check=True)
 

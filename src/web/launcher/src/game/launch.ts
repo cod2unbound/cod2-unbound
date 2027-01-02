@@ -4,6 +4,8 @@ import type { gameFiles } from "./files.ts"
 import type { SavedServer } from "./hosting.ts"
 import type { Edition } from "./edition.ts"
 
+declare const COD2_CODX_147: boolean
+
 type Join = Awaited<ReturnType<ServerPasswords["takeJoin"]>>
 type Launch = NonNullable<ReturnType<typeof GameLaunch.prepare>> & {
   answered?: ((state: number, refused: boolean) => void) | null
@@ -70,7 +72,7 @@ async function prepareSavedServer(page: LaunchPage, scope: string, id: string) {
   }
   const home = page.profile.home
   const menus = home && (await page.GameEdition?.ownMenus(home))
-  hosted.mount(page.FS, menus ? [menus] : [])
+  hosted.mount(page.FS, menus ? (COD2_CODX_147 ? (Cod2Fs.cod2xFiles.menuPaths ?? []) : [menus]) : [])
   hosted.into(page.GAME_ARGS)
   hosted.stuck = () => page.serverStuck()
   page.cod2HostedServer = hosted

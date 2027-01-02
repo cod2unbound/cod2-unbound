@@ -13,6 +13,8 @@ import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const check = process.argv.includes("--check")
+const preview = process.env.COD2_CODX_147 === "1"
+const screens = preview ? "dist147" : "dist"
 const vite = join(root, "node_modules", "vite", "bin", "vite.js")
 
 execFileSync(process.execPath, [join(root, "scripts", "tokens.mjs"), "--check"], {
@@ -67,6 +69,7 @@ execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", 
 process.chdir(root)
 async function gameScript(entry, name) {
   const game = await build({
+    define: { COD2_CODX_147: JSON.stringify(preview) },
     root,
     configFile: false,
     publicDir: false,
@@ -90,9 +93,14 @@ const shared = await gameScript("start", "GameStart")
 const brand = await gameScript("brand", "GameBrand")
 const edition = await gameScript("edition", "GameEdition")
 
+let previewStart
 function generated(name, content) {
+  if (preview && name === "game_start.js") {
+    previewStart = content
+    return
+  }
   const target = join(root, "..", name)
-  if (check) {
+  if (check || preview) {
     if (readFileSync(target, "utf8") !== content) {
       throw new Error(name + " is stale. Run: node scripts/build.mjs")
     }
@@ -130,21 +138,24 @@ generated(
 // The controls use the same Tailwind scale and theme as the loading card.
 generated("launcher.css", sheet.source)
 
-const out = check ? mkdtempSync(join(tmpdir(), "cod2-launcher-")) : join(root, "dist")
+const out = check ? mkdtempSync(join(tmpdir(), "cod2-launcher-")) : join(root, screens)
 try {
   execFileSync(process.execPath, [vite, "build", "--logLevel", "error"], {
     stdio: "inherit",
     cwd: root,
     env: { ...process.env, LAUNCHER_OUT_DIR: out, NODE_ENV: "production" },
   })
+  if (preview) {
+    writeFileSync(join(out, "game_start.js"), previewStart)
+  }
   if (check) {
     const want = files(out),
-      have = files(join(root, "dist"))
+      have = files(join(root, screens))
     const differ = [...new Set([...want, ...have])].filter(
       (name) =>
         !want.includes(name) ||
         !have.includes(name) ||
-        !readFileSync(join(out, name)).equals(readFileSync(join(root, "dist", name)))
+        !readFileSync(join(out, name)).equals(readFileSync(join(root, screens, name)))
     )
     if (differ.length) {
       process.stderr.write(

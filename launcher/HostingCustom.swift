@@ -200,6 +200,9 @@ enum HostingCustom {
     }
     /// The game's own archives, which a server already has and never sends.
     static func isStockArchive(_ name: String) -> Bool {
+#if COD2_CODX_147
+        if CoD2xFiles.menus.pins.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { return true }
+#endif
         let lower = name.lowercased()
         return lower.range(of: #"^(iw_\d\d|localized_[a-z]+_iw\d\d)\.iwd$"#, options: .regularExpression) != nil
     }

@@ -1,4 +1,5 @@
 /* Wiring: one settings record, one server list and one setup for the page, created once from the page's globals. */
+import { offerTranslations } from "@/lib/translations"
 import { isConfigsHash } from "@/lib/configs-door"
 import { attention, gameFilesHere } from "@/lib/attention.ts"
 import type { Attention } from "@/lib/attention.ts"
@@ -189,12 +190,16 @@ export function createLauncher() {
       const how = address === null ? null : jump?.address === address ? jump.how : servers.joinSource(address)
       jump = null
       choices.launch(address, options, folder, relay, password, recording, {
-        started: () =>
-          recordStart(usage, {
+        started: () => {
+          if (COD2_CODX_147 && (paired ? folder === "cod2x" : extended)) {
+            void offerTranslations().catch(() => undefined)
+          }
+          return recordStart(usage, {
             extended: paired ? folder === "cod2x" : extended,
             preferences: options,
             join: how && { how, extended: servers.list.servers.get(address ?? "")?.extended ?? null },
-          }),
+          })
+        },
         failed: (reason) => {
           servers.notify(reason)
           void look()
@@ -223,6 +228,9 @@ export function createLauncher() {
       )
       const reach = hosting.running()?.reach === "listed" ? "the internet" : "people with the address"
       usage.record("hosting started", { reach, game: game.name })
+      if (COD2_CODX_147 && game.extended) {
+        void offerTranslations().catch(() => undefined)
+      }
       recordStart(usage, { extended: game.extended, preferences: settings.preferences, join: null })
     },
   })

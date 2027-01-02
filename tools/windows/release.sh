@@ -85,7 +85,7 @@ build=(docker run --rm --init --pull=never --platform linux/amd64
     --label cod2.windows.check=package ${network[@]+"${network[@]}"}
     -v "$root:/src:ro" -v "$run:/out"
     ${handoff[@]+"${handoff[@]}"} ${signing[@]+"${signing[@]}"}
-    -e COD2_WINDOWS_COMPANY -e COD2_WINDOWS_JOBS -e COD2_WINDOWS_COMMIT -e COD2_PRODUCT_VERSION
+    -e COD2_CODX_147 -e COD2_WINDOWS_COMPANY -e COD2_WINDOWS_JOBS -e COD2_WINDOWS_COMMIT -e COD2_PRODUCT_VERSION
     -e COD2_RELEASE_BUILD_USERS -e SOURCE_DATE_EPOCH -e COD2_SIGN_QUEUE=/out/sign-queue
     "$image" ${runner[@]+"${runner[@]}"} python3 -B /src/tools/windows/package/release.py "$mode")
 [[ $mode == production ]] || exec "${build[@]}"

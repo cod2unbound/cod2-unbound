@@ -686,6 +686,32 @@ static void test_damage(void)
     expect(copy, 8, DEMO_STOP_NOT_A_DEMO, 0);
     free(copy);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* The initial CoD2x data may span packets. Each has the number
+       of the first ordinary server packet that follows. */
+    for (int kind = 0; kind < 5; ++kind) {
+        memset(&made, 0, sizeof(made));
+        shown_count = 0;
+        command_number = 0;
+        game_state("mp_first", "120");
+        if (kind == 4)
+            quiet(2);
+        for (int packet = 0; packet < 2; ++packet) {
+            begin_message();
+            for (int i = 0; i <= packet; ++i) {
+                MSG_WriteByte(&message, SVC_COMMAND);
+                MSG_WriteLong(&message, kind == 1 ? 1 : 0);
+                MSG_WriteString(&message, kind == 2 ? "n" : "S 0 0 1 0 1 data");
+            }
+            end_message(&made);
+            message_number -= kind == 3 ? 2 : 1;
+        }
+        quiet(2);
+        expect(made.data, made.size, kind ? DEMO_STOP_DAMAGED : DEMO_STOP_CUT, kind ? -1 : STEP);
+        free(made.data);
+    }
+
+#endif
     /* Another version of the game, and a clock that goes back or leaps. */
     memset(&made, 0, sizeof(made));
     shown_count = 0;

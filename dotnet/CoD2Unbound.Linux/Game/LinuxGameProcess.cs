@@ -33,6 +33,9 @@ internal sealed class LinuxProcessSupervisor(IEnumerable<GameBinary> binaries, s
         {
             EnvironmentChanges = ImmutableDictionary<string, string?>.Empty.Add("COD2_CAPTURE_SERVER_CONSOLE", "1")
                 .Add(CrashReporting.ConsentVariable, null).Add(WindowsLaunchPlan.ServerJoinVariable, null)
+#if COD2_CODX_147
+                .WithTranslationConsent()
+#endif
                 .Add("COD2_UNBOUND_CONFIGURE_KEEP", null)
         };
     }

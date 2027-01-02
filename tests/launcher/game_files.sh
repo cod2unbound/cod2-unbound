@@ -5,7 +5,12 @@
 #   game_files.sh --data <game folder>   checks a real copy instead, read only, and prints the times.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/cod2-game-files.XXXXXX")
+# The disc reader refuses links. macOS can shorten /private/var back to /var.
+temporary=$(CDPATH='' cd -- "${TMPDIR:-/tmp}" && pwd -P)
+case $temporary in
+    /private/*) temporary=$root/output; mkdir -p "$temporary" ;;
+esac
+scratch=$(mktemp -d "$temporary/cod2-game-files.XXXXXX")
 trap 'chmod -R u+rw "$scratch"; rm -rf "$scratch"' EXIT INT TERM
 sdk=$(/usr/bin/xcrun --sdk macosx --show-sdk-path)
 clang="/usr/bin/xcrun clang -target arm64-apple-macos26 -isysroot $sdk -DCOD2_X64=1 -DCOD2_CODX=1"

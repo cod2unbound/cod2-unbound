@@ -7,7 +7,7 @@ namespace CoD2Unbound.Windows.Platform;
 
 internal sealed partial class WindowsLauncherSession
 {
-    internal const string IncludedVersions = "CoD2x 1.4.6.8 · Original 1.3";
+    internal const string IncludedVersions = "CoD2x " + Cod2xFiles.Version + " · Original 1.3";
 
     internal string Build => typeof(WindowsLauncherSession).Assembly.GetName().Version is { Revision: > 0 } number
         ? number.Revision.ToString(CultureInfo.InvariantCulture) : "";

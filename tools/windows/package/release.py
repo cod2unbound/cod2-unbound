@@ -189,6 +189,7 @@ def build_engine(edition, is_client, tree, work, version, company, jobs):
         "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
         "-DCOD2_WIN32_LEGACY=OFF", f"-DCOD2_WIN32_CLIENT={on_off}",
         f"-DCOD2_WIN32_D3D9={on_off}", f"-DCOD2_FEATURE_CFLAGS={features}",
+        *(["-DCOD2_CODX_147=ON"] if features and os.environ.get("COD2_CODX_147") == "1" else []),
         f"-DCOD2_GIT_HASH={os.environ['COD2_WINDOWS_COMMIT']}",
         f"-DCOD2_PRODUCT_VERSION={os.environ['COD2_PRODUCT_VERSION']}",
         f"-DCOD2_WINDOWS_COMPANY={company}",
@@ -233,7 +234,10 @@ def stage(tree, work, version, company, jobs, launcher=None):
         for is_client in (True, False):
             build_engine(edition, is_client, tree, work, version, company, jobs)
     if launcher is not None:
-        expected |= {stage_reader(work / "original-client", tree, version, company, name) for name in READERS}
+        for name in READERS:
+            preview = name == "demofacts.exe" and os.environ.get("COD2_CODX_147") == "1"
+            build = work / ("cod2x-client" if preview else "original-client")
+            expected.add(stage_reader(build, tree, version, company, name))
 
     (tree / "RELEASE_VERSION").write_text(f"{version}\n")
     for name in ("LICENSE", "NOTICE.md", "CREDITS.md"):

@@ -7,7 +7,11 @@ public enum Cod2xMenuAction { Check, Download, Copy, Remove }
 public sealed class Cod2xMenuSession(Cod2xStorage files, string game, bool offline, ReleaseDownload? source = null)
 {
     public const string Title = "CoD2x menus and icons";
+#if COD2_CODX_147
+    public const string Explanation = "Get menus, icons, fonts and translations from the CoD2x project (6.7 MB) or copy them from a Windows game folder with CoD2x.";
+#else
     public const string Explanation = "CoD2x’s own menus and icons, which can’t ship with the app: download them from the CoD2x project (2.6 MB) or copy them from a Windows game folder with CoD2x.";
+#endif
     public const string Copy = "Copy From Folder…";
     public const string Cancelled = "Download cancelled. You can try again whenever you’re ready.";
     private static readonly Lazy<ReleaseDownload> Remote = new(() => new(ReleaseDownload.CreateClient()));

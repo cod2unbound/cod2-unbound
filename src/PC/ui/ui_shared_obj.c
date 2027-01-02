@@ -1078,6 +1078,12 @@ qboolean MenuParse_itemDef(const char (*item)[4], int handle)
     if (!Item_Parse(handle, (const char (*)[4])itemDef))
         return 0;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (itemDef->dvar && !itemDef->type && !itemDef->typeData.data) {
+        Item_ValidateTypeData(itemDef, handle);
+        Item_InitDvarEditField(itemDef);
+    }
+#endif
     Item_InitControls((const char (*)[4])itemDef);
 
     ((itemDef_t *)itemBytes)->parent = (menuDef_t *)item;   /* was itemBytes + 0x29c (x86 offset) */
@@ -1221,7 +1227,14 @@ qboolean ItemParse_dvar(const char (*item)[4], int handle)
 
     itemDef = (itemDef_t *)item;
 #if COD2_RECONCILED
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* A style macro may supply the type after the variable. Leave
+       untyped text rows until the closing brace in that case. */
+    if (itemDef->type)
+        Item_ValidateTypeData(itemDef, handle);
+#else
     Item_ValidateTypeData(itemDef, handle);
+#endif
 #endif
     if (!PC_ReadTokenHandle(handle, &token)) {
         return 0;
@@ -1624,7 +1637,10 @@ qboolean ItemParse_type(const char (*item)[4], int handle)
     }
 #endif
     Item_ValidateTypeData(itemDef, handle);
-#if !COD2_RECONCILED
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (itemDef->dvar)
+        Item_InitDvarEditField(itemDef);
+#elif !COD2_RECONCILED
     Item_InitDvarEditField(itemDef);
 #endif
     return 1;

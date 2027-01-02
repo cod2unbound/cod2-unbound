@@ -21,7 +21,8 @@ const sha256 = data => createHash('sha256').update(data).digest('hex');
 const pack = entries => zipFile(Object.entries(entries).map(([name, data]) => ({name, data, modified: new Date()})));
 
 test('the pinned release is the desktop’s', () => {
-  const swift = readFileSync(new URL('launcher/Core.swift', repository), 'utf8');
+  const swift = readFileSync(new URL('launcher/Core.swift', repository), 'utf8')
+    .replace(/#if COD2_CODX_147\n[^#]*?#else\n/g, '');
   const pinned = name => new RegExp(`static let ${name} = "?([^"\\s]+)`).exec(swift)[1];
   assert.deepEqual(cod2xRelease, {version: pinned('version'), bytes: Number(pinned('releaseSize').replaceAll('_', '')), sha256: pinned('releaseSHA256')});
   assert.equal(cod2xArchiveSha256, pinned('archiveSHA256'));
@@ -172,4 +173,138 @@ test('the files are no server download, and an installation with its own is noti
   assert.deepEqual((await installedArchives(home)).map(({path}) => path).toSorted(), ['league/iw_CoD2x_01.iwd', 'main/z_map.iwd']);
   const {isIn} = env.Cod2Fs.cod2xFiles;
   assert.deepEqual([isIn([{path: 'main/IW_cod2x_01.iwd'}]), isIn([{path: 'main/iw_00.iwd'}, {path: 'mod/iw_CoD2x_01.iwd'}])], [true, false]);
+});
+
+test('revision 7 requires all the exact archives and removes only complete matches', async () => {
+  const members = await Promise.all(['one', 'second', 'third'].map(value => pack({[value]: new TextEncoder().encode(value)})));
+  const names = ['iw_CoD2x_01.iwd', 'iw_CoD2x_02.iwd', 'localized_CoD2x_01.iwd'];
+  const header = new Uint8Array(128);
+  header.set([77, 90]);
+  header[60] = 64;
+  header.set([80, 69], 64);
+  const localPins = members.map((file, i) => [names[i], file.byteLength, sha256(file)]);
+  const extra = readFileSync(new URL('src/web/menu-set147.js', repository), 'utf8');
+  for (const [name, size, hash] of [
+    ['iw_CoD2x_01.iwd', 11907, cod2xArchiveSha256],
+    ['iw_CoD2x_02.iwd', 576953, '6744682e5e2a03c9dc2c290c9650f4d03fe23966b6fc0c72acc39ba2ac19210c'],
+    ['localized_CoD2x_01.iwd', 2118222, 'df720c0d8c64cd0ecfd291703a8d332e3ef347c61b49c5b4bd5de387241400ff'],
+  ]) assert.ok(extra.includes("['" + name + "', " + size + ", '" + hash + "']"));
+  const fake = extra.replace(/const pins = \[[\s\S]*?\n  \];/, 'const pins = ' + JSON.stringify(localPins) + ';');
+  assert.notEqual(fake, extra);
+  const root = new PrivateFolder(''), locks = new Locks();
+  const navigator = {locks, storage: {getDirectory: async () => root}};
+  const fs = runInNewContext(source + '\n' + fake + '\nCod2Fs', {navigator, crypto, DOMException, Uint8Array, DataView});
+  const home = await fs.opfsHomeDir(true);
+  const api = fs.cod2xFiles;
+  await assert.rejects(api.keep(new Blob([header, members[0]])));
+  await assert.rejects(api.keep(new Blob([header, ...members, members[1]])));
+  const damaged = members[0].slice();
+  damaged[35] ^= 1;
+  await assert.rejects(api.keep(new Blob([header, damaged, ...members.slice(1)])));
+  assert.equal(await api.read(), null);
+  const dll = new Blob([header, members[2], members[0], members[1]]);
+  await locks.request('cod2-player-home', async () => {
+    await assert.rejects(api.keep(dll), /running in another tab/);
+    assert.equal(await api.remove(), false);
+  });
+  const kept = await home.getDirectoryHandle('cod2x', {create: true});
+  const first = await kept.getFileHandle(names[0], {create: true});
+  first.data = members[0];
+  fillDisk(true);
+  try { await assert.rejects(api.keep(dll), {name: 'QuotaExceededError'}); }
+  finally { fillDisk(false); }
+  assert.deepEqual([...kept.children.keys()], [names[0]]);
+  const canceled = new AbortController();
+  const open = kept.getFileHandle.bind(kept);
+  kept.getFileHandle = async (name, options) => {
+    const handle = await open(name, options);
+    if (options?.create && name === names[2]) canceled.abort();
+    return handle;
+  };
+  await assert.rejects(api.keep(dll, canceled.signal), {name: 'AbortError'});
+  assert.deepEqual([...kept.children.keys()], [names[0]]);
+  assert.equal(base64(first.data), base64(members[0]));
+  kept.getFileHandle = open;
+  await api.keep(dll);
+  await api.place(home, true);
+  assert.equal(await api.placed(home), 'main/' + names[0]);
+  assert.deepEqual(Array.from(api.menuPaths), names.map(name => 'main/' + name));
+  const main = await home.getDirectoryHandle('main');
+  for (const [i, name] of names.entries()) assert.equal(base64((await main.getFileHandle(name)).data), base64(members[i]));
+  await api.place(home, false);
+  for (const name of names) await assert.rejects(main.getFileHandle(name));
+  const other = await main.getFileHandle(names[1], {create: true});
+  other.data = new Uint8Array([0]);
+  await assert.rejects(api.place(home, true));
+  await assert.rejects(main.getFileHandle(names[0]));
+  assert.equal(await api.remove(), true);
+  assert.equal(await api.read(), null);
+  assert.equal((await main.getFileHandle(names[1])).data.length, 1);
+});
+
+test('translation sharing needs a saved choice, checks again before upload and remembers delivery', async () => {
+  const {offerTranslations, sharesTranslations, shareTranslations} = await import(new URL('src/web/launcher/src/lib/translations.ts', repository));
+  const {IwdDirectory} = await core('iwd-directory');
+  const storage = new Map(), requests = [], files = [
+    {path:'main/localized_english_iw00.iwd'},
+    {path:'main/localized_CoD2x_01.iwd'},
+    {path:'main/iw_01.iwd'},
+    {path:'mod/localized_english_map.iwd'},
+  ];
+  const sample = new TextEncoder().encode('test words');
+  const archive = await pack({'localizedstrings/a.str':sample, 'fonts/b':new Uint8Array([9]), 'fonts/../profile.cfg':sample, 'configs/profile.cfg':sample});
+  let revoke = false, fail = false, scans = 0;
+  const env = {
+    localStorage: {getItem:k => storage.get(k) ?? null, setItem:(k,v) => storage.set(k,v), removeItem:k => storage.delete(k)},
+    document: {body:{dataset:{}}},
+    Cod2Fs: {
+      getCacheMeta:async () => { scans++; return {files}; },
+      readCached:async file => {assert.equal(file,files[0]); return new Blob([archive]);},
+    },
+    fetch: async (url, init) => {
+      assert.equal(init.redirect,'error');
+      assert.equal(init.credentials,'omit');
+      assert.equal(init.mode,'cors');
+      if (url.endsWith('/upload')) {
+        requests.push('files');
+        const zip = await IwdDirectory.open(new Blob([init.body]));
+        assert.deepEqual(zip.names, ['localized_english_iw00.iwd/localizedstrings/a.str']);
+        assert.equal(await zip.text(zip.names[0]), 'test words');
+        return new Response(null,{status:fail ? 503 : 200});
+      }
+      requests.push('list');
+      const body = JSON.parse(init.body);
+      assert.equal(body.language,'english');
+      assert.match(body.hwid2,/^[a-f0-9]{32}$/);
+      assert.match(body.installId,/^[a-f0-9-]{36}$/);
+      assert.deepEqual(body.iwds,['localized_english_iw00.iwd']);
+      assert.deepEqual(body.files.map(f=>f.path),['localizedstrings/a.str','fonts/b']);
+      if (revoke) shareTranslations(false,env);
+      return Response.json({wanted:['unknown',body.files[0].key,body.files[0].key]});
+    },
+  };
+  assert.equal(sharesTranslations(env),false);
+  await offerTranslations(env);
+  storage.set('cod2x.translations','yes');
+  await offerTranslations(env);
+  assert.equal(scans,0);
+  assert.deepEqual(requests,[]);
+  shareTranslations(true,env);
+  assert.equal(sharesTranslations(env),true);
+  revoke=true;
+  await offerTranslations(env);
+  assert.deepEqual(requests,['list']);
+  assert.equal(sharesTranslations(env),false);
+  revoke=false;
+  shareTranslations(true,env);
+  fail=true;
+  await offerTranslations(env);
+  fail=false;
+  await offerTranslations(env);
+  await offerTranslations(env);
+  assert.deepEqual(requests,['list','list','files','list','files']);
+  shareTranslations(false,env);
+  await offerTranslations(env);
+  assert.equal(storage.size,0);
+  assert.equal(requests.length,5);
 });

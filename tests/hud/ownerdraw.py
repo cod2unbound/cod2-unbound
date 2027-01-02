@@ -122,8 +122,10 @@ dependencies += function(compass, 'CG_ApplyCompassPointerRadiusScale')
 flags = [flag for flag in flags if flag != '-DNDEBUG']
 sanitize = ['-UNDEBUG', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
             '-fno-omit-frame-pointer', '-ffunction-sections', '-fdata-sections']
+# The preview validates server material names against a per-map icon budget.
+extra = [str(ROOT / 'src/PC/client_mp/cl_cod2x_data147.c')] if '-DCOD2_CODX_147=1' in flags else []
 executable = output / 'ownerdraw'
-subprocess.run([*flags, *sanitize, '-I' + str(output), '-iquote', str(ROOT / 'src/PC/cgame_mp'), str(ROOT / 'tests/hud/ownerdraw.c'),
+subprocess.run([*flags, *sanitize, '-I' + str(output), '-iquote', str(ROOT / 'src/PC/cgame_mp'), str(ROOT / 'tests/hud/ownerdraw.c'), *extra,
                 '-Wl,-dead_strip', '-o', str(executable)], cwd=ROOT, check=True)
 environment = {**os.environ, 'UBSAN_OPTIONS': 'halt_on_error=1'}
 results, logs = [], []

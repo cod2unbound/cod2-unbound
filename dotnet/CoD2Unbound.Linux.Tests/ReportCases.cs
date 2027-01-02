@@ -24,7 +24,7 @@ internal static class ReportCases
         Check(report.Facts[ReportFact.App] == "0.7.0 for Linux" && report.Facts[ReportFact.Window] == "1280 × 720 windowed" &&
             report.Facts[ReportFact.System] == "Linux 6.8.1 · x64" &&
             report.Facts[ReportFact.Graphics].Contains("AMD Radeon RX 6800 XT", StringComparison.Ordinal) &&
-            report.Details.Contains("CoD2x 1.4.6.8 · Original 1.3", StringComparison.Ordinal), "Linux version and display details");
+            report.Details.Contains("CoD2x " + Cod2xFiles.Version + " · Original 1.3", StringComparison.Ordinal), "Linux version and display details");
 
         var draft = report.Draft with
         {
