@@ -31,3 +31,22 @@ test('saved touch positions stay on screen and Reset retains its original coordi
   assert.deepEqual([...touch.placement([-9,2,6],defaults)],[0,1,1.5]);
   assert.deepEqual([...touch.placement([.4,.8,-1],defaults)],[.4,.8,.8]);
 });
+
+test('defaults clear one another upright and sideways, including after saving the layout', () => {
+  const widths = {Move:116,Fire:76,Aim:48,Jump:55,Reload:63,Crouch:66,Prone:57,Frag:48,Smoke:63,Switch:63,Use:48};
+  for (const [w,h] of [[412,780],[440,796],[832,310],[915,412]]) {
+    const boxes = [];
+    for (const [name,width] of Object.entries(widths)) {
+      const original = touch.defaults[name];
+      const saved = touch.placement([...original],original);
+      const [x,y] = touch.screenPosition(name,saved,w,h);
+      if (w>h) assert.deepEqual([x,y],[original[0],original[1]]);
+      const height = name==='Move' || name==='Fire' ? width : 48;
+      for (const b of boxes)
+        assert(Math.abs(x-b.x)*w >= (width+b.width)/2 || Math.abs(y-b.y)*h >= (height+b.height)/2,
+          name+' overlaps '+b.name+' at '+w);
+      boxes.push({x,y,width,height,name});
+    }
+    assert.deepEqual([...touch.screenPosition('Smoke',[.23,.56,1.1],w,h)],[.23,.56,1.1]);
+  }
+});

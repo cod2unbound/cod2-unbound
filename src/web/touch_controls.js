@@ -24,6 +24,25 @@ const TouchControls = (() => {
     return [clamp(saved[0], 0, 1), clamp(saved[1], 0, 1), clamp(saved[2], .8, 1.5)];
   }
 
+  const defaults = {
+    Move:[.13,.65,1], Fire:[.93,.44,1], Aim:[.80,.42,1], Jump:[.80,.62,1],
+    Reload:[.93,.66,1], Crouch:[.75,.87,1], Prone:[.65,.87,1],
+    Frag:[.25,.87,1], Smoke:[.35,.87,1], Switch:[.45,.87,1], Use:[.55,.87,1]
+  };
+  const upright = {
+    Aim:[.64,.42], Fire:[.88,.44], Jump:[.64,.61], Reload:[.88,.63],
+    Frag:[.24,.80], Smoke:[.50,.80], Switch:[.76,.80],
+    Use:[.24,.91], Prone:[.50,.91], Crouch:[.76,.91]
+  };
+  // Older saves also contain every untouched default. Only adapt those
+  // centres, keeping the player's button sizes and any positions they moved.
+  function screenPosition(name, position, w, h) {
+    const [x,y,size] = position;
+    if (w < h && upright[name] && x === defaults[name][0] && y === defaults[name][1])
+      return [...upright[name], size];
+    return position;
+  }
+
   function install({scope, canvas, module, command, accepts, signal}) {
     const key = scope + 'touchLayout';
     const layer = document.createElement('div');
@@ -57,11 +76,6 @@ const TouchControls = (() => {
     const buttons = new Map(), fingers = new Map();
     let saved = {}, selected, editing = false, first = true, playing = false;
     try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* Use defaults. */ }
-    const defaults = {
-      Move:[.13,.65,1], Fire:[.93,.44,1], Aim:[.80,.42,1], Jump:[.80,.62,1],
-      Reload:[.93,.66,1], Crouch:[.75,.87,1], Prone:[.65,.87,1],
-      Frag:[.25,.87,1], Smoke:[.35,.87,1], Switch:[.45,.87,1], Use:[.55,.87,1]
-    };
     for (const [name, fallback] of Object.entries(defaults)) {
       const button = document.createElement('button');
       button.dataset.action = button.textContent = name;
@@ -71,7 +85,8 @@ const TouchControls = (() => {
     function layout() {
       if (layer.hidden) return;
       const {clientWidth:w, clientHeight:h} = layer;
-      for (const [name, {button, position:[x,y,size]}] of buttons) {
+      for (const [name, {button, position}] of buttons) {
+        const [x,y,size] = screenPosition(name, position, w, h);
         const diameter = name === 'Move' ? 116 : name === 'Fire' ? 76 : 48;
         const height = Math.max(44, diameter * size * Math.min(1, h / 340));
         button.style.height = height + 'px';
@@ -110,9 +125,11 @@ const TouchControls = (() => {
       const dx = event.clientX - f.x, dy = event.clientY - f.y;
       if (editing) {
         if (!f.button) return;
-        const pos = buttons.get(f.name).position;
-        pos[0] = clamp(pos[0] + dx/layer.clientWidth, 0, 1);
-        pos[1] = clamp(pos[1] + dy/layer.clientHeight, 0, 1);
+        const item = buttons.get(f.name);
+        const {clientWidth:w, clientHeight:h} = layer;
+        const [x,y] = screenPosition(f.name, item.position, w, h);
+        item.position[0] = clamp(x + dx/w, 0, 1);
+        item.position[1] = clamp(y + dy/h, 0, 1);
         layout();
       } else if (f.name === 'Move') {
         directions(f, stick(dx, dy, f.button.offsetWidth/2));
@@ -240,5 +257,5 @@ const TouchControls = (() => {
       layout();
     };
   }
-  return {install, press, stick, placement};
+  return {install, press, stick, placement, defaults, screenPosition};
 })();
