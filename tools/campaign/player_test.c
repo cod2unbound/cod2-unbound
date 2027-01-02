@@ -11,13 +11,26 @@ float SpUseScore(SpWorld *w, const SpBody *b, const SpPose *pose) { abort(); }
 int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point) { abort(); }
 void Com_Printf(const char *fmt, ...) {}
 
-static int ceiling, deck;
+static int ceiling, deck, obstacle;
 SpId SpTrace(SpWorld *world, trace_t *tr, const float *a, const float *b,
              const float *mins, const float *maxs, int mask)
 {
     SpEntity *lift = world->host->entities + 2;
     float floor = lift->pose.origin[2];
     *tr = (trace_t){.fraction = 1};
+    if (obstacle) {
+        assert(mask == 0x02810011 && mins[0] == -15 && maxs[0] == 15);
+        if (obstacle == 1 && b[0] > 1) {
+            tr->fraction = .5f;
+            return (SpId){0};
+        }
+        if (obstacle == 2 && b[0] > 1) return (SpId){0};
+        if (obstacle == 3 && b[2] < a[2]) {
+            tr->fraction = .25f;
+            tr->normal[2] = .5f;
+            return (SpId){0};
+        }
+    }
     if (deck && !world->host->entities[0].parent.generation && b[2] < deck) {
         tr->startsolid = tr->allsolid = a[2] < deck;
         tr->fraction = tr->allsolid ? 0 : (a[2]-deck)/(a[2]-b[2]);
@@ -86,6 +99,20 @@ int main(void)
         if (tick >= 50) assert(world.playerStance == 0);
     }
     assert(uses == 2);
+    float step[] = {3,0,15};
+    assert(world.pushPlayer && world.movement == &player);
+    for (obstacle = 1; obstacle <= 3; ++obstacle) {
+        assert(!world.pushPlayer(&player,step));
+        assert(player.ps.origin[0] == 0 && h.entities[0].pose.origin[0] == 0);
+    }
+    obstacle = 0;
+    h.state.grounded = 0;
+    assert(!world.pushPlayer(&player,step));
+    h.state.grounded = 1;
+    assert(world.pushPlayer(&player,step));
+    assert(player.ps.origin[0] == 3 && h.entities[0].pose.origin[0] == 3 && h.state.eye[0] == 3 && h.state.player.feet[0] == 3);
+    assert(player.support.slot == 2 && player.supportOrigin[2] == 15);
+    assert(world.pushPlayer(&player,(float[]){0,0,15}));
     player.input.buttons = 0x440;
     world.blockedButtons = SP_BLOCK_STAND | 0x40;
     for (int i = 0; i < 16; ++i) assert(SpAdvance(&h, SP_TICK_MS, Step, NULL, NULL));
@@ -155,6 +182,7 @@ int main(void)
     assert(SpLink(&h,rider->pose.id,path->pose.id));
     assert(SpAdvance(&h,SP_TICK_MS,RideStep,NULL,NULL));
     assert(rider->pose.origin[2] == 15);
+    assert(!world.pushPlayer(&player,step));
     assert(SpLink(&h,rider->pose.id,(SpId){0}));
     assert(SpAdvance(&h,SP_TICK_MS,Step,NULL,NULL));
     assert(h.state.grounded && fabsf(rider->pose.origin[2]-deck) < .125f);

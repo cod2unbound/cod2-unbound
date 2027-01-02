@@ -2,6 +2,7 @@
 #include "probe.h"
 #include "player.h"
 #include "collision.h"
+#include "nav.h"
 extern void Pmove(pmove_t *);
 extern int PM_GetEffectiveStance(playerState_t *);
 extern pmoveHandler_t pmoveHandlers[2];
@@ -49,11 +50,40 @@ static int Contents(const float *point, int skip, int mask)
 {
     return CM_PointContents(point, 0) & mask;
 }
+
+/* The script runs after Pmove. Keep the resolved hull, support and
+   view in sync without consuming a second command or firing triggers. */
+static int PushPlayer(SpPlayer *p, const float *to)
+{
+    SpWorld *w = p->scene;
+    SpHost *h = w->host;
+    SpEntity *e = h->entities;
+    playerState_t *ps = &p->ps;
+    if (e->parent.generation || !h->state.grounded || ps->groundEntityNum == 1023 ||
+        memcmp(e->pose.origin,ps->origin,sizeof(vec3_t))) return 0;
+    trace_t hit = {0};
+    SpTrace(w,&hit,ps->origin,to,ps->mins,ps->maxs,NAV_PLAYER_MASK);
+    if (hit.startsolid || hit.allsolid || hit.fraction < 1) return 0;
+    vec3_t down = {to[0],to[1],to[2]-1};
+    SpId support = SpTrace(w,&hit,to,down,ps->mins,ps->maxs,NAV_PLAYER_MASK);
+    if (hit.startsolid || hit.allsolid || hit.fraction >= 1 || hit.normal[2] < .7f) return 0;
+    p->support = support;
+    SpEntity *base = SpResolve(h,support);
+    if (base) memcpy(p->supportOrigin,base->pose.origin,sizeof(vec3_t));
+    memcpy(ps->origin,to,sizeof(vec3_t));
+    memcpy(e->pose.origin,to,sizeof(vec3_t));
+    memcpy(h->state.player.feet,to,sizeof(vec3_t));
+    SpPlayerEye(p,h->state.eye);
+    return 1;
+}
+
 void SpPlayerInit(SpPlayer *p, SpWorld *scene)
 {
     memset(p, 0, sizeof(*p));
     memset(&localState, 0, sizeof(localState));
     p->scene = scene;
+    scene->movement = p;
+    scene->pushPlayer = PushPlayer;
     SpPose *spawn = &scene->host->entities[0].pose;
     playerState_t *ps = &p->ps;
     memcpy(ps->origin, spawn->origin, sizeof(ps->origin));
@@ -168,7 +198,7 @@ int SpPlayerCommand(SpPlayer *p, int passenger)
     SpEntity *base = SpResolve(h, p->support);
     pmove_t pm = {0};
     pm.ps = ps;
-    pm.tracemask = 0x02810011;
+    pm.tracemask = NAV_PLAYER_MASK;
     if (seat) {
         LowerPassenger(p,seat,pm.tracemask);
         memcpy(ps->origin, pose->origin, sizeof(ps->origin));

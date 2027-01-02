@@ -243,6 +243,71 @@ static int Obstacle(void *context, const float *from, const float *to, int stanc
     return from[0] <= 40 && to[0] >= 30 && (from[2] < 24 || to[2] < 24);
 }
 
+struct SpPlayer { float *origin; };
+static int Push(struct SpPlayer *player, const float *to)
+{
+    memcpy(player->origin,to,3*sizeof(float));
+    return 1;
+}
+
+static void PushOrder(int order, int extra)
+{
+    SpHost h = {0};
+    SpRecord records[5] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,5,1));
+    for (int i = 0; i < 5; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    SpPair field = {"pushplayer",order ? "1" : "0"};
+    if (order >= 0) records[1] = (SpRecord){&field,1};
+    NavNode nodes[] = {{.count=1}, {.pos={120,0,0}}};
+    for (int i = 0; i < 2; ++i) {
+        nodes[i].id = h.entities[i+2].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    NavLink edge = {.to=1,.cost=120};
+    int wall = extra == 3 ? 3 : 0;
+    Nav nav = {.world=&w,.count=2,.nodes=nodes,.links=&edge,.trace=Trace,.context=&wall};
+    SpSquad squad;
+    assert(ActorInit(&squad,&nav,3,1,NULL));
+    squad.scripted = 1;
+    w.pushPlayer = Push;
+    float *pushed = h.entities[0].pose.origin;
+    struct SpPlayer player = {pushed};
+    w.movement = &player;
+    pushed[0] = 33;
+    assert(ActorAdd(&squad,h.entities[0].pose.id,NAV_ALLY,1));
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,0);
+    assert(a && ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    if (extra == 1 || extra == 2) {
+        assert(ActorAdd(&squad,h.entities[4].pose.id,NAV_ALLY,1));
+        h.entities[4].pose.origin[0] = extra == 1 ? 34 : 64;
+    }
+    assert(ActorTick(&squad));
+    if (order > 0 && !extra) {
+        assert(h.entities[1].pose.origin[0] == 6);
+        assert(pushed[0] >= 36 && pushed[0] < 36.1f && pushed[1] == 0);
+        /* An animation start beyond the last node may itself be
+           occupied. Never move the player while probing that mark. */
+        a->radius = 1;
+        a->anchor = 1;
+        h.entities[1].pose.origin[0] = 120;
+        pushed[0] = 153;
+        float mark[] = {138,0,0};
+        assert(ActorOrder(&squad,a,ACT_POSITION,-1,mark,(SpId){0}));
+        for (int i = 1; i <= 3; ++i) {
+            assert(ActorTick(&squad) && h.entities[1].pose.origin[0] == 120+6*i);
+            assert(pushed[0] >= 150+6*i && pushed[0] < 150.1f+6*i);
+        }
+        assert(ActorTick(&squad) && a->arrived);
+    } else {
+        assert(pushed[0] == 33 && pushed[1] == 0);
+        if (!extra) assert(h.entities[1].pose.origin[1] == 6);
+    }
+    SpEnd(&h);
+}
+
 static void OrderedPace(void)
 {
     SpHost h = {0};
@@ -1308,6 +1373,12 @@ static void FollowBranches(void)
 
 int main(void)
 {
+    PushOrder(-1,0);
+    PushOrder(0,0);
+    PushOrder(1,1); /* shared obstruction */
+    PushOrder(1,2); /* another body behind the player */
+    PushOrder(1,3); /* wall in front of the soldier */
+    PushOrder(1,0);
     FollowBranches();
     OrderedPace();
     BoardingMark();

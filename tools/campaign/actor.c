@@ -357,9 +357,50 @@ static int OutsideArea(SpSquad *s, SpSoldier *a, const float *p)
            NavDistance2(p,s->nav->nodes[a->goal].pos) > a->radius*a->radius;
 }
 
-static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
+static int CanPush(SpSquad *s, SpSoldier *a)
+{
+    SpWorld *w = s->nav->world;
+    const char *order = SpRead(w->records+a->agent.who.slot,"pushplayer");
+    return w->pushPlayer && order && !strcmp(order,"1");
+}
+
+/* Only a committed walking step can ask the player to give ground.
+   Route probes, sidesteps and animation samples must stay read-only. */
+static int MakeRoom(SpSquad *s, SpSoldier *a, const float *step)
+{
+    SpWorld *w = s->nav->world;
+    const float *p = Host(s)->entities[0].pose.origin;
+    float dx = p[0]-step[0], dy = p[1]-step[1];
+    float distance = sqrtf(dx*dx+dy*dy);
+    if (distance < 30-NAV_WALK_UNITS || distance >= 30) return 0;
+    /* Separate the two radii along the shortest vector, with a small
+       allowance for rounding at large map coordinates. */
+    float scale = (30.01f-distance)/distance;
+    dx *= scale;
+    dy *= scale;
+    float to[] = {p[0]+dx,p[1]+dy,p[2]};
+    /* The player trace includes brushes and vehicles. Walking bodies
+       live here. Check the entire sweep, including a glancing pass. */
+    for (unsigned i = 0; i < s->count; ++i) {
+        SpSoldier *b = s->soldiers+i;
+        if (b == a || !b->agent.who.slot || !BlocksWalk(s,b)) continue;
+        float idle[3];
+        const float *q = BodyOrigin(s,b,idle);
+        if (fabsf(p[2]-q[2]) >= 72) continue;
+        float x = q[0]-p[0], y = q[1]-p[1];
+        float f = fmaxf(0,fminf(1,(x*dx+y*dy)/(dx*dx+dy*dy)));
+        x -= f*dx;
+        y -= f*dy;
+        if (x*x+y*y < 30*30) return 0;
+    }
+    return w->pushPlayer(w->movement,to);
+}
+
+enum HullCheck { HULL_PROBE, HULL_APPROACH, HULL_STEP };
+static int CheckHull(SpSquad *s, SpSoldier *a, const float *p, int stance, enum HullCheck mode)
 {
     float *from = Pos(s, a);
+    int player = 0;
     if (OutsideArea(s,a,p) || !s->nav->trace || !NavSafeSegment(s->nav, from, p, a->agent.team) ||
         s->nav->trace(s->nav->context, from, p, stance | NAV_WALK))
         return 0;
@@ -376,10 +417,24 @@ static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
         float width = q == idle && a->order == ACT_POSITION &&
                       NavDistance2(p,a->position) <= NAV_WALK_UNITS*NAV_WALK_UNITS ? 29.5f : 30;
         if (fabsf(p[2]-q[2]) < 72 && x*x+y*y < width*width &&
-            NavDistance2(p, q) <= NavDistance2(from, q))
-            return 0;
+            NavDistance2(p, q) <= NavDistance2(from, q)) {
+            if (mode == HULL_PROBE || b->agent.who.slot || !CanPush(s,a)) return 0;
+            player = 1;
+        }
     }
-    return 1;
+    /* The final mark can be occupied by the player. Permit the
+       approach, then test each actual step before moving either body. */
+    return !player || mode == HULL_APPROACH || MakeRoom(s,a,p);
+}
+
+static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
+{
+    return CheckHull(s,a,p,stance,HULL_PROBE);
+}
+
+static int WalkClear(SpSquad *s, SpSoldier *a, const float *p)
+{
+    return a->noclip || CheckHull(s,a,p,a->stance,HULL_STEP);
 }
 
 static int Clear(SpSquad *s, SpSoldier *a, const float *p)
@@ -447,7 +502,7 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
         if (d > stride)
             for (int k = 0; k < 3; ++k) next[k] = p[k]+(to[k]-p[k])*(stride/d);
     }
-    if (!Clear(s, a, next)) {
+    if (!WalkClear(s, a, next)) {
         float dx = next[0]-p[0], dy = next[1]-p[1];
         if (dx == 0 && dy == 0)
             return 0;
@@ -499,7 +554,7 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
         if (d > 0) {
             float scale = fminf(1,(stride-NAV_WALK_UNITS)/d);
             for (int k = 0; k < 3; ++k) next[k] = p[k]+(to[k]-p[k])*scale;
-            if (!Clear(s,a,next)) memcpy(next,p,sizeof(next));
+            if (!WalkClear(s,a,next)) memcpy(next,p,sizeof(next));
         }
     }
     memcpy(p, next, sizeof(next));
@@ -777,8 +832,8 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     /* Take a short final approach from a waypoint or a new position.
        A brief opening halfway around a corner can close after one
        step and send the soldier back to the same waypoint forever. */
-    if (s->scripted && a->next < 0 && NavDistance2(Pos(s,a),to) < NAV_APPROACH*NAV_APPROACH && Clear(s,a,to) &&
-        Walk(s,a,to)) {
+    if (s->scripted && a->next < 0 && NavDistance2(Pos(s,a),to) < NAV_APPROACH*NAV_APPROACH &&
+        CheckHull(s,a,to,a->stance,HULL_APPROACH) && Walk(s,a,to)) {
         a->anchor = a->next = -1;
         return "approach-mark";
     }
