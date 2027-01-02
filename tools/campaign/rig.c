@@ -348,7 +348,7 @@ static int PropTag(const SpCastMember *a, const char *tag, vec3_t *out)
     extern DObjAnimMat *DObjGetRotTransArray(const DObj *);
     extern void ConvertQuatToMat(const DObjAnimMat *,vec3_t *);
     const char *kind = SpRead(level->world->records+a->id.slot,"classname");
-    if (!kind || strcmp(kind,"script_model")) return 0;
+    if (!kind || (strcmp(kind,"script_model") && strcmp(kind,"script_vehicle"))) return 0;
     Sample sample = {0};
     if (!SampleRig(&sample,a,a->motion.animation,-1)) return 0;
     unsigned name = SL_FindLowercaseString(tag);

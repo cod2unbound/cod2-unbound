@@ -46,7 +46,9 @@ void SpCaptureVehicles(SpBuffer *out)
     for (unsigned i = 0; i < f->riderCount; ++i) {
         unsigned slot = f->riderSlots[i];
         SpNumber(out,slot);
-        SpFields(out,f->riders[slot],riderFields,NULL);
+        const Rider *r = f->riders[slot];
+        SpFields(out,r,riderFields,NULL);
+        if (!slot && r->id.generation && r->turnFraction != 1) SpWords(out,&r->turnFraction,1);
     }
     SpNumber(out,f->gunCount);
     for (unsigned i = 0; i < f->gunCount; ++i) {

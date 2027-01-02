@@ -251,11 +251,8 @@ int SpArmsInput(SpPlayer *p)
     playerState_t *ps = &p->ps;
     inv->buttons = p->input.buttons;
     inv->use = p->input.use;
-    if (inv->frozen) {
-        p->input.forward = p->input.right = p->input.buttons = p->input.use = 0;
-        p->input.yaw = ps->viewangles[1];
-        p->input.pitch = ps->viewangles[0];
-    }
+    if (inv->frozen)
+        SpPlayerFreeze(p);
     if (inv->disabled)
         p->input.buttons &= 0x700;
     if (p->input.buttons & 0x4000) {

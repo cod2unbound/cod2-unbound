@@ -75,6 +75,28 @@ class VehicleCheckpoints(unittest.TestCase):
         }
         ''', 'e..e...', 1)
 
+    def test_passenger_turn_fraction(self):
+        rows = [dict(classname='script_origin', targetname='anchor', angles='0 350 0')]
+        self.resume(rows, b'''
+        main() {
+            anchor = getent("anchor","targetname");
+            level.player playerlinktodelta(anchor, undefined, .5);
+            level.player setplayerangles((0,15,0));
+            wait .1;
+            anchor.angles = (0,10,0);
+            wait .1;
+            if (distance(anglestoforward(level.player.angles),anglestoforward((0,25,0))) > .001)
+                wrong_turn();
+            level.player unlink();
+            level.player playerlinktodelta(anchor);
+            anchor.angles = (0,45,0);
+            wait .1;
+            if (distance(anglestoforward(level.player.angles),anglestoforward((0,25,0))) > .001)
+                unexpected_turn();
+            changelevel("next",false);
+        }
+        ''', '.'*10, 1)
+
     def test_linked_player_input_survives_a_checkpoint(self):
         rows = [dict(classname='script_origin', targetname='anchor', origin='0 0 32')]
         self.resume(rows, b'''

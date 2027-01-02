@@ -13,6 +13,15 @@ take a free mount. A crew member reserves the gun during the approach.
 An order to leave, injury or death releases it. A rider on a moving deck
 can be a passenger without controlling the vehicle.
 
+When controls freeze on a ride, the view keeps the last script or
+vehicle turn. El Daba uses the seat from the moving truck animation
+for both the starting direction and the seat position. A missing
+animation track falls back to the model attachment. For
+`playerlinktodelta`, the optional third argument sets the share of
+each yaw change that reaches the passenger. Omit it to keep the view
+steady within the seat limits. The turn calculation does not yet
+include the pitch and roll of the parent.
+
 Build the probes as described in [the campaign instructions](README.md).
 With `BUILD` set to the probe build directory and `GAME` to the local game
 directory containing `main`, run the following checks from the project root.

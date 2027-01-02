@@ -130,7 +130,20 @@ int main(void)
     assert(player.previous.buttons == 0x1001 && fabsf(player.ps.viewangles[1]-55) < .01f);
     assert(!player.previous.forwardmove && !player.previous.rightmove);
     assert(rider->pose.origin[0] == 40 && rider->pose.origin[2] == 15);
-    player.input.forward = player.input.right = player.input.buttons = 0;
+    /* The script turns the passenger after movement. A frozen command
+       must preserve that turn and ignore the old mouse direction. */
+    rider->pose.angles[0] = 8;
+    rider->pose.angles[1] = 138;
+    player.input.use = 1;
+    SpPlayerFreeze(&player);
+    assert(!player.input.buttons && !player.input.use && !player.input.forward && !player.input.right);
+    assert(SpAdvance(&h,SP_TICK_MS,RideStep,NULL,NULL));
+    assert(fabsf(player.ps.viewangles[1]-138) < .01f && fabsf(player.ps.viewangles[0]-8) < .01f);
+    /* A second frozen command sees the rotation added by the vehicle. */
+    rider->pose.angles[1] += 22;
+    SpPlayerFreeze(&player);
+    assert(SpAdvance(&h,SP_TICK_MS,RideStep,NULL,NULL));
+    assert(fabsf(player.ps.viewangles[1]-160) < .02f);
     world.blockedButtons = 0;
     assert(SpLink(&h,rider->pose.id,(SpId){0}));
     assert(SpAdvance(&h,SP_TICK_MS,Step,NULL,NULL));

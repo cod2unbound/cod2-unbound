@@ -7,6 +7,7 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 20 && stance) return from[0] < 52 && to[1] != 0;
     if (wall == 19 && stance) return to[0] > 0 || (to[1] > 0 && to[1] < 7);
     if (wall == 17 && stance) return to[0] > 12 && to[0] <= 40;
     if (wall == 18 && stance) return to[0] > 12 && to[0] < 40;
@@ -788,6 +789,20 @@ static void CrowdedCorner(void)
         assert(NavDistance2(walker,waiting) >= 30*30);
     }
     assert(a->arrived && NavDistance2(walker,nodes[3].pos) < .01f);
+    /* The passage widens at the landing. The walker's next step is
+       free of the jamb even though a sweep to the middle of the
+       follower's hull clips it. The follower has room to step aside. */
+    wall = 20;
+    memcpy(waiting,(float[3]){60,16,0},sizeof(nodes[0].pos));
+    memcpy(walker,(float[3]){32,0,0},sizeof(nodes[0].pos));
+    a->anchor = 0;
+    assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
+    a->next = 1;
+    for (int i = 0; i < 80 && !a->arrived; ++i) {
+        assert(ActorTick(&squad) && b->arrived);
+        assert(NavDistance2(walker,waiting) >= 30*30);
+    }
+    assert(a->arrived && waiting[1] >= 30);
     /* A precise position order may end on a follower whose own
        anchor is elsewhere. Only the last few steps remain. */
     wall = 0;
@@ -1155,8 +1170,145 @@ static void TeamContacts(void)
     SpEnd(&h);
 }
 
+/* Two branches at the same position belong to different squadmates.
+   One target slot on the parent cannot describe both successors. */
+static void FollowBranches(void)
+{
+    SpHost h = {0};
+    SpWorld w;
+    SpPair head[] = {{"targetname","head"},{"target","fork"}};
+    SpPair branch[] = {{"targetname","fork"},{"target","last"}};
+    SpPair other[] = {{"targetname","fork"}};
+    SpPair last[] = {{"targetname","last"}};
+    SpRecord records[8] = {[3]={head,2},[4]={branch,2},[5]={other,1},[6]={last,1}};
+    assert(SpBegin(&h,8,1));
+    for (int i = 0; i < 7; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {
+        {.pos={0,0,0},.count=2},
+        {.pos={96,48,0},.first=2,.count=2,.cover=1},
+        {.pos={96,-48,0},.first=4,.count=2,.cover=1},
+        {.pos={192,0,0},.first=6,.count=2}
+    };
+    NavLink links[] = {{1,108},{2,108},{0,108},{3,108},{0,108},{3,108},{1,108},{2,108}};
+    int wall = 0;
+    Nav g = {.world=&w,.count=4,.nodes=nodes,.links=links,.edges=8,.trace=Trace,.context=&wall};
+    for (int i = 0; i < 4; ++i) {
+        nodes[i].id = h.entities[i+3].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = nodes[i].cover ? NAV_CROUCH : NAV_ANY;
+    }
+    SpSquad s;
+    assert(ActorInit(&s,&g,3,7,NULL));
+    s.scripted = 1;
+    SpSoldier *player = ActorAdd(&s,h.entities[0].pose.id,NAV_ALLY,1);
+    SpSoldier *a = ActorAdd(&s,h.entities[1].pose.id,NAV_ALLY,0);
+    SpSoldier *b = ActorAdd(&s,h.entities[2].pose.id,NAV_ALLY,0);
+    assert(player && a && b);
+    player->friendlyChain = nodes[0].id;
+    for (int i = 0; i < 3; ++i)
+        memcpy(h.entities[i].pose.origin,nodes[i ? i : 3].pos,sizeof(nodes[0].pos));
+    assert(ActorOrder(&s,a,ACT_FOLLOW,-1,NULL,player->agent.who));
+    assert(ActorOrder(&s,b,ACT_FOLLOW,-1,NULL,player->agent.who));
+    assert(ActorTick(&s));
+    assert(a->cover == 1 && b->cover == 2);
+    assert(a->arrived && b->arrived && a->stance == NAV_CROUCH && b->stance == NAV_CROUCH);
+    /* A radius permits an early goal event. It can leave the soldier
+       a full body width away from the assigned cover. */
+    nodes[1].type = "Cover Left";
+    nodes[1].stance = NAV_CROUCH|NAV_STAND;
+    w.bodies[4].radius = 32;
+    h.entities[1].pose.origin[0] -= 29;
+    unsigned before = h.pending;
+    for (int i = 0; i < 10; ++i) assert(ActorTick(&s));
+    assert(!NavDistance2(h.entities[1].pose.origin,nodes[1].pos));
+    assert(h.pending == before && a->arrived);
+    assert(a->stance == NAV_CROUCH);
+    w.bodies[4].radius = 0;
+    /* Crossing onto an isolated waypoint during a clear last approach
+       must not send the follower back to the leader every other tick. */
+    g.groundMarks = 1;
+    nodes[3].count = 0;
+    h.entities[1].pose.origin[0] = 171;
+    h.entities[1].pose.origin[1] = 16;
+    h.state.tick = 9;
+    assert(NavNearest(&g,h.entities[1].pose.origin,a->agent) == 3);
+    assert(ActorTick(&s) && a->cover == 1);
+    nodes[3].count = 2;
+    g.groundMarks = 0;
+    memcpy(h.entities[1].pose.origin,nodes[1].pos,sizeof(nodes[1].pos));
+    /* Names can also select a branch from the middle. Re-evaluating
+       from a sibling must preserve both claims. */
+    player->friendlyChain = nodes[2].id;
+    assert(ActorTick(&s) && a->cover == 1 && b->cover == 2);
+    SpPair limits[] = {{"followmin","0"},{"followmax","0"}};
+    records[1] = (SpRecord){limits,2};
+    assert(ActorTick(&s));
+    assert(a->friendlyChain.generation == nodes[3].id.generation);
+    assert(a->cover == -1 && b->cover == 2 && !nodes[1].owner.generation);
+    limits[0].value = "1";
+    assert(ActorTick(&s) && !a->friendlyChain.generation);
+    records[1] = (SpRecord){0};
+    memcpy(h.entities[1].pose.origin,nodes[0].pos,sizeof(nodes[0].pos));
+    nodes[1].disabled = 1;
+    assert(ActorTick(&s) && a->friendlyChain.generation == nodes[0].id.generation);
+    nodes[1].disabled = 0;
+    assert(ActorOrder(&s,a,ACT_HOLD,-1,NULL,(SpId){0}) && !a->friendlyChain.generation);
+    player->friendlyChain = (SpId){0};
+    assert(ActorTick(&s));
+    assert(a->cover == -1 && b->cover == -1 && !b->friendlyChain.generation);
+    assert(!nodes[2].owner.generation);
+    /* A small formation mark coincides with a junction on another
+       soldier's scripted route. Leave both ends free until he passes. */
+    player->friendlyChain = nodes[0].id;
+    assert(ActorOrder(&s,a,ACT_NODE,3,NULL,(SpId){0}));
+    a->anchor = 0;
+    a->next = 2;
+    assert(CallsFollowPoint(&s,b,player) == 2);
+    s.goalListener = AreaListener;
+    assert(CallsFollowPoint(&s,b,player) == 2);
+    memcpy(h.entities[1].pose.origin,nodes[2].pos,sizeof(nodes[2].pos));
+    assert(CallsFollowPoint(&s,b,player) == 1);
+    a->anchor = 2;
+    a->next = 3;
+    assert(CallsFollowPoint(&s,b,player) == 1);
+    a->arrived = 1;
+    assert(CallsFollowPoint(&s,b,player) == 2);
+    assert(ActorOrder(&s,a,ACT_HOLD,-1,NULL,(SpId){0}));
+    /* One follower reaches the perimeter halfway along a link. The
+       next follower needs to get past on that same walking link. */
+    s.goalListener = NULL;
+    memcpy(h.entities[1].pose.origin,nodes[1].pos,sizeof(nodes[1].pos));
+    memcpy(h.entities[2].pose.origin,nodes[2].pos,sizeof(nodes[2].pos));
+    assert(ActorOrder(&s,a,ACT_FOLLOW,-1,NULL,player->agent.who));
+    assert(ActorTick(&s) && a->cover == 1 && b->cover == 2);
+    w.bodies[4].radius = 64;
+    memcpy(h.entities[1].pose.origin,(float[3]){60,30,0},sizeof(nodes[0].pos));
+    memcpy(h.entities[2].pose.origin,(float[3]){30,15,0},sizeof(nodes[0].pos));
+    a->anchor = b->anchor = 0;
+    a->next = b->next = 1;
+    b->arrived = 0;
+    b->radius = 512;
+    assert(ActorTick(&s) && a->arrived && a->cover == 1);
+    /* Yield sideways instead of taking the direct step to cover. */
+    assert(h.entities[1].pose.origin[0] < 60 && h.entities[1].pose.origin[1] > 30);
+    assert(ActorOrder(&s,a,ACT_HOLD,-1,NULL,(SpId){0}));
+    /* A loop and an excluded head cannot become a formation. */
+    player->friendlyChain = nodes[0].id;
+    w.bodies[6].target = nodes[0].id;
+    s.chain = NULL;
+    assert(ActorTick(&s) && !b->friendlyChain.generation);
+    w.bodies[6].target = (SpId){0};
+    nodes[0].flags = 2;
+    s.chain = NULL;
+    assert(ActorTick(&s) && !b->friendlyChain.generation);
+    SpEnd(&h);
+}
+
+
 int main(void)
 {
+    FollowBranches();
     OrderedPace();
     BoardingMark();
     FollowAcrossGap();

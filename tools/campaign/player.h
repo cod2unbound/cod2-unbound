@@ -15,6 +15,7 @@ typedef struct {
 } SpPlayer;
 extern const SpField spPlayerFields[];
 void SpPlayerInit(SpPlayer *, SpWorld *);
+void SpPlayerFreeze(SpPlayer *);
 int SpPlayerStep(SpPlayer *);
 int SpPlayerCommand(SpPlayer *, int passenger);
 int SpPlayerProne(const SpPlayer *);

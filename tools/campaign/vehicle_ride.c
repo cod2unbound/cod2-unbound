@@ -188,6 +188,22 @@ static int BrushJoint(Fleet *f, const Rider *r, const SpEntity *base, float out[
     return 1;
 }
 
+/* A driving animation can turn a side bench into a forward-facing
+   seat. Keep the bind position for clips without a seat track. */
+static void SeatPoint(Fleet *f, const Rider *r, const SpPose *base, float origin[3])
+{
+    const float *point = r->local;
+    float joint[4][3];
+    if (!r->id.slot && *r->tag && f->mission && f->mission->propTag &&
+        f->mission->actors && PassengerSeat(f)) {
+        const SpCastMember *a = f->mission->actors[r->parent.slot];
+        if (a && a->id.generation == r->parent.generation && a->body && a->motion.animation &&
+            f->mission->propTag(a,r->tag,joint))
+            point = joint[3];
+    }
+    LocalPoint(base,point,origin);
+}
+
 int Ride(Fleet *f, SpId who, SpId base, const char *tag, int snap, int absolute)
 {
     SpHost *h = f->world->host;
@@ -204,7 +220,7 @@ int Ride(Fleet *f, SpId who, SpId base, const char *tag, int snap, int absolute)
         f->riderSlots[f->riderCount++] = who.slot;
     }
     if (!SpLink(h,who,base)) return 0;
-    *r = (Rider){.id=who,.parent=base,.absolute=absolute,.yaw=parent->pose.angles[1]};
+    *r = (Rider){.id=who,.parent=base,.absolute=absolute,.yaw=parent->pose.angles[1],.turnFraction=1};
     if (tag) strcpy(r->tag,tag);
     float joint[4][3];
     if (BrushJoint(f,r,parent,joint)) {
@@ -225,7 +241,7 @@ int Ride(Fleet *f, SpId who, SpId base, const char *tag, int snap, int absolute)
         else for (int k = 0; k < 3; ++k)
             r->local[j] += rider->relative[k]*axes[j][k];
     }
-    LocalPoint(&parent->pose,r->local,rider->pose.origin);
+    SeatPoint(f,r,&parent->pose,rider->pose.origin);
     return SpLink(h,who,base);
 }
 
@@ -284,6 +300,14 @@ static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
     else {
         float limit = v && v->owner.generation == e->pose.id.generation ? 180 : 100;
         float offset = remainderf(a[1]-r->yaw,360);
+        if (r->turnFraction != 1) {
+            /* Blend the shortest yaw rotation with identity, then
+               measure the new look direction against the seat. */
+            float half = remainderf(yaw-r->yaw,360)*(float)(M_PI/360);
+            float t = r->turnFraction;
+            float turn = atan2f(t*sinf(half),1+t*(cosf(half)-1))*(float)(360/M_PI);
+            offset = remainderf(a[1]-yaw+turn,360);
+        }
         a[1] = yaw + fminf(limit,fmaxf(-limit,offset));
         a[0] = fminf(65,fmaxf(-65,remainderf(a[0],360)));
     }
@@ -367,7 +391,7 @@ void RidersStep(Fleet *f)
             seat.angles[0] += offset[1];
             seat.angles[2] += offset[2];
         }
-        LocalPoint(&seat,r->local,e->pose.origin);
+        SeatPoint(f,r,&seat,e->pose.origin);
         for (int j = 0; j < 3; ++j) {
             e->relative[j] = e->pose.origin[j]-base->pose.origin[j];
             if (r->id.slot) e->pose.angles[j] = seat.angles[j]+r->angle[j];
