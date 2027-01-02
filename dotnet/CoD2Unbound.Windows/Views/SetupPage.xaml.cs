@@ -44,10 +44,10 @@ public sealed partial class SetupPage : Page
         this.session = session;
         this.cancelDestination = cancelDestination;
         InitializeComponent();
-        Backdrop = new Grid { IsHitTestVisible = false, Children = { SceneArt, SceneEdge, Vignette } };
+        Backdrop = new Grid { IsHitTestVisible = false, Children = { Vignette } };
         AutomationProperties.SetAccessibilityView(Backdrop, AccessibilityView.Raw);
+        Grid.SetRowSpan(Backdrop, 2);
         SetupFrame.Children.Insert(0, Backdrop);
-        Backdrop.SizeChanged += (_, args) => PlaceScene(args.NewSize.Height);
         SetupBar.SizeChanged += (_, _) => Layout();
         SetupMark.Shadow = new ThemeShadow();
         SetupMark.Translation = new System.Numerics.Vector3(0, 0, 32);

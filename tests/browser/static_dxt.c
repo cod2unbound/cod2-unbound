@@ -53,19 +53,35 @@ EM_JS(int, Context, (), {
     gl.useProgram(program);
     gl.viewport(0,0,1,1);
     gl.calls = 0;
+    gl.compressed = 0;
     for (const name of ['compressedTexImage2D','compressedTexSubImage2D','texImage2D','texSubImage2D']) {
         const original = gl[name].bind(gl);
-        gl[name] = (...args) => { ++gl.calls; return original(...args); };
+        gl[name] = (...args) => {
+            ++gl.calls;
+            if (name.startsWith('compressed')) ++gl.compressed;
+            return original(...args);
+        };
     }
-    return !!gl.getExtension('WEBGL_compressed_texture_s3tc');
+    const extension = 'WEBGL_compressed_texture_s3tc';
+    const get = gl.getExtension.bind(gl);
+    gl.getExtension = name => {
+        if (name === extension) {
+            ++gl.queries;
+            if (!gl.allowS3TC) return null;
+        }
+        return get(name);
+    };
+    return !!get(extension);
 });
 
 EM_JS(int, CheckLevels, (int levels, int first, int backed), {
     const gl = GLctx;
     const location = gl.getUniformLocation(gl.getParameter(gl.CURRENT_PROGRAM),'mip');
     const pixels = new Uint8Array(4);
-    let ok = gl.calls === (backed ? 2 : 1) * levels;
+    let ok = gl.calls === (backed ? 2 : 1) * levels &&
+        gl.compressed === (gl.allowS3TC ? gl.calls : 0) && gl.queries === 1;
     gl.calls = 0;
+    gl.compressed = 0;
     for (let i=0;i<levels;i++) {
         gl.uniform1i(location,i);
         gl.drawArrays(gl.POINTS,0,1);
@@ -109,7 +125,13 @@ int main(void)
     const int formats[] = {D3DFMT_DXT1, D3DFMT_DXT3, D3DFMT_DXT5};
     int hardware = Context();
     for (int mode = hardware; mode >= 0; --mode) {
-        EM_ASM({ GLctx.cod2HasS3TC = !!$0; }, mode);
+        /* Let the first upload discover the capability. All following
+         * levels and images on this context should reuse that answer. */
+        EM_ASM({
+            delete GLctx.cod2HasS3TC;
+            GLctx.allowS3TC = !!$0;
+            GLctx.queries = 0;
+        }, mode);
         for (int i = 0; i < 3; ++i) {
             skip = 0;
             CheckChain(formats[i], 1);

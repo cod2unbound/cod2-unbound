@@ -29,6 +29,8 @@ internal static class FileDialogCases
             reply = LocalUri(folder) + "/";
             Check(await dialogs.PickFolderAsync("Choose a folder") == folder &&
                 calls[^1] is { Parent: "x11:123", Kind: LinuxDialogKind.Folder }, "local directory");
+            Check(!calls[^1].Writable && await dialogs.PickWritableFolderAsync("Save to") == folder &&
+                calls[^1] is { Kind: LinuxDialogKind.Folder, Writable: true }, "only the destination needs write access");
             reply = LocalUri(config).Replace("%2B", "+", StringComparison.Ordinal);
             Check(await dialogs.OpenFileAsync("Config", [".cfg"]) == config &&
                 calls[^1].Extensions.SequenceEqual([".cfg"]), "one decode, literal plus and case-insensitive extension");

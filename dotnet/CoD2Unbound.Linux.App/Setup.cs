@@ -26,6 +26,7 @@ internal sealed partial class Window
 
     void ResetSetupEditor()
     {
+        LeaveDiscs();
         ClearSetupDraft();
         installedProfile=null;
         setupProfiles=[];
@@ -252,6 +253,7 @@ internal sealed partial class Window
         var setup=app.Setup;
         var step=setup.Step;
         var data=setup.Data;
+        if(step!=SetupStep.Data && discPlan!=null)LeaveDiscs();
         if(step!=SetupStep.Data || app.SteamWatch is {} watch && !watch.IsCurrent(setup))StopSteamWatch();
         if(setupWizard is not null && (setupWizard!=setup || setupFolder!=data.Path))ResetSetupEditor();
         bool found=data.State==SetupDataState.Found;
@@ -261,7 +263,10 @@ internal sealed partial class Window
         var (category,title,summary,action)=step switch
         {
             SetupStep.Welcome=>("REPORTING FOR DUTY","Welcome to CoD2 Unbound","Play Call of Duty 2 multiplayer on Linux with your own copy of the game.","Get Started"),
-            SetupStep.Data=>("GAME DATA",found?"Game data found":"Find your game data","Choose your Call of Duty 2 folder. CoD2 Unbound uses your files where they are. Nothing is copied.", "Continue"),
+            SetupStep.Data when discPlan!=null=>("GAME DATA","Install from discs",discs.CanEject
+                ? "You can eject this disc now. Setup keeps a temporary copy until you install or cancel."
+                : "Choose your DVD or add your CDs one at a time. You can also use folders copied from the discs.", "Continue"),
+            SetupStep.Data=>("GAME DATA",found?"Game data found":"Find your game data","Choose an installed copy to use it where it is, or copy the game from your discs.", "Continue"),
             SetupStep.Key=>("MULTIPLAYER",setup.ReplacingKey?"Replace your CD key":"Your CD key",
                 enteringKey?"Enter the 20 characters that came with your game. Your key is saved when you finish setup.":
                     "Continue with this key or enter a different one.",enteringKey?"Use This Key":"Continue"),
@@ -292,8 +297,10 @@ internal sealed partial class Window
             gtk_widget_set_halign(mark, 3);
             body.Add(mark);
         }
-        body.AddRange([Center(category,"eyebrow"),Center(title,"title"),Center(summary,"body"),banner]);
-        if(step==SetupStep.Data)
+        setupDescription=Center(summary,"body");
+        body.AddRange([Center(category,"eyebrow"),Center(title,"title"),setupDescription,banner]);
+        if(step==SetupStep.Data && discPlan is {} plan)body.Add(DiscCard(setup,plan));
+        else if(step==SetupStep.Data)
         {
             var choices=app.Copies.Select(c=>c.DataPath).ToList();
             int selected=choices.IndexOf(data.Path);
@@ -365,7 +372,7 @@ internal sealed partial class Window
             switch(step)
             {
                 case SetupStep.Welcome: await setup.ContinueAsync(); break;
-                case SetupStep.Data: if(!await app.AcceptFolderAsync())Notice("Check the selected folder.");break;
+                case SetupStep.Data: if(discPlan==null && !await app.AcceptFolderAsync())Notice("Check the selected folder.");break;
                 case SetupStep.Key:
                     await PrepareSetupAsync(setup);
                     if(!await app.ReviewKeyAsync(keyInput==0?"":EnteredKey(keyInput)))
@@ -390,7 +397,7 @@ internal sealed partial class Window
                     break;
             }
         }
-        nint primary=Button(action,Advance,"primary",(step!=SetupStep.Data||found) && !reviewPending);
+        nint primary=Button(action,Advance,"primary",(step!=SetupStep.Data||found && discPlan==null) && !reviewPending);
         List<nint> controls=[];
         if(step==SetupStep.Key)
         {
@@ -421,11 +428,12 @@ internal sealed partial class Window
         }
         if(step!=SetupStep.Welcome)controls.Add(Button("Back",()=>{
             StopSteamWatch();
+            if(discPlan!=null){LeaveDiscs();return Task.CompletedTask;}
             if(step==SetupStep.Key)setup.KeepStoredKey();
             setup.Back();
             return Task.CompletedTask;
         }));
-        if(setup.CanCancel)controls.Add(Button("Cancel",()=>{StopSteamWatch();if(app.CancelReview())ResetSetupEditor();return Task.CompletedTask;},"quiet"));
+        if(setup.CanCancel && discPlan==null)controls.Add(Button("Cancel",()=>{StopSteamWatch();if(app.CancelReview())ResetSetupEditor();return Task.CompletedTask;},"quiet"));
         var progress = gtk_progress_bar_new();
         gtk_progress_bar_set_fraction(progress, (double)setup.StepNumber / setup.Steps.Count);
         gtk_widget_set_valign(progress, 3);
