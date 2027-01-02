@@ -2899,7 +2899,7 @@
       "missingGroups" : true,
       "unknownSchema" : true
     },
-    "revision" : "00533e257c2d2ee784f275624152f4bba594a58e",
+    "revision" : "2b73d01c0ae43dbd5e60bce234ee68fe1cfd6412",
     "schemaVersion" : 1,
     "settingCount" : 909,
     "settings" : [
@@ -5163,7 +5163,7 @@
       "spelling" : "command"
     }
   ],
-  "swiftRevision" : "635bacf745ab43fbc5ec6576e4ad0c714325c733",
+  "swiftRevision" : "9d96a4e74c80d3242eae41d2f8a316e1c9f600cd",
   "tokenizations" : [
     {
       "bytes" : "c2V0ICAgeCAvKi8gInRoaXMiAEE=",
