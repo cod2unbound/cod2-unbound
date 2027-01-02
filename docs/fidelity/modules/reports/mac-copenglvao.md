@@ -12,7 +12,7 @@ The key remains the existing UINT32 field. This audit does not establish that a 
 
 Triage and explicit-range constant checks ran. The owned Apple arm64 client object and the actual pending COpenGL provider object compile; the dedicated target builds. Five OFF configurations also match with actual line-macro expansion. No tests were added or changed, and no renderer path was exercised. System's exact `Optimize` and deque support changes are preserved as dependencies; their separate SDK ledger IDs were not reassigned or closed here.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-mac-arrays.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 16 verification
 

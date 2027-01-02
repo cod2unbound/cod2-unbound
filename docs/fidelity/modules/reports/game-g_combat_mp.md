@@ -74,8 +74,7 @@ checks fail on the baseline and pass after restoring byte 0x15. The success
 control validates field descriptors, defaults, parser callback, script-name
 roundtrips and means-of-death lookup. It passes before and after the correction.
 
-Machine-local evidence:
-`/Users/stix/Library/Application Support/CoD2-native-decomp/g-combat-20261103.noindex/`.
+The supporting records are private.
 Whole-body notes, baseline/fixed fixture logs, build/ABI results and the batch
 review/replay artifacts are retained there. Original-server evidence and the
 comparison oracle remain unchanged.

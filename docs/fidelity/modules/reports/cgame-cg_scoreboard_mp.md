@@ -12,7 +12,7 @@ Defined native adaptations remain: typed client-info access and invalid-index ch
 
 The team colors preserve incoming alpha, materials and border rectangles agree, and both scroll commands match their dvar-driven clamps. All four assigned client translation units compile with actual arm64 Release commands in stock and CoD2x configurations. The dedicated Release target builds. Ten legacy configurations report zero source mismatches; `git diff --check` passes. No new tests, replays or full CI were run. The corrections are compiled and reviewed, not exercised at runtime.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-interface.noindex/`.
+The supporting records are private.
 
 The parent rebuilt the final scoreboard translation unit in stock and CoD2x modes after the Windows-precedence correction. No new runtime fixture was added.
 

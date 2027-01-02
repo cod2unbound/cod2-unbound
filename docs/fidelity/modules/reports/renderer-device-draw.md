@@ -42,7 +42,7 @@ Those cases exercise color/depth/stencil/effective-state behavior, including rep
 
 The renderer owns a compatibility context with the ARB programs already required by the existing draw path. Each new scope consumes one server entry, and approximation also one client entry, without matrix-stack pushes. Active texture-view, screenshot, stretch and presentation/gamma stack scopes do not reenter indexed draw; selected texture upload/count methods do not recurse into it. GL guarantees at least sixteen entries. Arbitrarily exhausted external stacks or a foreign/core context are outside this bounded renderer contract; their limits were not newly measured. Existing GL errors are never cleared to mask a state failure.
 
-Source base is 7f327b9f4fcbecf41d95cd86aff4161afad961b1, the parent's private composition of reviewed renderer prerequisites and its existing fixture/import corrections. Only the draw-coherence delta is reviewable for integration; no prerequisite verdict changed. Private object/fixture logs, source hashes and guard evidence are under `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-draw-coherence.noindex/`.
+Source base is 7f327b9f4fcbecf41d95cd86aff4161afad961b1, the parent's private composition of reviewed renderer prerequisites and its existing fixture/import corrections. Only the draw-coherence delta is reviewable for integration; no prerequisite verdict changed. The object and fixture logs, source hashes and guard checks are private.
 
 ## Integrated batch 19 verification
 

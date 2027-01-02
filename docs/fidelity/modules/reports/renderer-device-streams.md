@@ -26,7 +26,7 @@ The dedicated Release target and actual Apple Device, COpenGL, COpenGLVAO, CVAOP
 
 DrawIndexedPrimitive remains unchecked as a whole. The CPU/fixed fallback and extended native declaration path still bypass the complete original orchestration, and original point/fence behavior is not closed. Nonzero-base range hints follow the literal Mac quirk: 0x120fc/0x12110 add base to low/high, 0xfc59 separately offsets stream pointers, and 0x12349/0x1236e pass raw indices and those hints unchanged. The existing fixture uses base zero and cannot establish other driver consequences. The original fixed packet builders, declaration/texgen branches, nonzero VAR/static-cache flush and cache-collision behavior were compiled and reviewed but are not established by the depth fixture. No full CI or replay was run.
 
-Private evidence, source hashes, exact-symbol excerpts and build/fixture logs are under `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-device-streams.noindex/`.
+The supporting records, source hashes, symbol excerpts and build and test logs are private.
 
 ## Integrated batch 17 verification
 

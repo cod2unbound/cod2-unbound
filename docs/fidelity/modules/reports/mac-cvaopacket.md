@@ -16,7 +16,7 @@ The cache operations are separate ledger ownership: `IsCached`, `ReleaseBuffer`,
 
 Triage and explicit-range constant checks ran. The owned Apple arm64 client object compiles, and the dedicated target builds. Five OFF configurations match with actual line-macro expansion. No tests were added or changed. All corrections are compiled and reviewed, not exercised; the packet metadata constructor is GL-free on the selected GL fallback path.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-mac-arrays.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 16 verification
 

@@ -22,7 +22,7 @@ The arm64 Release `cod2_macos_ded` target built successfully with two low-priori
 
 No tests, replays, full CI or gameplay sessions were run. The scheduler dependency was inspected but not executed in this worktree; integration owns combined runtime validation. The comparison covers the native arm64 Apple SDK path, not other native platform paths.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-fx-system.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

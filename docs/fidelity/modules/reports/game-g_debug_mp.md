@@ -46,5 +46,4 @@ baseline `5a6836d` remain applicable to the unchanged engine. No duplicate build
 or runtime rerun is required. One independent local review found no findings and confirmed all five
 classifications. Its receipt is retained in the private evidence directory.
 
-Private evidence:
-`/Users/stix/Library/Application Support/CoD2-native-decomp/g-debug-20261103.noindex/`.
+The supporting records are private.

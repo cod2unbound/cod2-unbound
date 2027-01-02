@@ -104,7 +104,7 @@ unavailable original Linux i386 object-equivalence check.
 Commands, run serially from the isolated worktree:
 
 ```sh
-integration=/Users/stix/.codex/worktrees/metal-u1-integration/cod2-native
+integration=~/.codex/worktrees/metal-u1-integration/cod2-native
 evidence="$HOME/Library/Application Support/CoD2-native-decomp/F2-animation-clock.noindex"
 for build in build-macos build-macos-codx; do
   taskpolicy -b nice -n 19 python3 tests/xanim/run_sync_notify.py \

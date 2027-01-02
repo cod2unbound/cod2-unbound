@@ -128,6 +128,7 @@ void SCR_DrawConsoleString(int x, int y, const short int *string, int maxChars, 
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
 #include "PC/qcommon/cod2x_hud147.h"
+#include "PC/ui_mp/ui_cod2x_menu.h"
 #include <time.h>
 extern const char *cg_drawFpsNames[];
 extern const dvar_t *Dvar_RegisterEnum(const char *, const char **, int, unsigned short);
@@ -175,6 +176,7 @@ void SCR_Init(void)
     Dvar_RegisterFloat("sensitivity_scope", 1, .01f, 100, 0x1001);
     Dvar_RegisterBool("cg_drawLagometer", 0, 0x1001);
     Dvar_RegisterBool("cg_drawLagometerInfo", 1, 0x1001);
+    UI_Cod2xBackgroundInit();
 #endif
     scr_initialized = 1;
 }
@@ -387,7 +389,12 @@ static void SCR_UpdateFrame(void)
 
     s_prevConnstate = connstate;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* Show Game affects the scene draw only. The menu still owns input. */
+    if (!UI_Cod2xBackgroundFrame(connstate == CA_ACTIVE) && UI_IsFullscreen()) {
+#else
     if (UI_IsFullscreen()) {
+#endif
 
         clc = *(clientConnection_t **)clc_ptr_195ee8c;
         connstate = clc->state;

@@ -212,6 +212,16 @@ void CG_Cod2xSpectatorReset(void)
 #endif
     viewer = -1; infoSeen = 0; settings.mode = 0;
 }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static const dvar_t *XrayTeamColor(int index, const dvar_t *custom)
+{
+    const dvar_t *override = teamColor[index];
+    if (*override->current.string || !custom || !custom->current.enabled)
+        return override;
+    const dvar_t *own = Dvar_FindVar(index ? "cg_teamColorAllies" : "cg_teamColorAxis");
+    return own && own->current.string && *own->current.string ? own : override;
+}
+#endif
 void CG_Cod2xSpectatorFrame(void)
 {
     if (!style) return;
@@ -270,8 +280,14 @@ void CG_Cod2xSpectatorFrame(void)
     if (!infoSeen && (!revision || revision->current.integer < 7))
         for (int i = 0; i < 64; ++i) if (CG_Cod2xPlayerInfo(i, &info)) { infoSeen = 1; break; }
     settings.health = health->current.enabled && (infoSeen || (revision && revision->current.integer >= 7)) && settings.mode >= 2;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    const dvar_t *custom = Dvar_FindVar("cg_teamColorCustom");
+    ReadColor(XrayTeamColor(0, custom), "g_TeamColor_Axis", 1, .2f, .2f, settings.color[1]);
+    ReadColor(XrayTeamColor(1, custom), "g_TeamColor_Allies", .2f, .4f, 1, settings.color[2]);
+#else
     ReadColor(teamColor[0], "g_TeamColor_Axis", 1, .2f, .2f, settings.color[1]);
     ReadColor(teamColor[1], "g_TeamColor_Allies", .2f, .4f, 1, settings.color[2]);
+#endif
     memcpy(settings.color[0], settings.color[1], sizeof(settings.color[0]));
     memcpy(settings.color[3], settings.color[2], sizeof(settings.color[0]));
     ReadColor(healthColor, NULL, 1, 0, 0, settings.healthColor);

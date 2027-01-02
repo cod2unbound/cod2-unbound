@@ -736,4 +736,41 @@ qboolean UI_Cod2xEditKey(displayContextDef_t *dc, itemDef_t *item, int key)
 
 #include "ui_cod2x_controls147.inc"
 
+extern void Dvar_SetInt(const dvar_t *, int);
+extern void Dvar_SetString(const dvar_t *, const char *);
+static const dvar_t *showGame, *hideBackground, *backgroundButton, *shownPreview;
+
+void UI_Cod2xBackgroundInit(void)
+{
+    showGame = Dvar_RegisterBool("ui_showGame", 0, 0);
+    hideBackground = Dvar_RegisterBool("ui_background_hide", 0, 0);
+    backgroundButton = Dvar_RegisterInt("ui_options_showGame", 0, 0, 2, 0);
+    shownPreview = Dvar_RegisterString("ui_options_previewShown", "0", 0);
+}
+
+int UI_Cod2xBackgroundFrame(int inGame)
+{
+    if (!showGame)
+        return 0;
+    if (!inGame && showGame->current.enabled) {
+        Dvar_SetBool(showGame, 0);
+        Dvar_SetFromStringByName("ui_background_dim", "1");
+    }
+    int visible = inGame && showGame->current.enabled;
+    int button = inGame ? 1 + visible : 0;
+    if (hideBackground->current.enabled != visible)
+        Dvar_SetBool(hideBackground, visible);
+    if (backgroundButton->current.integer != button)
+        Dvar_SetInt(backgroundButton, button);
+
+    /* Each options section picks a preview. Keep that choice while the
+       live match replaces the preview and the menu background. */
+    const char *selected = visible ? "0" : Dvar_GetVariantString("ui_options_preview");
+    if (!selected || !*selected)
+        selected = "0";
+    if (strcmp(shownPreview->current.string, selected))
+        Dvar_SetString(shownPreview, selected);
+    return visible;
+}
+
 #endif

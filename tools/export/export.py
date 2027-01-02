@@ -32,7 +32,8 @@ How a file is made neutral, in this order:
   4. In JSON lists of records with a "file" key, records for files that are not
      copied are removed.
   5. rewrites.txt replaces this project's names with neutral ones.
-  6. Exported paths and text must pass the checks in forbidden.txt, or the export fails.
+  6. Check tracked text for personal home paths before printing any excerpts.
+     Exported paths and text must pass the checks in forbidden.txt, or the export fails.
 """
 import argparse, fnmatch, json, os, pathlib, re, shutil, subprocess, sys
 
@@ -68,6 +69,23 @@ def matches(path, pattern):
     if pattern.endswith("/"):
         return path.startswith(pattern)
     return fnmatch.fnmatchcase(path, pattern)
+
+
+def personal_paths(root, rules):
+    """Check all tracked text, including reports and scripts absent from both exports."""
+    command = ["git", "-C", str(root), "grep", "--threads=1", "--no-color", "--no-column", "-IinozE"]
+    for pattern in rules["tracked home paths"]:
+        command.extend(["-e", pattern])
+    result = subprocess.run(command, stdout=subprocess.PIPE)
+    if result.returncode not in (0, 1):  # git grep returns 1 for no matches
+        result.check_returncode()
+    examples = [re.compile(pattern) for pattern in rules["home examples"]]
+    for match in result.stdout.splitlines():
+        path, number, home = os.fsdecode(match).split("\0", 2)
+        user = home.rsplit("/", 1)[-1].lower()
+        if not any(pattern.fullmatch(f"{path}: {user}") for pattern in examples):
+            # A build log can be public too.
+            yield f"{path}:{number}: personal home path"
 
 
 def select(profile):
@@ -176,6 +194,10 @@ def main():
     tracked, files = select(args.profile)
     kept_names = {os.path.basename(f) for f in files}
     left_out = {os.path.basename(f) for f in tracked} - kept_names
+
+    private = list(personal_paths(ROOT, forbidden_lists))
+    if private:
+        sys.exit("\n".join(private))
 
     results, dropped, problems, warnings = {}, [], [], []
     for path in files:

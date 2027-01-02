@@ -18,7 +18,7 @@ The reset path matches Mac's 0x80000 corpse-clone flag, attachment filtering, an
 
 The arm64 Release dedicated target built at low priority with two jobs. The actual client translation unit compiled separately with its generated production flags. All 25 existing snapshot sanitizer cases passed, covering player-state transitions, corpse copying, normal and cubemap timing, inactive incoming snapshots, restarts and backward times. Integer-wrap endpoints were compiled and reviewed but were not exercised by those cases. No fixture changes, new tests, full CI or replays were added or run.
 
-The five legacy preprocessing configurations are unchanged. Neither changed source uses `__LINE__`. Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-protocol.noindex/`.
+The five legacy preprocessing configurations are unchanged. Neither changed source uses `__LINE__`. The supporting records are private.
 
 ## Integrated batch verification
 

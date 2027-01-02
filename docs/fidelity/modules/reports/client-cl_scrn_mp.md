@@ -16,7 +16,7 @@ The native renderer-availability guard, asset-loading/reentrancy guards and opt-
 
 No new tests, full CI or replays were run. Existing input/platform probes were inspected for coverage; they do not pin these branches. The arm64 Release dedicated target built, and this client translation unit compiled separately with the configured client flags. Five `COD2_X64=OFF` preprocessing configurations match the base; this file has no `__LINE__` expansions. Corrections are compiled and reviewed, not exercised. No rows remain unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-screen.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

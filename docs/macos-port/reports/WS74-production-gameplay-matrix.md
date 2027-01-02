@@ -1,8 +1,7 @@
 # WS74 — Production gameplay revision matrix
 
 2026-10-07. Clean composed base `e4340a1` on branch
-`codex/cod2x-gameplay-matrix`, isolated tree
-`/Users/stix/.codex/worktrees/cod2x-client-fixes/cod2-native`. This composes
+`codex/cod2x-gameplay-matrix`. This composes
 the current release integration with WS68 host ownership and WS66 shotgun work.
 WS69 admission remains a separate implementation unit.
 
@@ -28,10 +27,9 @@ so eight source expressions use the mask. The mask expands to the original
 ## Independent reference contracts
 
 The read-only CoD2x reference was verified at
-`/Users/stix/Projects/cod2-native-refs/CoD2x`, pin
 `d8c54695a5239ac99d1dfe96212b809b1a54bfee`. No reference implementation or assets
 were copied into the repository. Stock authority was the owned Mac 1.3 STABS
-binary `/Users/stix/Projects/cod2-native-refs/macbin/cod2mp_mac_1.3_i386`.
+binary `cod2mp_mac_1.3_i386`.
 Private disassembly/layout receipts stay outside git.
 
 - Mac `PM_SetMovementDir` at `0x6ceb8` applies backward-command rotation after
@@ -76,12 +74,12 @@ production reset functions. Non-matrix runner behavior remains available.
 
 Actual engine commands came from the parent's current integration tree:
 
-`/Users/stix/.codex/worktrees/protocol-fidelity/cod2-native/build-macos/compile_commands.engine.json`
+`build-macos/compile_commands.engine.json`
 and `build-macos-codx/compile_commands.engine.json` at the same root. Paths were
 remapped to the owned tree. Fixture assertions are enabled without changing the
 engine databases. Compilation and checks use `taskpolicy -b nice -n 19`.
 
-Evidence is under `/Users/stix/Library/Application Support/CoD2-native/ws74-*`.
+The supporting files are private.
 
 | Check | Result |
 | --- | --- |

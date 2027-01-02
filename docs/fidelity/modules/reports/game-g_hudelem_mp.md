@@ -110,8 +110,7 @@ contract, not that the compiler necessarily passes mixed-case names. The existin
 invalid-enum diagnostic buffer policy is unchanged. No renderer capture or
 visual HUD acceptance is claimed from a dedicated-server replay.
 
-Private evidence:
-`/Users/stix/Library/Application Support/CoD2-native-decomp/g-hudelem-20261103.noindex/`.
+The supporting records are private.
 
 One fresh independent local review found no actionable defects. It verified the
 four corrections against the Mac assembly, affected callers, tables and imports,

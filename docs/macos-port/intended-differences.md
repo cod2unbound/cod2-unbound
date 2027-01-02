@@ -322,6 +322,7 @@ closes the output pipes, waits for a new frame and checks for a normal exit.
 | Player shadows | [`r_shadowcookie.c`](../../src/PC/gfx_d3d/r_shadowcookie.c), `R_AddShadowCookie`, and [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_BlurShadowCookieCmd` | Draws the caster flipped for a bottom-row-first target, looks it up unflipped and blurs with flipped ranges. | Draws the caster unflipped, flips the lookup and uses the unflipped blur ranges for the top-row-first target, as the original does. The Windows build previously mirrored each shadow inside its box. | [`run_shadow_cookie.py`](../../tests/lp64/renderer/run_shadow_cookie.py) places a caster's points and looks them up on both target layouts. On a physical Windows 10 PC, on the same frames of a Toujane recording, the shadow's correlation with the original's went from 0.50 to 0.97 in third person and from 0.18 to 0.97 beside another player, in both editions. With shadows off, in DirectX 7 mode and in the rooms of Carentan, before and after are equal in every pixel. The Mac's Metal renderer uses the same code (issue 1117): in both editions the centre of the darkened area moved from 4 to 15 pixels away from the original's to 0.2 to 5, at 1024x576; on Burgundy it moved from 19 pixels away from OpenGL's to 2. OpenGL keeps its code. |
 | Viewport constants | [`rb_state.c`](../../src/PC/gfx_d3d/rb_state.c), `RB_UpdateViewportConstants` | Flips the vertical centre and passes texture bounds in `renderTargetSize`. | Leaves the vertical centre unflipped and passes the target's size and its inverse, the original's values. The stock game's views are vertically centred and its shaders read only the inverse, so its picture is unchanged. | [`viewport_constants.c`](../../tests/lp64/renderer/viewport_constants.c) built for both target layouts. The Mac's Metal renderer passes the same values (issue 1130); eighteen frames on Toujane (both editions), Burgundy and Carentan with glow, distortion and soft smoke on are byte-identical before and after. |
 | CoD2x film colour | [`r_cod2x_film.c`](../../src/PC/gfx_d3d/r_cod2x_film.c), [`r_rendercmds.c`](../../src/PC/gfx_d3d/r_rendercmds.c), [`win_film.c`](../../src/win32/win_film.c) | The Mac clients apply the enabled film controls to the completed scene before the HUD. | The Windows CoD2x Direct3D 9 client applies the same controls. It uses scene depth for separate sky saturation when depth is available. DirectX 7 mode skips the pass. | A Direct3D 9 device under Wine compiled the film shader, read back the expected world and sky pixels from the graded region, and kept the surrounding pixels, alpha, viewport and shader constants. Physical Windows colour and multisample comparisons are pending. |
+| Spectator glow behind cover (issue 42) | [Direct3D 9 spectator pass](../../src/PC/gfx_d3d/r_cod2x_xray_d3d9.inc) and [team colours](../../src/PC/cgame_mp/cg_cod2x_spectator.c) | Two rings of light coloured the interior of a player behind cover. A blank X-ray colour skipped the personal team colour. | The preview leaves the scene inside the silhouette alone except for the health indicator. It draws a soft halo and a brighter core outside, with the centre fade in virtual screen units. An explicit X-ray colour takes priority over personal and server team colours. | [Device test](../../tests/cod2x/xray_device147.cpp) measures the interior, outer gradient and uncovered edges. [State test](../../tests/cod2x/test_xray147.c) fails a blur pass and checks surface restoration. [Spectator test](../../tests/cod2x/test_radar_engine.c) checks colour selection. |
 | Spectator outlines with multisampling (issue 42) | [`r_cod2x_xray_d3d9.inc`](../../src/PC/gfx_d3d/r_cod2x_xray_d3d9.inc), `xrCompose` | Multiplying coverage by the hidden fraction left a coloured edge on a visible player. | The CoD2x revision 7 pass subtracts visible coverage from the player and health masks on Windows, Linux and Metal. | [Device test](../../tests/cod2x/xray_device147.cpp) with and without four samples, both teams and both visibility settings. |
 
 ### Kept differences from the original's Direct3D 9 renderer
@@ -465,6 +466,18 @@ The browser uses the native client-info array, scoreboard column order and width
 ## Browser render-target storage
 
 The browser allocates separate full-size images for the post-sun and saved-screen captures and releases each at renderer shutdown. The previous build shared both with the dynamic shadow image. In a Farmhouse replay, red, green and blue writes to the three textures read back as blue in all three. Both revised editions retained the three colors and restarted from 800×600 to 1024×768 before playing the demo. The renderer fixture checks independence and release counts across two initializations.
+
+## Browser brightness
+
+The browser applies the game's brightness ramp to the finished canvas. Passing
+the 16-bit values straight to the SVG filter left some colours one step too
+dark in Brave and Firefox. The [browser ramp](../../src/web/seams/r_init/04.inc)
+now rounds each entry to the nearest 8-bit value, as the [Linux pass](../../src/platform/linux_gamma.c)
+does. Interior values sit 1/1024 of a step above that level so conversion to
+a float followed by truncation preserves the same byte as rounding. Black and
+white stay exact. Normal brightness and the hardware gamma opt-out still
+remove the filter. [The test](../../tests/browser/display_size.mjs) covers every
+16-bit input with both conversions.
 
 ## Browser Gaussian and glow filters
 
@@ -1019,6 +1032,12 @@ WebGL 2 and space for the game files.
 
 ## Browser CoD2x client controls
 
+The preview registers Cursor Hints and the compass size before joining a
+match, using the same defaults and limits as the client game. The browser
+review at `2a31c8548` also checked the choice of personal team colours when
+no X-ray colour is set. Both changes are inside the preview switch. The
+reviewed browser sources and other dependencies are unchanged.
+
 The CoD2x edition in the browser takes the same client controls as the desktop. A new connection turns the mouse on again after a server set `m_enable` to 0, and the console says when a server's CoD2x changes start, end or belong to an older version. `increase`, `decrease`, `sensitivity_MG`, `cg_thirdPersonMode`, `cg_debugBullets`, `m_debug` and the cheat-protected `player_` pose settings work. A command keeps `//` inside a web address, and a cached model surface that is in no list yet is left alone. The Original edition is unchanged.
 
 `com_autoaffinity`, `com_affinity` and `r_autopriority` are accepted and do nothing, because a page chooses neither its processor cores nor its priority. The mouse rate counters are absent because a page cannot count the reports of a mouse. With `m_debug` on, the browser prints each movement but not the menu cursor's place.
@@ -1080,6 +1099,12 @@ recordings retain the earlier timing. The weapon matrix in
 Initialize the server skeleton cache before running the first game script
 on each map and restart. A trace against an animated model can request
 bone storage during startup, before the first normal server frame.
+
+## CoD2x HUD settings before a match
+
+With `COD2_CODX_147` enabled, the Interface menu can show and reset Cursor
+Hints and compass size before the first map loads. Both settings start with
+the same defaults and limits that the game uses during a match.
 
 ## Playing a recording from the CoD2x menu
 
@@ -1273,8 +1298,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
-  "wasm_reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+  "reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
+  "wasm_reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
   "wasm_source_reviews": [
     {
       "label": "Browser CoD2x wall materials",
@@ -1696,7 +1721,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
+      "reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -2446,7 +2471,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+      "reviewed": "2a31c8548d18907642151566a4d35314867fed41",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/PC/cgame_mp/cg_cod2x_spectator.c",
@@ -2670,6 +2695,7 @@ and their reviewed commit.
   "entries": [
     {"id": "Voice monitoring (issue 5)", "source": "src/PC/win32/win_voice.c"},
     {"id": "Touch look and chat entry", "source": "src/web/seams/linux_input/01.inc"},
+    {"id": "Browser brightness table", "source": "src/web/seams/r_init/04.inc"},
     {"id": "Chat input while the phone keyboard is open", "source": "src/web/seams/linux_input/07.inc"},
     {"id": "Complete paths when visiting directory entries", "source": "src/Mac/Tools/MacFiles.c"},
     {"id": "Room for a folder separator and item", "source": "src/Mac/Tools/MacFolders.c"},

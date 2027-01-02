@@ -28,7 +28,7 @@ the NaN-specific branch is compiled and reviewed, but the existing fixtures do n
 replay, or original-Mac execution was run for this follow-up. The OFF projection is byte-identical to the
 base, and all five inactive source-guard configurations are unchanged. This file has no `__LINE__` uses.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cm-mesh-unordered.noindex/`.
+The supporting records are private.
 
 ## Earlier partition correction, 2026-11-04
 
@@ -50,7 +50,7 @@ The earlier audit left the point trace's NaN `s` rejection in place and mentione
 differences. The named point-triangle defect is corrected above. This follow-up makes no new claim about the
 unspecified comparisons outside that complete point-triangle contract.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/g-bgame-20261104.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 21 acceptance
 

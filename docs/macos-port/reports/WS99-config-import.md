@@ -97,12 +97,12 @@ inspect the real Windows volume.
 ```sh
 sh tests/launcher/config_import.sh
 sh tests/launcher/config_import.sh --corpus \
-  /Users/stix/Projects/cod2-native-wt/_agents/research/corpus/windows-players \
-  /Users/stix/Projects/cod2-native-wt/_agents/research/dvars
+  ~/Projects/cod2-native-wt/_agents/research/corpus/windows-players \
+  ~/Projects/cod2-native-wt/_agents/research/dvars
 
 taskpolicy -b nice -n 19 sh tests/launcher/config_document.sh \
-  --grammar /Users/stix/Projects/cod2-native-wt/_agents/research/grammar/fixtures \
-  --corpus /Users/stix/Projects/cod2-native-wt/_agents/research/corpus/windows-players
+  --grammar ~/Projects/cod2-native-wt/_agents/research/grammar/fixtures \
+  --corpus ~/Projects/cod2-native-wt/_agents/research/corpus/windows-players
 
 taskpolicy -b nice -n 19 sh tests/launcher/run.sh
 git diff --check 1a2c0da HEAD

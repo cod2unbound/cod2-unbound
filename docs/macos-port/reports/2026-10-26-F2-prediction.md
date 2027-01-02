@@ -80,14 +80,14 @@ is in `red-final-stock`:
 
 ```sh
 taskpolicy -b nice -n 19 python3 tests/camera/run_prediction.py \
-  --compile-db /Users/stix/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
+  --compile-db ~/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
   --output "$HOME/Library/Application Support/CoD2-native-decomp/F2-prediction.noindex/red-final-stock" \
   --baseline 453c4e1
 for mode in stock codx; do
   build=build-macos
   if [ "$mode" = codx ]; then build=build-macos-codx; fi
   taskpolicy -b nice -n 19 python3 tests/camera/run_prediction.py \
-    --compile-db "/Users/stix/Projects/cod2-native-wt/decomp-f1-script/$build/compile_commands.engine.json" \
+    --compile-db "$HOME/Projects/cod2-native-wt/decomp-f1-script/$build/compile_commands.engine.json" \
     --output "$HOME/Library/Application Support/CoD2-native-decomp/F2-prediction.noindex/green-final-$mode"
 done
 ```

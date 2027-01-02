@@ -43,7 +43,7 @@ Call/string triage and the heuristic constant checker ran before the manual comp
 and no CI or replays were run in this worktree. All corrections are compiled and reviewed, not exercised. Nothing is
 left unchecked. No Windows-specific behavior was encountered.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-bg-weapons.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

@@ -34,7 +34,7 @@ The guard checker reports only the three expected native-on differences. A separ
 
 Configstring rebuilding, popup interaction, hunk-file I/O, PB disconnect/overflow/lost-command branches and the changed user-command/snapshot diagnostics were compiled and reviewed but not exercised. No entries remain unchecked. Exact-entry disassembly was collected for all 71 bodies; it corrected the full-section tool's misaligned `CL_GetScreenDimensions` prologue. No original disassembly or binary data is committed.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-cgame.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

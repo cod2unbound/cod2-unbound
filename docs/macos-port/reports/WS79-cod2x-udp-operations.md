@@ -2,8 +2,7 @@
 
 2026-10-07. Isolated native base
 `4b63491863da216b03373239e822c30078597a0b`, branch
-`codex/cod2x-udp-operations`. Read-only CoD2x reference
-`/Users/stix/Projects/cod2-native-refs/CoD2x`, clean pinned HEAD
+`codex/cod2x-udp-operations`. Read-only CoD2x reference, clean pinned HEAD
 `d8c54695a5239ac99d1dfe96212b809b1a54bfee` (v1.4.6.8).
 This implements WS69's current-release UDP operations contract. It does not
 start 0.3 or change host revision, admission/authentication, identity, master
@@ -94,7 +93,7 @@ Current stock and CoD2x fixtures report **zero failures** for both listen and
 dedicated targets, including CoD2x with optional network hardening enabled.
 
 The runner reads actual engine compile entries from the frozen
-`/Users/stix/.codex/worktrees/protocol-fidelity/cod2-native/build-macos/compile_commands.engine.json`
+`build-macos/compile_commands.engine.json`
 and `build-macos-codx/compile_commands.engine.json`, remapping source/include
 roots to the owned worktree. It never edits those databases. It retains `-O3`
 and the actual target flags. Fixture compilation adds `-UNDEBUG` and

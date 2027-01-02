@@ -130,7 +130,7 @@ scanner fixtures retain ASan. A representative rerun from the worktree is:
 
 ```sh
 taskpolicy -b nice -n 19 python3 tests/lp64/script/compiler_checks.py \
-  --compile-db /Users/stix/.codex/worktrees/protocol-fidelity/cod2-native/build-macos/compile_commands.engine.json \
+  --compile-db ~/.codex/worktrees/protocol-fidelity/cod2-native/build-macos/compile_commands.engine.json \
   --target cod2_macos --output /tmp/ws80-review-stock
 ```
 

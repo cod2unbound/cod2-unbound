@@ -30,7 +30,7 @@ Source row conversion now follows stored provenance instead of whether the sourc
 
 Supported Stretch surfaces are native, non-multisampled, uncompressed 2D color surfaces at mip 0; auxiliary destinations must fit the backbuffer staging extent and current AUX surfaces require a recognized active AUX attachment. Descriptor failures propagate. Depth, compressed, cube, nonzero-mip, multisample, same-surface, oversized staging and unsupported partial CPU-destination requests return INVALIDCALL. The five engine callers in `rb_backend.c` use filter 2, level-0 color images, full/downsampled screen targets, or the one-level cinematic texture. This is not general D3D9 driver support.
 
-Windows evidence was read only from `/Users/stix/Projects/cod2-native-refs/CoD2x/bin/windows/gfx_d3d_mp_x86_s.dll`, SHA-256 `243505f56ec0f86122fc09b3a6c18f0daf49a00abb2d969147f595991584a6b2`. Private evidence also records the Mac input and actual fixture math-provider hashes; no pending math overlay was used.
+Windows evidence was read only from `gfx_d3d_mp_x86_s.dll`, SHA-256 `243505f56ec0f86122fc09b3a6c18f0daf49a00abb2d969147f595991584a6b2`. Private evidence also records the Mac input and actual fixture math-provider hashes; no pending math overlay was used.
 
 ## Verification and limits
 
@@ -42,7 +42,7 @@ The staging/provenance follow-up refreshed those existing checks and the existin
 
 Those fixtures exercise depth detach/reattach/masks/clear pixels and the ordinary saved-screen/target copy, not reference-count balance, shadow blur, Start/End restoration, rectangle/filter draw pixels, auxiliary destination pixels, or general surface combinations. Those paths are compiled and reviewed only. The fallback fixture retains its pre-existing allowance for the core-VAO call's GL_INVALID_OPERATION in its legacy context. No full CI or replay was run. Lifecycle reference initialization/release and backing reset remain the lifecycle unit's integration responsibility.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-device-targets.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 17 verification
 

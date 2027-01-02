@@ -10,7 +10,7 @@ Delayed command generation and the actual pending 84fbdec GOTO/CALL/RETURN consu
 
 Verification: r_splitscreen.c compiled with the actual local arm64 Release command. The dedicated target built at low priority with two jobs. No new tests, full CI or replays were run; split-view/group rendering was not runtime exercised.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-commands.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 16 verification
 

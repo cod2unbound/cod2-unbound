@@ -32,7 +32,7 @@ The arm64 Release `cod2_macos_ded` target compiled successfully using `taskpolic
 
 The upper-byte-only cleanup argument is compiled and reviewed, not exercised. Malformed EOF, pool exhaustion, oversized public string arguments, allocation failure, and unresolved APIs were not exercised. No full CI, replay, Windows comparison, push or shared-header edit was performed.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-fx-parser.noindex/`. The private unit ledger records all 56 assigned IDs.
+The supporting records are private. The private unit ledger records all 56 assigned IDs.
 
 ## Integrated batch verification
 
@@ -73,7 +73,7 @@ No documented selected native tooling replacement was found for these eleven API
 
 The configured stock and CoD2x arm64 Release `GenericParser2.c` objects both compile using integration's recorded engine flags redirected to this worktree and private output files. The unchanged `tests/platform/run_dedicated_fx.sh` fixture passes under ASan (parsing, 450 ms lifetime, cache, channels and media growth). Builds ran under `taskpolicy -b nice -n 19` with at most two compiler jobs. Call/string triage and a ranged getter constant check were used only as heuristics; neither establishes any new identity. `git diff --check` passes. No source changed, so the existing OFF source and `__LINE__` behavior are unchanged. No new tests, cases or assertions, full CI, replay, Windows comparison, push or shared-header edit occurred. The eleven absent implementations were not exercised; object compilation and the live parser fixture do not validate them.
 
-Private evidence and neutral review scope: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-generic-parser-remaining.noindex/`. The unit ledger contains all 56 module rows, including the unchanged resolved records and expanded evidence for the eleven unchecked rows.
+The evidence and review scope are private. The unit ledger contains all 56 module rows, including the unchanged resolved records and expanded evidence for the eleven unchecked rows.
 
 ## Original executable provenance follow-up
 

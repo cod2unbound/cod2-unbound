@@ -38,7 +38,7 @@ The arm64 Release `cod2_macos_ded` target compiles and links with two low-priori
 
 No new tests, full CI or replays were run. All corrections are compiled and reviewed, not exercised. In particular, runtime coverage is still needed for autoconfiguration, localized-default selection, redirect boundaries, error recovery, event edge cases and the client intro sequence. The optimized crash store was inspected, not invoked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-common.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

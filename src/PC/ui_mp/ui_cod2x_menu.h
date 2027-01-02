@@ -32,6 +32,8 @@ void UI_Cod2xForgetMenu(menuDef_t *menu);
 void UI_Cod2xCancelColor(void);
 qboolean UI_Cod2xControlKey(displayContextDef_t *dc, menuDef_t *menu, int key, qboolean down);
 qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHandle font, const float *color);
+void UI_Cod2xBackgroundInit(void);
+int UI_Cod2xBackgroundFrame(int inGame);
 void UI_Cod2xCursorInit(void);
 int UI_Cod2xDesktopCursor(int fullscreen);
 void UI_Cod2xCursorStep(int *x, int *y, int dx, int dy);

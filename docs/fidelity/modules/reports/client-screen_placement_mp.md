@@ -12,7 +12,7 @@ Updated 2026-11-04.
 
 No new tests, full CI or replays were run. Existing input/platform probes were inspected; they do not cover unordered safe-area values. The arm64 Release dedicated target built, and the client translation unit compiled separately with the configured client flags. All five OFF preprocessing configurations match the base; this file has no `__LINE__` expansions. The correction is compiled and reviewed, not exercised. No rows remain unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-screen.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

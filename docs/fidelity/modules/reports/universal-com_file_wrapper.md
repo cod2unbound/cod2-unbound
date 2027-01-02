@@ -6,7 +6,7 @@ Updated 2026-11-04.
 
 The `FS_FileRead` prologue was rechecked with exact-symbol disassembly because full-binary disassembly misaligned its entry. No wrapper changes were needed. The arm64 Release dedicated target compiled; no runtime or replay checks were run.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-universal-files.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

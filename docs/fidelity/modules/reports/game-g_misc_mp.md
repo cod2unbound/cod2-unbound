@@ -135,4 +135,4 @@ Both stock and CoD2x client/dedicated builds, scoped ABI audits, and both legacy
 
 Both final-binary 2,000-frame stock and CoD2x replays match the preceding native trace and each other exactly: state hashes, entity counts and all recorded player fields. Original-reference first differences remain velocity frame 102, origin 104, quantized state 116, pm_flags 652, viewangles 776 and pm_time 1803; entity counts, pm_type, health, weapon and weaponstate still match. This corpus does not prove live use-boundary or visual animation acceptance.
 
-One fresh local review has no findings. Receipt: `/tmp/compound-engineering-501/ce-code-review/20261103-misc-e69a4879/review.json`. Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/g-misc-20261103.noindex/`. Original parity and whole-project reconciliation remain open.
+One fresh local review has no findings. The supporting records are private. Original parity and whole-project reconciliation remain open.

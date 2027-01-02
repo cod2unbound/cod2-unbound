@@ -12,7 +12,7 @@ The full-binary disassembler misaligned the getter entry; a fresh `otool -p __Z1
 
 String/call triage is clean after the correction. A scripted branch reconstruction confirms `COD2_X64=OFF` source is byte-for-byte unchanged. The arm64 Release `cod2_macos_ded` target compiled with two low-priority jobs. The correction is compiled and reviewed; no new tests, full CI or replays were run. The changed error paths have not been exercised.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-map-support.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

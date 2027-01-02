@@ -12,7 +12,7 @@ History was inspected before preserving the camera attachment and frame work fro
 
 All three assigned client translation units compiled as arm64 Release in stock and CoD2x modes. The dedicated target linked but does not compile cgame. Seven existing camera groups and five active-frame groups passed with ASan/UBSan; the specific arithmetic corrections were compiled and reviewed, not directly exercised. No new tests, full CI or replays were run. All five inactive source configurations match the baseline; no `__LINE__` expansions occur in this source.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-view.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

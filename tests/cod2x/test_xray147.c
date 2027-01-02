@@ -11,6 +11,8 @@ static void **texture = surfaceMethods, **mask = surfaceMethods, **program = sur
 static void **block = blockMethods, **blob = blobMethods;
 static void *mock_bound = &frame;
 static int refs, applied, captures, clears, draws, writes, composites, reject, rejectProgram, compiles;
+static void *boundDepth = &depth;
+static int passes, failPass, halfTargets;
 static unsigned channel, mock_channels[16];
 static unsigned drop(void *obj) { assert(obj && refs > 0); --refs; return 0; }
 static void retain(void **out, void *obj) { *out = obj; ++refs; }
@@ -21,6 +23,12 @@ static HRESULT mock_current(void *dev, DWORD slot, void **out)
     return 0;
 }
 static HRESULT getDepth(void *dev, void **out) { retain(out, &depth); return 0; }
+static HRESULT setDepth(void *dev, void *obj)
+{
+    assert(!obj || obj == &depth);
+    boundDepth = obj;
+    return 0;
+}
 static HRESULT viewport(void *dev, XrayViewport *v)
 {
     *v = (XrayViewport){0,0,800,600,0,1};
@@ -60,14 +68,16 @@ static HRESULT save(void *dev, int type, void **out)
 }
 static HRESULT apply(void *obj)
 {
-    assert(obj == &block && mock_bound == &frame);
+    assert(obj == &block && mock_bound == &frame && boundDepth == &depth);
     ++applied;
     return 0;
 }
 static HRESULT createTexture(void *dev, UINT w, UINT h, UINT levels, DWORD usage, int format, int pool,
                              void **out, void *share)
 {
-    assert(w == 800 && h == 600 && levels == 1 && usage == 1 && format == 21);
+    assert(levels == 1 && usage == 1 && format == 21);
+    if (w == 400 && h == 300) ++halfTargets;
+    else assert(w == 800 && h == 600);
     retain(out, &texture);
     return 0;
 }
@@ -102,7 +112,13 @@ static HRESULT draw(void *dev, int type, int base, UINT first, UINT vertices, UI
 }
 static HRESULT quad(void *dev, int type, UINT count, const void *vertices, UINT stride)
 {
-    assert(mock_bound == &frame && type == 5 && count == 2 && stride == sizeof(XrayVertex));
+    const XrayVertex *v = vertices;
+    assert(type == 5 && count == 2 && stride == sizeof(XrayVertex));
+    if (mock_bound == &mask) {
+        assert(!boundDepth && channel == 15 && v[3].x == 399.5f && v[3].y == 299.5f);
+        return ++passes == failPass ? -1 : 0;
+    }
+    assert(boundDepth == &depth && channel == 7 && v[3].x == 799.5f && v[3].y == 599.5f);
     ++composites;
     return 0;
 }
@@ -113,12 +129,17 @@ static HRESULT fvf(void *dev, DWORD format) { return 0; }
 static HRESULT scissor(void *dev, XrayClip *clip) { return 0; }
 static HRESULT constants(void *dev, UINT index, const float *values, UINT count)
 {
-    assert(!index && count == 6 && values[20] == 4 && values[23] == 1);
+    assert(!index);
+    if (count == 6) {
+        assert(values[20] == 4 && values[23] == 1);
+        assert(values[16] == 640 && values[17] == 480);
+    } else assert(count == 1);
     return 0;
 }
 
 int main(void)
 {
+    methods[XR_SET_DEPTH] = setDepth;
     methods[XR_CURRENT] = mock_current; methods[XR_DEPTH] = getDepth;
     methods[XR_GET_VIEW] = methods[XR_VIEW] = viewport;
     methods[XR_BIND] = setTarget; methods[XR_CLEAR] = clear;
@@ -157,6 +178,17 @@ int main(void)
     R_Cod2xXrayEnd();
     assert(draws == 4 && mock_channels[0] == 1 && mock_channels[1] == 4 && mock_channels[2] == 2 && mock_channels[3] == 4);
     assert(clears == 2 && composites == 1 && !writes && captures == applied);
+    assert(halfTargets == 3 && passes == 7);
+    failPass = passes + 3;
+    R_Cod2xXrayBegin(NULL, 0, 6, 1);
+    R_Cod2xXrayIndexed(&device, &args, 5);
+    R_Cod2xXrayEnd();
+    assert(passes == failPass && composites == 1 && captures == applied);
+    assert(mock_bound == &frame && boundDepth == &depth);
+    R_Cod2xXrayBegin(NULL, 0, 6, 1);
+    R_Cod2xXrayIndexed(&device, &args, 5);
+    R_Cod2xXrayEnd();
+    assert(halfTargets == 3 && passes == failPass + 7 && composites == 2 && captures == applied);
     R_Cod2xXrayRelease();
     assert(!refs);
     puts("PASS D3D9 spectator mask, replay, state restoration, errors and release");

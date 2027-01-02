@@ -12,7 +12,7 @@ The five unchecked rows are `XModelGetCollLod`, `XModelReplace`, `XModelSetUnuse
 
 The arm64 Release `cod2_macos_ded` target compiled at low priority with two jobs. The separator change is compiled and reviewed, not exercised. No tests or replays were added or run. Preprocessed output with `COD2_X64` undefined is identical to the base source. Exact-symbol disassembly corrected the full-binary tool's misaligned `XModelBad` entry.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-xanim-model.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

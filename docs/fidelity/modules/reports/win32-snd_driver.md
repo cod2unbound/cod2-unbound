@@ -84,7 +84,7 @@ shutdown/reinitialization and actual device initialization/failure are compiled
 and reviewed but not exercised by these fixtures. No full CI, replays, game,
 physical output, new tests or pushes were run. Nothing remains unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-platform-audio.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

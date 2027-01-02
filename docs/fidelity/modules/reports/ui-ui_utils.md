@@ -12,7 +12,7 @@ Updated 2026-11-05.
 
 The arm64 Release dedicated target built successfully. The actual production client `ui_utils.c` translation unit also compiled under the configured flags, with two existing warnings: an ignored `packed` attribute and a string-allocation size conversion. The corrections are compiled and reviewed, but were not exercised in the UI. No tests or replays were added or run. The existing guard checker's five OFF configurations preserve both changed files' baseline bodies, and neither uses `__LINE__`. No visible platform-specific behavior required Windows comparison.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-ui-support.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

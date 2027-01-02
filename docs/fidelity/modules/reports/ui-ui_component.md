@@ -8,7 +8,7 @@ The full-binary dump misdecodes the prologue. The exact-symbol `otool -arch i386
 
 The arm64 Release dedicated target built successfully. The actual production client `ui_component.c` translation unit was separately compiled under the configured flags, with no warnings. The UI was not exercised and no tests were added. No visible platform-specific behavior required Windows comparison.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-ui-support.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

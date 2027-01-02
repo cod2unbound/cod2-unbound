@@ -14,4 +14,4 @@ Both 2,000-frame replays match the trace from the previous commit, so that recor
 
 One independent review compared the five changed paths with the Mac disassembly, and spot-checked `PM_CheckLadderMove` and the `PM_ViewHeightAdjust` restart logic, and found no mismatches. It did not check the code around the changed lines in `PM_Footsteps`, `PM_CheckDuck` and `PM_FoliageSounds`. The corrections themselves are compiled and reviewed but not run on their own. `bg_misc` and `bg_mantle` had no changes, so that review did not cover them.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/g-bgame-20261104.noindex/`.
+The supporting records are private.

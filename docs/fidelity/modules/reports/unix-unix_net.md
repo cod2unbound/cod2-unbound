@@ -32,7 +32,7 @@ The final arm64 Release `cod2_macos_ded` build passed with `taskpolicy -b nice -
 
 The two production files have identical normalized preprocessing in all five COD2_X64=OFF guard configurations. Neither changed file uses `__LINE__`. The general guard script also reports the intentional native-on changes and the architecture-independent fixture signature change; those are not legacy production changes. No new tests, full CI, replay, external packet/service check or live SOCKS handshake was run. The error-result branches, SOCKS correction and diagnostics are compiled and reviewed, not exercised.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-platform-network.noindex/`.
+The supporting records are private.
 
 ## Remaining-identity audit (batch 22)
 

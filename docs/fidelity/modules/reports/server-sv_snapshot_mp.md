@@ -22,7 +22,7 @@ The complete archive reader/writer, current/cached visibility, packet entity/cli
 
 An arm64 Release `cod2_macos_ded` build succeeded with two low-priority jobs. The build retains six existing incompatible-pointer warnings in the archive decoder and linker warnings; no new tests, full CI or replays were run. These corrections are compiled and reviewed, not exercised in a game. Parent integration owns runtime validation. No row remains unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-server-snapshot.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

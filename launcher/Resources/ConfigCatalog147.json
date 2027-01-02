@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "00533e257c2d2ee784f275624152f4bba594a58e",
+  "sourceRevision": "445a51d99bacf179a4d96c8e22c308345d12bc29",
   "groups": [
     {
       "id": "aim",
@@ -2280,7 +2280,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 174,
+              "line": 175,
               "mechanism": "Dvar_RegisterString",
               "type": "string",
               "flags": 4097,
@@ -2310,7 +2310,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:174"
+        "src/PC/client_mp/cl_scrn_mp.c:175"
       ],
       "guided": false,
       "control": {
@@ -2516,6 +2516,26 @@
                 "value": 4
               },
               "name": "cg_cursorHints"
+            },
+            {
+              "path": "src/PC/qcommon/cod2x_features.c",
+              "line": 28,
+              "mechanism": "Dvar_RegisterInt",
+              "type": "int",
+              "flags": 4097,
+              "default": {
+                "status": "literal",
+                "value": 4
+              },
+              "minimum": {
+                "status": "literal",
+                "value": 0
+              },
+              "maximum": {
+                "status": "literal",
+                "value": 4
+              },
+              "name": "cg_cursorHints"
             }
           ],
           "flags": 4097,
@@ -2528,16 +2548,18 @@
           "editable": true
         }
       },
-      "cod2x": "unchanged",
+      "cod2x": "changed",
       "origins": [
-        "stock"
+        "stock",
+        "cod2x"
       ],
       "group": "hud",
       "title": "Use-hint style",
       "summary": "How the on-screen use hints look.",
       "details": "TweakGuide lists 0 as none, 1 as a fast pulse, 2 as a slow pulse and 3 as static. The game's default is 4, which looks the same as 3.",
       "sources": [
-        "src/PC/cgame_mp/cg_main_mp.c:1086"
+        "src/PC/cgame_mp/cg_main_mp.c:1086",
+        "src/PC/qcommon/cod2x_features.c:28"
       ],
       "guided": false,
       "control": {
@@ -2559,7 +2581,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 377,
+              "line": 385,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4224,
@@ -2589,7 +2611,7 @@
       "summary": "Draws bullet traces and impact points, for diagnosing hit registration.",
       "details": "The game protects this setting: it only changes with cheats on, so it is not a player setting. CoD2x only.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:377"
+        "src/PC/qcommon/cod2x_features.c:385"
       ],
       "guided": false,
       "control": {
@@ -2949,7 +2971,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 27,
+              "line": 35,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4096,
@@ -2978,7 +3000,7 @@
       "summary": "Shows the compass, objectives and friendly markers.",
       "details": "CoD2x only. Turning it off hides the compass and the CoD2x drawing tied to it. On by default. Servers can still affect what the match HUD shows.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:27"
+        "src/PC/qcommon/cod2x_features.c:35"
       ],
       "guided": false,
       "control": {
@@ -3358,7 +3380,7 @@
             },
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 170,
+              "line": 171,
               "mechanism": "Dvar_RegisterEnum",
               "type": "enum",
               "flags": 4097,
@@ -3401,7 +3423,7 @@
       "details": "Simple shows frames per second, with the lowest and highest recent values and a figure for how much they vary. Verbose adds counts of triangles drawn and texture memory in use. Time shows milliseconds per frame instead, with the same extra counts. It averages the last 32 frames and is not a benchmark.",
       "sources": [
         "src/PC/cgame_mp/cg_main_mp.c:1096",
-        "src/PC/client_mp/cl_scrn_mp.c:170"
+        "src/PC/client_mp/cl_scrn_mp.c:171"
       ],
       "guided": true,
       "control": {
@@ -3419,7 +3441,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 171,
+              "line": 172,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -3457,7 +3479,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:171"
+        "src/PC/client_mp/cl_scrn_mp.c:172"
       ],
       "guided": false,
       "control": {
@@ -3472,7 +3494,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 172,
+              "line": 173,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -3510,7 +3532,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:172"
+        "src/PC/client_mp/cl_scrn_mp.c:173"
       ],
       "guided": false,
       "control": {
@@ -3525,7 +3547,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 173,
+              "line": 174,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -3563,7 +3585,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:173"
+        "src/PC/client_mp/cl_scrn_mp.c:174"
       ],
       "guided": false,
       "control": {
@@ -3819,7 +3841,7 @@
             },
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 176,
+              "line": 177,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4097,
@@ -3851,7 +3873,7 @@
       "details": "One trace shows how old your newest update is and the other shows your ping, marking updates that were lost. It appears only when you are connected to another player's server. It helps you read your connection and does not fix it.",
       "sources": [
         "src/PC/cgame_mp/cg_main_mp.c:1135",
-        "src/PC/client_mp/cl_scrn_mp.c:176"
+        "src/PC/client_mp/cl_scrn_mp.c:177"
       ],
       "guided": true,
       "control": {
@@ -3870,7 +3892,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 177,
+              "line": 178,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4097,
@@ -3900,7 +3922,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:177"
+        "src/PC/client_mp/cl_scrn_mp.c:178"
       ],
       "guided": false,
       "control": {
@@ -4324,7 +4346,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 26,
+              "line": 34,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4096,
@@ -4353,7 +4375,7 @@
       "summary": "Shows who you are watching while you spectate.",
       "details": "CoD2x only. It draws a 'following' line with the player's name at the top centre while you spectate. On by default.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:26"
+        "src/PC/qcommon/cod2x_features.c:34"
       ],
       "guided": false,
       "control": {
@@ -5017,7 +5039,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 35,
+              "line": 43,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -5055,7 +5077,7 @@
       "summary": "Moves the game messages and killfeed left or right.",
       "details": "CoD2x only. 0 keeps the usual position.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:35"
+        "src/PC/qcommon/cod2x_features.c:43"
       ],
       "guided": false,
       "control": {
@@ -5070,7 +5092,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 36,
+              "line": 44,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -5108,7 +5130,7 @@
       "summary": "Moves the game messages and killfeed up or down.",
       "details": "CoD2x only. 0 keeps the usual position.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:36"
+        "src/PC/qcommon/cod2x_features.c:44"
       ],
       "guided": false,
       "control": {
@@ -5123,7 +5145,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 37,
+              "line": 45,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -5161,7 +5183,7 @@
       "summary": "Scales the text of the game messages and killfeed.",
       "details": "CoD2x only. 1 keeps the usual size.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:37"
+        "src/PC/qcommon/cod2x_features.c:45"
       ],
       "guided": false,
       "control": {
@@ -8248,7 +8270,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 28,
+              "line": 36,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4096,
@@ -8285,7 +8307,7 @@
       "summary": "Moves the compass sideways on the screen.",
       "details": "CoD2x only. It runs from -640 to 640, and 0 is the usual position.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:28"
+        "src/PC/qcommon/cod2x_features.c:36"
       ],
       "guided": false,
       "control": {
@@ -8300,7 +8322,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 29,
+              "line": 37,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4096,
@@ -8337,7 +8359,7 @@
       "summary": "Moves the compass up or down on the screen.",
       "details": "CoD2x only. It runs from -480 to 480, and 0 is the usual position.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:29"
+        "src/PC/qcommon/cod2x_features.c:37"
       ],
       "guided": false,
       "control": {
@@ -8401,6 +8423,26 @@
                 "value": 3.40282347e+38
               },
               "name": "cg_hudCompassSize"
+            },
+            {
+              "path": "src/PC/qcommon/cod2x_features.c",
+              "line": 29,
+              "mechanism": "Dvar_RegisterFloat",
+              "type": "float",
+              "flags": 4097,
+              "default": {
+                "status": "literal",
+                "value": 1.0
+              },
+              "minimum": {
+                "status": "literal",
+                "value": 0.0
+              },
+              "maximum": {
+                "status": "literal",
+                "value": 3.40282347e+38
+              },
+              "name": "cg_hudCompassSize"
             }
           ],
           "flags": 4097,
@@ -8413,16 +8455,18 @@
           "editable": true
         }
       },
-      "cod2x": "unchanged",
+      "cod2x": "changed",
       "origins": [
-        "stock"
+        "stock",
+        "cod2x"
       ],
       "group": "hud",
       "title": "Compass size",
       "summary": "How large the compass is; 0 hides it.",
       "details": "A multiplier, 1 by default. A PunkBuster stock list allowed 0.5 to 2, and published configs use 1 to 1.2.",
       "sources": [
-        "src/PC/cgame_mp/cg_main_mp.c:1105"
+        "src/PC/cgame_mp/cg_main_mp.c:1105",
+        "src/PC/qcommon/cod2x_features.c:29"
       ],
       "guided": false,
       "control": {
@@ -15132,7 +15176,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 23,
+              "line": 31,
               "mechanism": "Dvar_RegisterString",
               "type": "string",
               "flags": 4097,
@@ -15162,7 +15206,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:23"
+        "src/PC/qcommon/cod2x_features.c:31"
       ],
       "guided": false,
       "control": {
@@ -15177,7 +15221,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 24,
+              "line": 32,
               "mechanism": "Dvar_RegisterString",
               "type": "string",
               "flags": 4097,
@@ -15207,7 +15251,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:24"
+        "src/PC/qcommon/cod2x_features.c:32"
       ],
       "guided": false,
       "control": {
@@ -15222,7 +15266,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 22,
+              "line": 30,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4097,
@@ -15252,7 +15296,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:22"
+        "src/PC/qcommon/cod2x_features.c:30"
       ],
       "guided": false,
       "control": {
@@ -15421,7 +15465,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 376,
+              "line": 384,
               "mechanism": "Dvar_RegisterInt",
               "type": "int",
               "flags": 4224,
@@ -15459,7 +15503,7 @@
       "summary": "A CoD2x variant of the third-person camera.",
       "details": "The game protects this setting: it only changes with cheats on, so it is not a player setting. Mode 1 orbits the player without checking for walls. CoD2x only.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:376"
+        "src/PC/qcommon/cod2x_features.c:384"
       ],
       "guided": false,
       "control": {
@@ -18711,7 +18755,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 382,
+              "line": 390,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4097,
@@ -18741,7 +18785,7 @@
       "summary": "Hides the server address on the scoreboard and masks the digits of IP addresses on screen.",
       "details": "CoD2x only. Useful when streaming or recording. A server can ask for the same with its own setting. Off by default.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:382"
+        "src/PC/qcommon/cod2x_features.c:390"
       ],
       "guided": false,
       "control": {
@@ -20760,7 +20804,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 404,
+              "line": 412,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4160,
@@ -20790,7 +20834,7 @@
       "summary": "Whether the update check found a newer CoD2x.",
       "details": "The game sets it itself when it checks for a CoD2x update; it is read-only and not a player setting. It is 1 only after a check found a newer version.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:404"
+        "src/PC/qcommon/cod2x_features.c:412"
       ],
       "guided": false,
       "control": {
@@ -20805,7 +20849,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 405,
+              "line": 413,
               "mechanism": "Dvar_RegisterString",
               "type": "string",
               "flags": 4160,
@@ -20835,7 +20879,7 @@
       "summary": "Where the newer CoD2x version was announced to be.",
       "details": "The game sets it itself when it checks for a CoD2x update; it is read-only and not a player setting. This Mac build does not install Windows updates; it opens the release page instead.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:405"
+        "src/PC/qcommon/cod2x_features.c:413"
       ],
       "guided": false,
       "control": {
@@ -20850,7 +20894,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 406,
+              "line": 414,
               "mechanism": "Dvar_RegisterString",
               "type": "string",
               "flags": 4160,
@@ -20880,7 +20924,7 @@
       "summary": "The CoD2x version this game is running.",
       "details": "The game sets it itself when it checks for a CoD2x update; it is read-only and not a player setting. It is filled in when the update check finds a newer version.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:406"
+        "src/PC/qcommon/cod2x_features.c:414"
       ],
       "guided": false,
       "control": {
@@ -20895,7 +20939,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 407,
+              "line": 415,
               "mechanism": "Dvar_RegisterString",
               "type": "string",
               "flags": 4160,
@@ -20925,7 +20969,7 @@
       "summary": "The newer CoD2x version the update check found.",
       "details": "The game sets it itself when it checks for a CoD2x update; it is read-only and not a player setting. It is empty until a check finds one.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:407"
+        "src/PC/qcommon/cod2x_features.c:415"
       ],
       "guided": false,
       "control": {
@@ -22686,7 +22730,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 401,
+              "line": 409,
               "mechanism": "Dvar_RegisterInt",
               "type": "int",
               "flags": 4097,
@@ -22725,7 +22769,7 @@
       "summary": "On Windows, sets how many processor cores the game runs on.",
       "details": "CoD2x only. -1 means every core and 0 leaves it alone. macOS has no per-process core affinity, so on a Mac this setting is accepted and changes nothing.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:401"
+        "src/PC/qcommon/cod2x_features.c:409"
       ],
       "guided": false,
       "control": {
@@ -22807,7 +22851,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 388,
+              "line": 396,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4097,
@@ -22837,7 +22881,7 @@
       "summary": "Puts the game on every processor core once at start.",
       "details": "CoD2x only. macOS has no per-process core affinity, so on a Mac this setting is accepted and changes nothing.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:388"
+        "src/PC/qcommon/cod2x_features.c:396"
       ],
       "guided": false,
       "control": {
@@ -24534,7 +24578,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 392,
+              "line": 400,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4096,
@@ -24563,7 +24607,7 @@
       "summary": "Shows the colours players put in their names in the killfeed.",
       "details": "CoD2x only. On by default. Turned off, names in the killfeed are shown as plain text.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:392"
+        "src/PC/qcommon/cod2x_features.c:400"
       ],
       "guided": false,
       "control": {
@@ -35566,7 +35610,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 380,
+              "line": 388,
               "mechanism": "Dvar_RegisterString",
               "type": "string",
               "flags": 18,
@@ -35596,7 +35640,7 @@
       "summary": "A login code for the CoD2x match system.",
       "details": "Set with a game command rather than here, protected from changes, and removed after you disconnect. CoD2x servers read it as player information.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:380"
+        "src/PC/qcommon/cod2x_features.c:388"
       ],
       "guided": false,
       "control": {
@@ -40570,7 +40614,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 395,
+              "line": 403,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4097,
@@ -40600,7 +40644,7 @@
       "summary": "Lets other apps have more of the processor while the game is not in front.",
       "details": "CoD2x only. Off by default. Turned on, the game runs at background priority after you switch to another app, and at normal priority again when you come back.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:395"
+        "src/PC/qcommon/cod2x_features.c:403"
       ],
       "guided": false,
       "control": {
@@ -53892,7 +53936,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 175,
+              "line": 176,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -53930,7 +53974,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:175"
+        "src/PC/client_mp/cl_scrn_mp.c:176"
       ],
       "guided": false,
       "control": {
@@ -62285,6 +62329,48 @@
       }
     },
     {
+      "name": "ui_background_hide",
+      "availability": "registered",
+      "variants": {
+        "cod2x": {
+          "sites": [
+            {
+              "path": "src/PC/ui_mp/ui_cod2x_menu.c",
+              "line": 746,
+              "mechanism": "Dvar_RegisterBool",
+              "type": "bool",
+              "flags": 0,
+              "default": {
+                "status": "literal",
+                "value": false
+              },
+              "name": "ui_background_hide"
+            }
+          ],
+          "flags": 0,
+          "flagNames": [],
+          "flagsDynamic": false,
+          "serverControlled": false,
+          "editable": true
+        }
+      },
+      "cod2x": "added",
+      "origins": [
+        "cod2x"
+      ],
+      "group": "other",
+      "title": "Background hide",
+      "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
+      "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
+      "sources": [
+        "src/PC/ui_mp/ui_cod2x_menu.c:746"
+      ],
+      "guided": false,
+      "control": {
+        "kind": "switch"
+      }
+    },
+    {
       "name": "ui_bigFont",
       "availability": "registered",
       "variants": {
@@ -64952,6 +65038,98 @@
       }
     },
     {
+      "name": "ui_options_previewShown",
+      "availability": "registered",
+      "variants": {
+        "cod2x": {
+          "sites": [
+            {
+              "path": "src/PC/ui_mp/ui_cod2x_menu.c",
+              "line": 748,
+              "mechanism": "Dvar_RegisterString",
+              "type": "string",
+              "flags": 0,
+              "default": {
+                "status": "literal",
+                "value": "0"
+              },
+              "name": "ui_options_previewShown"
+            }
+          ],
+          "flags": 0,
+          "flagNames": [],
+          "flagsDynamic": false,
+          "serverControlled": false,
+          "editable": true
+        }
+      },
+      "cod2x": "added",
+      "origins": [
+        "cod2x"
+      ],
+      "group": "other",
+      "title": "Options preview shown",
+      "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
+      "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
+      "sources": [
+        "src/PC/ui_mp/ui_cod2x_menu.c:748"
+      ],
+      "guided": false,
+      "control": {
+        "kind": "text"
+      }
+    },
+    {
+      "name": "ui_options_showGame",
+      "availability": "registered",
+      "variants": {
+        "cod2x": {
+          "sites": [
+            {
+              "path": "src/PC/ui_mp/ui_cod2x_menu.c",
+              "line": 747,
+              "mechanism": "Dvar_RegisterInt",
+              "type": "int",
+              "flags": 0,
+              "default": {
+                "status": "literal",
+                "value": 0
+              },
+              "minimum": {
+                "status": "literal",
+                "value": 0
+              },
+              "maximum": {
+                "status": "literal",
+                "value": 2
+              },
+              "name": "ui_options_showGame"
+            }
+          ],
+          "flags": 0,
+          "flagNames": [],
+          "flagsDynamic": false,
+          "serverControlled": false,
+          "editable": true
+        }
+      },
+      "cod2x": "added",
+      "origins": [
+        "cod2x"
+      ],
+      "group": "other",
+      "title": "Options show game",
+      "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
+      "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
+      "sources": [
+        "src/PC/ui_mp/ui_cod2x_menu.c:747"
+      ],
+      "guided": false,
+      "control": {
+        "kind": "number"
+      }
+    },
+    {
       "name": "ui_playerProfileAlreadyChosen",
       "availability": "registered",
       "variants": {
@@ -65342,6 +65520,48 @@
       "control": {
         "kind": "number",
         "unit": "ms"
+      }
+    },
+    {
+      "name": "ui_showGame",
+      "availability": "registered",
+      "variants": {
+        "cod2x": {
+          "sites": [
+            {
+              "path": "src/PC/ui_mp/ui_cod2x_menu.c",
+              "line": 745,
+              "mechanism": "Dvar_RegisterBool",
+              "type": "bool",
+              "flags": 0,
+              "default": {
+                "status": "literal",
+                "value": false
+              },
+              "name": "ui_showGame"
+            }
+          ],
+          "flags": 0,
+          "flagNames": [],
+          "flagsDynamic": false,
+          "serverControlled": false,
+          "editable": true
+        }
+      },
+      "cod2x": "added",
+      "origins": [
+        "cod2x"
+      ],
+      "group": "other",
+      "title": "Show game",
+      "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
+      "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
+      "sources": [
+        "src/PC/ui_mp/ui_cod2x_menu.c:745"
+      ],
+      "guided": false,
+      "control": {
+        "kind": "switch"
       }
     },
     {
@@ -69976,7 +70196,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 385,
+              "line": 393,
               "mechanism": "Cmd_AddCommand",
               "name": "decrease"
             }
@@ -69992,7 +70212,7 @@
       "summary": "Subtract one from a named integer or float setting.",
       "details": "CoD2x-only command. It uses the external setter, so normal cheat, read-only and delayed-application restrictions still apply.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:385"
+        "src/PC/qcommon/cod2x_features.c:393"
       ],
       "bindable": false,
       "menuLabel": null,
@@ -71376,7 +71596,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 350,
+              "line": 358,
               "mechanism": "Cmd_AddCommand",
               "name": "fs_processedList"
             }
@@ -71392,7 +71612,7 @@
       "summary": "Lists why each IWD file was loaded or ignored, for this start of the file system and the one before.",
       "details": "A troubleshooting command.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:350"
+        "src/PC/qcommon/cod2x_features.c:358"
       ],
       "bindable": false,
       "menuLabel": null
@@ -72050,7 +72270,7 @@
           "sites": [
             {
               "path": "src/PC/qcommon/cod2x_features.c",
-              "line": 384,
+              "line": 392,
               "mechanism": "Cmd_AddCommand",
               "name": "increase"
             }
@@ -72066,7 +72286,7 @@
       "summary": "Add one to a named integer or float setting.",
       "details": "CoD2x-only command. It uses the external setter, so normal cheat, read-only and delayed-application restrictions still apply.",
       "sources": [
-        "src/PC/qcommon/cod2x_features.c:384"
+        "src/PC/qcommon/cod2x_features.c:392"
       ],
       "bindable": false,
       "menuLabel": null,
@@ -77127,7 +77347,7 @@
             "sites": [
               {
                 "path": "src/PC/qcommon/cod2x_features.c",
-                "line": 363,
+                "line": 371,
                 "mechanism": "Dvar_RegisterInt",
                 "type": "int",
                 "flags": 4097,
@@ -77165,7 +77385,7 @@
         "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
         "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
         "sources": [
-          "src/PC/qcommon/cod2x_features.c:363"
+          "src/PC/qcommon/cod2x_features.c:371"
         ],
         "guided": false,
         "control": {
@@ -77180,7 +77400,7 @@
             "sites": [
               {
                 "path": "src/PC/qcommon/cod2x_features.c",
-                "line": 365,
+                "line": 373,
                 "mechanism": "Dvar_RegisterInt",
                 "type": "int",
                 "flags": 4097,
@@ -77218,7 +77438,7 @@
         "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
         "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
         "sources": [
-          "src/PC/qcommon/cod2x_features.c:365"
+          "src/PC/qcommon/cod2x_features.c:373"
         ],
         "guided": false,
         "control": {
@@ -77233,7 +77453,7 @@
             "sites": [
               {
                 "path": "src/PC/qcommon/cod2x_features.c",
-                "line": 364,
+                "line": 372,
                 "mechanism": "Dvar_RegisterInt",
                 "type": "int",
                 "flags": 4097,
@@ -77271,7 +77491,7 @@
         "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
         "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
         "sources": [
-          "src/PC/qcommon/cod2x_features.c:364"
+          "src/PC/qcommon/cod2x_features.c:372"
         ],
         "guided": false,
         "control": {
@@ -77286,7 +77506,7 @@
             "sites": [
               {
                 "path": "src/PC/qcommon/cod2x_features.c",
-                "line": 361,
+                "line": 369,
                 "mechanism": "Dvar_RegisterBool",
                 "type": "bool",
                 "flags": 4097,
@@ -77316,7 +77536,7 @@
         "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
         "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
         "sources": [
-          "src/PC/qcommon/cod2x_features.c:361"
+          "src/PC/qcommon/cod2x_features.c:369"
         ],
         "guided": false,
         "control": {
@@ -77331,7 +77551,7 @@
             "sites": [
               {
                 "path": "src/PC/qcommon/cod2x_features.c",
-                "line": 362,
+                "line": 370,
                 "mechanism": "Dvar_RegisterFloat",
                 "type": "float",
                 "flags": 4097,
@@ -77369,7 +77589,7 @@
         "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
         "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
         "sources": [
-          "src/PC/qcommon/cod2x_features.c:362"
+          "src/PC/qcommon/cod2x_features.c:370"
         ],
         "guided": false,
         "control": {
@@ -77384,7 +77604,7 @@
             "sites": [
               {
                 "path": "src/PC/qcommon/cod2x_features.c",
-                "line": 366,
+                "line": 374,
                 "mechanism": "Dvar_RegisterInt",
                 "type": "int",
                 "flags": 0,
@@ -77419,7 +77639,7 @@
         "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
         "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
         "sources": [
-          "src/PC/qcommon/cod2x_features.c:366"
+          "src/PC/qcommon/cod2x_features.c:374"
         ],
         "guided": false,
         "control": {
@@ -77436,7 +77656,7 @@
             "sites": [
               {
                 "path": "src/PC/qcommon/cod2x_features.c",
-                "line": 367,
+                "line": 375,
                 "mechanism": "Cmd_AddCommand",
                 "name": "fpstune"
               }
@@ -77452,7 +77672,7 @@
         "summary": "An engine command. See Expert for where it is registered.",
         "details": "Command availability may depend on the current game state. Registration alone does not establish that it is safe or useful in a bind.",
         "sources": [
-          "src/PC/qcommon/cod2x_features.c:367"
+          "src/PC/qcommon/cod2x_features.c:375"
         ],
         "bindable": false,
         "menuLabel": null

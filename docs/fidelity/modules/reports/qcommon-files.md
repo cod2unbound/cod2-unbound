@@ -16,7 +16,7 @@ Updated 2026-11-04.
 
 The isolated arm64 Release `cod2_macos_ded` build passed with two jobs at low priority. Both changed translation units compiled. The inactive-source guard against 15c8f12 reports zero mismatches in ten legacy configurations; this is a token check, not a byte-identical i386 build. No new tests, full CI or replays were run. These corrections are compiled and reviewed, not exercised. No assigned entry remains unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-profile.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

@@ -14,7 +14,7 @@ Existing native BGR/BGRA expansion, un-swapped little-endian wavelet uploads, ex
 
 The arm64 Release object compiles. Existing ASan/UBSan `bitmap_channels`, `lighting_lookup` and `wavelet_loading` fixtures pass. Lighting checks compare all lightmap bytes and exercise light-grid normalization and distinct generated cube faces. The wavelet fixture substitutes the codec and tests one BGRA face and lookahead padding, so six-face loading and tiny L8/A8 allocation changes were compiled and reviewed, not exercised. Water-map recreation, the Fresnel callback and raw JPEG image loading were not exercised. No new tests or cases were added.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-images.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 14 verification
 

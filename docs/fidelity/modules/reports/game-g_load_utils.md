@@ -40,8 +40,7 @@ not a fresh replay of this build. No whole-project parity claim is made. A
 trailing unpaired backslash in G_NewString retains an original undefined-read
 edge; this batch does not invent a replacement malformed-string policy.
 
-Private evidence:
-`/Users/stix/Library/Application Support/CoD2-native-decomp/g-load-utils-20261103.noindex/`.
+The supporting records are private.
 Both client/dedicated builds and scoped ABI audits pass in stock and CoD2x.
 Both legacy checks pass all ten inactive configurations. One fresh local review
 independently checked all bodies, literals and evidence and found no findings.

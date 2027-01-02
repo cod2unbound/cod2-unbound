@@ -62,5 +62,4 @@ overflow did not assert the absence of a configstring write; both are now covere
 remaining limits stand: larger jitter steps and the half-width boundary are not exercised
 by the control, and they rest on the full comparison.
 
-Private evidence: the replay baseline in
-`/Users/stix/Library/Application Support/CoD2-native-decomp/g-missile-20261104.noindex/`.
+The replay baseline is private.

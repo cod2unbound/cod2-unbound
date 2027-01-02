@@ -32,7 +32,7 @@ The assigned Linux definitions of `FS_FileCompare`, `FS_IsBaseGameDirOfType`, `F
 
 The arm64 Release `cod2_macos_ded` target compiled with `taskpolicy -b nice -n 19` and two jobs. Changed files have byte-identical preprocessor output against the base when `COD2_X64` is undefined. `git diff --check` passes. No tests were added, and no runtime, CI or replay checks were run. Corrections are compiled and reviewed, not exercised.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-universal-files.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

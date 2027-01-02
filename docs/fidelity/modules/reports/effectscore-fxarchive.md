@@ -24,7 +24,7 @@ Valid positive-count reads match Mac 0xa9e00's literal and zero-run state machin
 
 Both owned files compile with the native arm64 client engine flags. The arm64 Release `cod2_macos_ded` target builds, but excludes `FxArchive`; that build does not exercise archive code. Existing dedicated FX and `fx_channels` fixtures pass and do not cover archive reads or writes. No archive runtime fixture or new per-fix tests were added. No full CI or replay was run by this worker. Five OFF preprocessing configurations per changed source match the base, and `git diff --check` passes.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-fx-template.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

@@ -16,7 +16,7 @@ The remaining warning logic matches Mac: the enabled gate precedes the unsigned 
 
 The arm64 Release `cod2_macos_ded` build completed with exit 0 and compiled this file. Both changed paths were compiled and reviewed, but not exercised. The caller and drawing/reset consumers were read; `tests/fixes13/timing.c` only stubs `StatMon_Warning`, and no direct fixture was found. No tests were added or changed, as requested, and no full CI or replay was run. The `COD2_X64=OFF` source selection was checked byte-for-byte against the starting file.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-utils.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

@@ -12,7 +12,7 @@ The native volume path intentionally keeps RowPitch/SlicePitch copying, missing-
 
 The arm64 Release object compiles. The existing `volume_image_upload` ASan/UBSan fixture passes padded rows/slices, shifted mips, DXT1/DXT5 and tiny dimensions. It exercises retained volume behavior, not rejection of format 33. Full rendering was not exercised.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-images.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 14 verification
 

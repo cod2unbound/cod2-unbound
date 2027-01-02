@@ -18,7 +18,7 @@ The regular client object compiles without warnings with generated arm64 Release
 
 The four corrections are compiled and reviewed but not exercised in a running client. Grenade HUD fading and local/remote grenade sound origins remain for parent integration validation. No new tests, full CI, replays, pushes or shared-header edits were made. Nothing remains unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-weapons.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

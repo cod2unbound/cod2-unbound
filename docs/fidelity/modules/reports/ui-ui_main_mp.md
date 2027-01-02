@@ -34,7 +34,7 @@ The existing `tests/lp64/ui/run.py` suite passed with both stock and CoD2x datab
 
 The browser fixture exercises the default and both PB filter choices. It does not exercise the complete browser search/insertion flow, popup lifecycle, profile management, connection messages, download ETA layout, or talker fallback. Those changes are compiled and reviewed, not runtime-validated. Integration and full runtime validation remain with the orchestrator.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-ui-main.noindex/`. Private verdicts cover all 65 assigned IDs in the unit ledger.
+The supporting records are private. Private verdicts cover all 65 assigned IDs in the unit ledger.
 
 ## Integrated batch verification
 

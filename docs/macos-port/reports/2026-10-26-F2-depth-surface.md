@@ -56,7 +56,7 @@ From the integration checkout, with evidence outside Git:
 
 ```sh
 EVIDENCE="$HOME/Library/Application Support/CoD2-native-decomp/F2-depth-surface.noindex"
-DB=/Users/stix/Projects/cod2-native-wt/decomp-f1-script
+DB=~/Projects/cod2-native-wt/decomp-f1-script
 # Expected failure: 16 failing transition/default cases, 2 reattach controls pass.
 taskpolicy -b nice -n 19 python3 tests/lp64/renderer/run_depth_surface.py \
   --compile-db "$DB/build-macos/compile_commands.engine.json" \

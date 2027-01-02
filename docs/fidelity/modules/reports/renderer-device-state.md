@@ -32,7 +32,7 @@ A private source overlay records hashes for the actual selected texture, GL, buf
 
 Those fixtures exercise device/stage initialization, identity modelview validation, the no-enabled-light validation branches, existing raster/depth behavior and caller enum routing. They do not exercise material/light mutations, spotlight conversion, direct sampler/stage setter bodies, nonidentity transforms or the new texture synchronization path. Those changes are compiled and reviewed only. No whole combined client link, full CI, game replay or gameplay validation was run; local non-owned texture providers are older than the required integration prerequisites.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-device-state.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 17 verification
 

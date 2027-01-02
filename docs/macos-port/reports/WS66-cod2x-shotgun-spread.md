@@ -8,7 +8,7 @@ revision and changes no connection identity or admission policy.
 
 ## Behavior and source authority
 
-Read-only CoD2x reference `/Users/stix/Projects/cod2-native-refs/CoD2x`, clean
+Read-only CoD2x reference, clean
 HEAD `d8c54695a5239ac99d1dfe96212b809b1a54bfee`, version 1.4.6.8:
 
 - `src/shared/weapons.cpp:48–86` supplies two ordered eight-pellet distributions
@@ -73,8 +73,7 @@ actual SDK commands with that macro removed in each mode. An initial SDK
 comparison exposed shifted legacy assertion identifiers; placing the new
 declarations after the existing assertions restored identical compiler input.
 
-Private outputs are under
-`/Users/stix/Library/Application Support/CoD2-native-ws66/`, including
+Private outputs include
 `baseline-12f78f3`, `stock-verified`, and `codx-verified`. Input compile databases
 are the existing `CoD2-native-protocol/validation.noindex/{stock,codx}` engine
 databases. Source inspection notes and generated reference inputs stay private.

@@ -12,7 +12,7 @@ Examples checked include the existing one-based entity/model lists, propagation 
 
 The apparent extra native unlink calls are Mac-inline unlink bodies; the apparent missing native memset is compiler expansion. Attribute-decorated helpers missed by the source-view extractor were read directly from source. There were no shared-header changes or unresolved evidence gaps.
 
-The arm64 Release `cod2_macos_ded` target compiled and linked with `COD2_X64=ON`, using `taskpolicy -b nice -n 19` and two jobs. No new tests, full CI or replays were run. Runtime paths were not exercised. Private disassembly, constant checks and the build log are in `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cm-world.noindex/`.
+The arm64 Release `cod2_macos_ded` target compiled and linked with `COD2_X64=ON`, using `taskpolicy -b nice -n 19` and two jobs. No new tests, full CI or replays were run. Runtime paths were not exercised. The disassembly, constant checks and build log are private.
 
 ## Integrated batch verification
 

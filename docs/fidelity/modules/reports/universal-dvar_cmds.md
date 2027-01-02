@@ -20,7 +20,7 @@ The arm64 Release `cod2_macos_ded` target compiled at low priority with two jobs
 
 The OFF preprocessed source matches the assigned base in all five OFF configurations, and the changed file has no `__LINE__` expansion. No entries remain unchecked in this module.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-universal-dvar.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

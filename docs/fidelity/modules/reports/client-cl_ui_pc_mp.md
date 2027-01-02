@@ -14,7 +14,7 @@ All native read/write extents and the combined 2,978,944-byte marker now derive 
 
 No new tests, full CI or replays were run. The arm64 Release dedicated target built, and the client translation unit compiled separately with the configured client flags. All five OFF preprocessing configurations match the base; this file has no `__LINE__` expansions. The cache correction is compiled and reviewed, not exercised with filesystem round trips. No rows remain unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-screen.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

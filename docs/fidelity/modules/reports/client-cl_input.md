@@ -24,7 +24,7 @@ The arm64 Release dedicated target built successfully at low priority with two j
 
 The zero-downtime accumulated-time case and the negative mouse speed-limit case were compiled and reviewed but not exercised individually. Packet and voice transmission were not exercised by this worker. Five OFF preprocessing configurations match the base, and neither changed source uses `__LINE__`.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-input.noindex/`. The complete per-entry verdicts are in the private `client-input.ledger.json` unit ledger.
+The supporting records are private. The complete per-entry verdicts are in the private `client-input.ledger.json` unit ledger.
 
 ## Integrated batch verification
 

@@ -46,7 +46,7 @@ The texture follow-up closes0x002f1830: the native constructor installs the volu
 
 Both `cod2_macos` and `cod2_macos_ded` configured and built as arm64 Release, at low priority with at most two build jobs. Both relinked after the comparator change. The original comparator guard preserves all six inactive configurations. The subsequent AbsoluteTime type repair changes only the native port-on configuration; all five legacy configurations are identical. `git diff --check` passed. No new tests, full CI, replay, or runtime presentation was run. The comparator change is compiled and reviewed, not exercised.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-unmatched-imports.noindex/`. All 657 import-module IDs plus the MacTools_Sleep correction are covered in the submitted unit ledger; global routing files were not changed.
+The supporting records are private. All 657 import-module IDs plus the MacTools_Sleep correction are covered in the submitted unit ledger; global routing files were not changed.
 
 ## Integrated batch 14 verification
 

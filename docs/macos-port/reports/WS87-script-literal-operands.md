@@ -77,7 +77,7 @@ Run from this worktree:
 
 ```sh
 taskpolicy -b nice -n 19 python3 tests/lp64/script/compiler_checks.py \
-  --compile-db /Users/stix/.codex/worktrees/config-catalog/cod2-native/build-macos/compile_commands.engine.json \
+  --compile-db ~/.codex/worktrees/config-catalog/cod2-native/build-macos/compile_commands.engine.json \
   --output /tmp/ws87-review
 ```
 

@@ -28,7 +28,7 @@ The arm64 Release `cod2_macos_ded` target built with two low-priority jobs. Both
 
 No new tests, full CI or replays were run. These corrections were compiled and reviewed, not exercised. The valid stream tables use stream zero, so the declaration insertion correction needs a suitable runtime caller to exercise that branch.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-materials.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 16 verification
 

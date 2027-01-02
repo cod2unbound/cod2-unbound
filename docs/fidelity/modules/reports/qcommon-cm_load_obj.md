@@ -24,7 +24,7 @@ The ARM64 Release `cod2_macos_ded` target built with `COD2_X64=ON`, at low prior
 
 No new per-fix tests were written or fixtures changed. No CI or replay was run by this worker. The corrections are compiled and reviewed, but not exercised. Nothing remains unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cm-loading.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

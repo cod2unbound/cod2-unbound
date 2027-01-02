@@ -16,7 +16,7 @@ R_EndFrame remains unchecked. The local ownership/order corrections are compiled
 
 Verification: the four assigned renderer translation units compiled with the locally configured arm64 Release commands. The dedicated target built successfully with taskpolicy -b, nice 19 and two jobs; it does not compile these renderer files, so the separate object compilation supplies that coverage. Five COD2_X64-off source configurations have no guard differences. The edited source contains no __LINE__ uses. No new tests, full CI or replays were run. Corrections are compiled and reviewed, not runtime exercised.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-commands.noindex/`.
+The supporting records are private.
 
 The pool-zero selection is restricted to native Apple builds, matching the reviewed unconditional DISCARD caller. Non-Apple builds retain their existing rotation and lock-flag policy; no single-pool reuse contract was established for those providers. Parent compiled the final Apple object and repeated five OFF/actual-line comparisons after this scope correction.
 

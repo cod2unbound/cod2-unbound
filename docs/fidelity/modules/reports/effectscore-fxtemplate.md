@@ -32,7 +32,7 @@ Both owned files compile with native arm64 client engine flags, and the arm64 Re
 
 The focused fixtures do not exercise all corrected range, random endpoint, recurrence or malformed-input branches; those changes are compiled and reviewed only. No full CI or replay was run by this worker. Five OFF preprocessing configurations per changed source match the base, and `git diff --check` passes. Original source layout-assert line expansions are unchanged.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-fx-template.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

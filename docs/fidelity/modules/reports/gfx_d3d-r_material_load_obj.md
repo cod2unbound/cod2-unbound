@@ -28,7 +28,7 @@ The arm64 Release dedicated target and both changed Apple client objects compile
 
 No new tests, full CI or replays were run. These corrections were compiled and reviewed, not exercised; shader-cache loading, unsupported-capability rewrites and malformed parser inputs still require integration runtime validation.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-materials.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 16 verification
 

@@ -86,8 +86,7 @@ normal script error/notification contracts. The drop-queue dvar is restricted
 to 1..32. An original nonclient clip-only null dereference is outside defined
 behavior. Unchanged forwarders are accepted with their corrected callees.
 
-Machine-local evidence:
-`/Users/stix/Library/Application Support/CoD2-native-decomp/g-items-20261103.noindex/`.
+The supporting records are private.
 One fresh local batch review found no actionable defects. It checked all 29
 classifications, affected Mac blocks, fixture evidence and compatibility guards;
 its receipt is retained in the evidence directory. No external/per-fix review

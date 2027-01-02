@@ -1,7 +1,7 @@
 # WS56 — Current-release CoD2x readiness audit
 
 2026-10-07. Audited native base `3cdb7a3` on `codex/cod2x-readiness`.
-Reference: read-only `/Users/stix/Projects/cod2-native-refs/CoD2x`, clean HEAD
+Read-only CoD2x reference, clean HEAD
 `d8c54695a5239ac99d1dfe96212b809b1a54bfee`, version 1.4.6.8. The orchestrator
 independently checked the remote HEAD against this pin. All reference paths
 and line numbers below refer to that exact checkout; native paths refer to

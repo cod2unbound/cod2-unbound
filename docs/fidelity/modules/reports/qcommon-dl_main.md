@@ -14,7 +14,7 @@ The two query functions retain the Mac running-positive and MOTD-state semantics
 
 No shared headers were changed. `unifdef -UCOD2_X64` output is byte-identical to base 98acbdda83af69946e5a87fa94a85e40bf07a580. `cod2_macos_ded` compiled this translation unit in the worker's arm64 Release build with `taskpolicy -b nice -n 19` and two jobs; dedicated linking does not exercise this client subsystem. No new tests, HTTP transfers, full CI or replays were run. The one unchecked row and the transfer-level limits above remain for follow-up.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-net.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

@@ -29,7 +29,7 @@ identified `CM_TraceThroughTree` comparisons are now corrected in the follow-up 
 `!(s_val >= -0.001f)` gate in `cm_mesh.c` remains outside this change; no claim is made that its NaN behavior was repaired
 or that the former map-data assumption establishes complete input coverage.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/g-bgame-20261104.noindex/`.
+The supporting records are private.
 
 ## Independent math-caller follow-up — 2026-11-05
 

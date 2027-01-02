@@ -311,6 +311,16 @@ int main(void)
     dvar_t *debug;
     Cod2x_FeaturesInit();
     assert(radarInitializations == 1);
+    /* These controls must have their game defaults before the first map. */
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    const dvar_t *hints = Dvar_FindVar("cg_cursorHints");
+    const dvar_t *size = Dvar_FindVar("cg_hudCompassSize");
+    assert(hints && hints->type == 5 && hints->flags == 0x1001 && hints->current.integer == 4);
+    assert(hints->domain.integer.min == 0 && hints->domain.integer.max == 4);
+    assert(size && size->type == 1 && size->flags == 0x1001 && size->current.value == 1);
+#else
+    assert(!Dvar_FindVar("cg_cursorHints") && !Dvar_FindVar("cg_hudCompassSize"));
+#endif
     execute("increase", "test_int", NULL);
     assert(integer->current.integer == 8);
     execute("decrease", "test_float", NULL);

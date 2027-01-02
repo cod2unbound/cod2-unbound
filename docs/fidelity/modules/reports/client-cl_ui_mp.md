@@ -18,7 +18,7 @@ The restored `CLUI_SetPbClStatus` wrapper preserves Mac's enable/disable dispatc
 
 No new tests, full CI or replays were run. The arm64 Release dedicated target built, and the client translation unit compiled separately with the configured client flags. All five OFF preprocessing configurations match the base; there are no `__LINE__` expansions in this file. Corrections are compiled and reviewed, not exercised. No rows remain unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-screen.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 
