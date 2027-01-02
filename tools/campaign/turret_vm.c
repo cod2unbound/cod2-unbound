@@ -57,10 +57,10 @@ static void VehicleCenter(SpId id, float *point)
     LocalPoint(&body,(float[3]){0,0,36},point);
 }
 
-/* A mission can assign playerSpread and aiSpread after spawning a gun.
+/* Missions set gun spread and actor shields after spawning.
    Read the ordinary script variables in place. Registering a class field on
    every map would renumber VM objects in unrelated checkpoints. */
-static float ScriptSpread(SpId id, const char *field)
+static float ScriptNumber(SpId id, const char *field)
 {
     extern unsigned FindEntityId(int,int);
     extern VariableUnion *GetVariableValueAddress(unsigned);
@@ -76,7 +76,7 @@ static float ScriptSpread(SpId id, const char *field)
 void TurretReady(Fleet *f)
 {
     level = f;
-    f->scriptSpread = ScriptSpread;
+    f->scriptNumber = ScriptNumber;
     f->squad = soldiers;
     if (soldiers) {
         soldiers->vehicleCenter = VehicleCenter;
