@@ -47,6 +47,17 @@ internal static partial class Program
                 }
                 finally { root.Delete(recursive: true); }
             });
+        if (OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable("COD2_TEST_CDFS_ROOT") is { } cd)
+            Check("Windows reads a cabinet from a mounted ISO without requiring reparse tags", () =>
+            {
+                var drive = new DriveInfo(cd);
+                Equal(DriveType.CDRom, drive.DriveType);
+                Equal("CDFS", drive.DriveFormat);
+                using var file = Windows.Platform.WindowsFiles.Open(cd, "data1.cab", FileShare.Read);
+                Equal(true, file.ReadByte() >= 0);
+                Equal(true, Directory.Exists(Path.Join(cd, "main")));
+                Equal(false, new Windows.Platform.WindowsFiles().IsRegularFile(cd, "main"));
+            });
         using var document = Fixtures("game-files");
         var fixture = document.RootElement;
         byte[] whole = fixture.GetProperty("archives").EnumerateArray().First().Bytes("bytes");
