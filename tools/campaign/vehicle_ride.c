@@ -293,6 +293,10 @@ static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
         a[1] = yaw + fminf(limit,fmaxf(-limit,offset));
         a[0] = fminf(65,fmaxf(-65,remainderf(a[0],360)));
     }
+    /* The amphibious gunner turns with the deck. Carry the requested
+       heading too, even when the barrel is still catching up. */
+    if (v && v->wakeHeight && v->owner.generation == e->pose.id.generation && f->input.active)
+        f->input.yaw += remainderf(yaw-r->yaw,360);
     r->yaw = yaw;
     float height = PassengerSeat(f) ? h->state.eye[2]-h->state.player.feet[2] : 60;
     memcpy(h->state.player.feet,e->pose.origin,sizeof(h->state.player.feet));

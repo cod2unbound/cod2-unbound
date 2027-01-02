@@ -95,6 +95,7 @@ static int Move(SpHost *host)
         return 0;
     if (!SpMissionTick(host))
         return 0;
+    SpMountedAim(player->scene,&player->input.pitch,&player->input.yaw);
     for (int i = first; i < player->ps.eventSequence; i++) {
         int event = player->ps.events[i & 3];
         if (event < 1 || event > 46)

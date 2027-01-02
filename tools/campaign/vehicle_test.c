@@ -992,6 +992,20 @@ static void Crossing(void)
     RidersStep(&f);
     assert(PlayerGun(&f,g));
     assert(fabsf(h.state.eye[1]-(33*cosf(M_PI/18)-116*sinf(M_PI/18))) < .001f);
+    /* The gunner holds a target relative to the moving deck. After
+       a turn the barrel may still be catching up with that target. */
+    f.input.active = 1;
+    f.input.yaw = 17;
+    h.entities[1].pose.angles[1] = 359;
+    RidersStep(&f);
+    assert(fabsf(f.input.yaw-16) < .001f);
+    h.entities[1].pose.angles[1] = 1;
+    RidersStep(&f);
+    assert(fabsf(f.input.yaw-18) < .001f);
+    assert(PlayerGun(&f,g));
+    assert(g->angles[1] > 0 && g->angles[1] < f.input.yaw);
+    RidersStep(&f);
+    assert(fabsf(f.input.yaw-18) < .001f);
     assert(LeaveRide(&f,player,0));
     assert(fabsf(VehicleBody(&f,v->id).origin[2]-6) < .001f);
     SpEnd(&h);

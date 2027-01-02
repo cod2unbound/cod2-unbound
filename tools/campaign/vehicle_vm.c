@@ -204,6 +204,16 @@ int SpPlayerAtGun(SpWorld *w)
                g->mounted && g->owner.generation == player->pose.id.generation;
 }
 
+/* Movement can copy the previous view back into the command when
+   the barrel turns. Keep the requested aim for the next mouse delta.
+   A scripted lock releases the gun at its actual viewing angle. */
+void SpMountedAim(SpWorld *w, float *pitch, float *yaw)
+{
+    if (!SpPlayerAtGun(w)) return;
+    *pitch = fleet.input.active ? fleet.input.pitch : w->host->state.viewAngles[0];
+    *yaw = fleet.input.active ? fleet.input.yaw : w->host->state.viewAngles[1];
+}
+
 const char *SpMountedWeapon(SpWorld *w)
 {
     if (!SpPlayerAtGun(w)) return NULL;
