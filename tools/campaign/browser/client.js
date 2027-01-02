@@ -33,6 +33,7 @@ async function startCampaign({files, current, options, request, check, publish, 
         });
         if (check) {
           if (check.session) Module.ENV.COD2_CAMPAIGN_SESSION = check.session;
+          if (check.triple) Module.ENV.COD2_CAMPAIGN_THREE_PICTURES = '1';
           if (check.measure) Module.ENV.SP_DRAW_EVERY_TICK = '1';
           if (check.route) Module.ENV.COD2_CAMPAIGN_ROUTE = check.route;
           let limit = check.drive;
