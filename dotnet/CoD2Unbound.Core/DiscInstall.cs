@@ -19,11 +19,20 @@ public sealed class DiscInstall
     public long Bytes => archives.Values.Sum(item => item.Size);
     public string[] Missing => [.. GameArchives.Required.Select(path => path[5..]).Where(name => !archives.ContainsKey(name))];
     public int Count => archives.Count;
+    public bool NeedsVolume { get; private set; }
     public string Size => GameFilesWords.About(Bytes);
     public static string? PathProblem(string path) => SetupDiscovery.DataPathProblem(path) ??
         (GameSettings.SafeEngineText(path) ? null : "Choose a simpler folder name.");
 
     private static IOException Invalid() => new("This disc is incomplete or uses an unsupported format.");
+
+    private static int Cabinet(string name) =>
+        name.StartsWith("data", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".cab", StringComparison.OrdinalIgnoreCase)
+        && name.Length is 9 or 10 && int.TryParse(name.AsSpan(4, name.Length - 8), out int number) && number is > 0 and <= 99
+            ? number : 0;
+
+    public static bool IsInput(string name) => GameFilesCheck.IsGameArchive(name) ||
+        name.Equals("data1.hdr", StringComparison.OrdinalIgnoreCase) || Cabinet(name) != 0;
 
     public DiscInstall(IEnumerable<DiscFile> files)
     {
@@ -36,10 +45,12 @@ public sealed class DiscInstall
                 Add(name, new([new(file, 0, file.Bytes)], file.Bytes, false));
             else if (name == "data1.hdr")
                 header = header is null ? file : throw Invalid();
-            else if (name.StartsWith("data", StringComparison.Ordinal) && name.EndsWith(".cab", StringComparison.Ordinal)
-                && name.Length is 9 or 10 && int.TryParse(name.AsSpan(4, name.Length - 8), out int number) && number is > 0 and <= 99
-                && !volumes.TryAdd(number, file))
-                throw Invalid();
+            else
+            {
+                int number = Cabinet(name);
+                if (number != 0 && !volumes.TryAdd(number, file))
+                    throw Invalid();
+            }
         }
         if (header is not null)
             ReadHeader(header, volumes);
@@ -127,6 +138,8 @@ public sealed class DiscInstall
             }
             if (left == 0)
                 Add(name, new(parts, size, compressed));
+            else
+                NeedsVolume = true;
         }
     }
 
