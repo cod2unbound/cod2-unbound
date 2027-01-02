@@ -23,6 +23,11 @@ extern int SpScene(int check, int headless);
 extern int SpControlsWrite(void);
 extern void SpCheckAudio(int measure, int mixDrive);
 
+int SpFrameLimit(void)
+{
+    return com_maxfps->current.integer;
+}
+
 static void Settings(const char *data, const char *home, int check, int mixDrive)
 {
     Dvar_SetFromStringByName("fs_basepath", data);
@@ -36,7 +41,11 @@ static void Settings(const char *data, const char *home, int check, int mixDrive
                             getenv("COD2_CAMPAIGN_M_PITCH"),getenv("COD2_CAMPAIGN_M_YAW")};
     for (int i = 0; i < 3; ++i)
         if (values[i]) Dvar_SetFromStringByName(mouse[i],values[i]);
+    const char *sync = getenv("COD2_CAMPAIGN_SWAP_INTERVAL");
+    const char *cap = getenv("COD2_CAMPAIGN_MAXFPS");
     Dvar_SetFromStringByName("r_vsync", "1");
+    if (!check && sync && (!strcmp(sync,"0") || !strcmp(sync,"1")))
+        Dvar_SetFromStringByName("r_swapInterval",sync);
     Dvar_SetFromStringByName("cl_voice", "0");
     const char *map = getenv("COD2_CAMPAIGN_MAP");
     int measure = check && map && !getenv("COD2_CAMPAIGN_MENU") &&
@@ -47,6 +56,8 @@ static void Settings(const char *data, const char *home, int check, int mixDrive
     Dvar_RegisterInt("sys_sysMB", Sys_SystemMemoryMB(), 0, 65536, 0);
     com_dedicated = (dvar_t *)Dvar_RegisterInt("dedicated", 0, 0, 0, 0x1040);
     com_maxfps = Dvar_RegisterInt("com_maxfps", 0, 0, 1000, 0x1001);
+    if (!check && cap && *cap && strlen(cap) <= 4 && strspn(cap,"0123456789") == strlen(cap) && atoi(cap) <= 1000)
+        Dvar_SetFromStringByName("com_maxfps",cap);
     com_developer = Dvar_RegisterInt("developer", 0, 0, 2, 0x1000);
     com_developer_script = Dvar_RegisterBool("developer_script", 0, 0x1000);
     com_logfile = Dvar_RegisterInt("logfile", 0, 0, 2, 0x1000);

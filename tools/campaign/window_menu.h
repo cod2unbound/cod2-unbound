@@ -6,6 +6,10 @@
 enum { SP_MENU_RESUME = -1, SP_MENU_QUIT = 0, SP_MENU_ERROR = 1,
        SP_MENU_RETRY = 20, SP_MENU_RETURN = 22, SP_MENU_RESTART = 23, SP_MENU_SELECT = 24, SP_MENU_CHECKED = 25,
        SP_MENU_LOAD_ERROR = 26 };
+int SpFrameLimit(void);
+int SpWindowHidden(void);
+/* Return true after waiting so the caller rechecks both clocks. */
+int SpWaitForDisplay(double remainingMs);
 int SpWindowRead(void);
 int SpWindowMenu(const SpSave *checkpoint, int check);
 int SpMissionMenu(unsigned skill, const SpSave *checkpoint, int failed, const char *reason, int check);

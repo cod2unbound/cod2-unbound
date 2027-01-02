@@ -1,3 +1,4 @@
+#include "picture.h"
 #include "probe.h"
 #include "rig.h"
 #include "actor_vm.h"
@@ -130,6 +131,16 @@ static float ClipTime(const SpTrack *track, unsigned tick)
     return track->loop ? time-floorf(time) : fminf(1,time);
 }
 
+/* Never feed fractional animation times into the collision sampler. */
+static float DrawClipTime(const SpTrack *track, unsigned tick)
+{
+    if (spDrawTime.fraction >= 1 || !track->duration || !track->rate || tick <= track->began)
+        return ClipTime(track,tick);
+    float elapsed = (tick-track->began-1)+spDrawTime.fraction;
+    float time = elapsed/track->duration;
+    return track->loop ? time-floorf(time) : fminf(1,time);
+}
+
 static int DrawRigAtTick(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion,
                 const SpCastMember *actor, unsigned tick, float windowTime, int equipmentLayer)
 {
@@ -137,13 +148,13 @@ static int DrawRigAtTick(SpRig *rig, const float *origin, const float *angles, i
         return 0;
     int bits[4] = {-1,-1,-1,-1};
     if (rig->tree)
-        DObjUpdateClientInfo(rig->object, SP_TICK_MS * .001f);
+        DObjUpdateClientInfo(rig->object, spDrawTime.elapsed * .001f);
     if (rig->tree && actor && actor->motion.animation)
-        XAnimSetTime(rig->tree,1,ClipTime(&actor->motion,tick));
+        XAnimSetTime(rig->tree,1,DrawClipTime(&actor->motion,tick));
     else if (rig->tree && windowTime >= 0)
         XAnimSetTime(rig->tree,1,windowTime);
     if (rig->tree && equipmentLayer)
-        XAnimSetTime(rig->tree,equipmentLayer,ClipTime(&actor->equipment,tick));
+        XAnimSetTime(rig->tree,equipmentLayer,DrawClipTime(&actor->equipment,tick));
     if (!CL_DObjCreateSkelForBones(rig->object, bits, 0)) {
         DObjCalcAnim(rig->object, bits);
         DObjCalcSkel(rig->object, bits);
@@ -175,6 +186,7 @@ typedef struct {
     const char *models[5], *clip, *face, *equipment, *tag, *propTag, *straight, *down;
     unsigned began, faceBegan;
     float previous[3], direction;
+    int walking;
 } ActorView;
 
 /* Client handles 1024..1151 are reserved for the player's weapons. */
@@ -449,10 +461,14 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     }
     int same = v->id.generation == a->id.generation && v->id.slot == a->id.slot;
     SpEntity *e = mission->world->host->entities+pose->id.slot;
-    float dx = pose->origin[0]-v->previous[0], dy = pose->origin[1]-v->previous[1];
+    /* Classify locomotion from whole steps, not the distance travelled
+       since the last picture. A stationary sample must not restart a clip. */
+    const float *position = e->pose.origin;
+    float dx = position[0]-v->previous[0], dy = position[1]-v->previous[1];
     float distance2 = dx*dx+dy*dy;
     int walking = same && !e->parent.generation && distance2 > .01f && distance2 < 16*16;
-    float direction = walking ? atan2f(dy,dx)*(180/(float)M_PI) : v->direction;
+    if (!spDrawTime.first && same) walking = v->walking;
+    float direction = walking && spDrawTime.first ? atan2f(dy,dx)*(180/(float)M_PI) : v->direction;
     float windowTime;
     int posture = SpActorPosture(pose->id,&windowTime);
     const char *clip = a->motion.animation;
@@ -500,7 +516,7 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
             int look = a->scripted && i > 1;
             XAnimSetGoalWeight(v->rig.tree,i,a->directions[0]*a->directions[i],0,
                                look ? a->face.rate : a->motion.rate,0,1,changed);
-            if (look) XAnimSetTime(v->rig.tree,i,ClipTime(&a->face,mission->world->host->state.tick));
+            if (look) XAnimSetTime(v->rig.tree,i,DrawClipTime(&a->face,mission->world->host->state.tick));
         }
     }
     if (face && (changed || v->faceBegan != a->face.began)) {
@@ -509,7 +525,8 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     }
     if (equipmentLayer && changed)
         XAnimSetGoalWeight(v->rig.tree,equipmentLayer,1,0,a->equipment.rate,0,1,1);
-    memcpy(v->previous,pose->origin,sizeof(v->previous));
+    memcpy(v->previous,position,sizeof(v->previous));
+    v->walking = walking;
     v->direction = direction;
     if (camera) {
         SpPose p = *pose;

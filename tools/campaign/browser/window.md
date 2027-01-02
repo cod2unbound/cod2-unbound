@@ -37,6 +37,13 @@ the resulting frame before presenting it. The VM's compiler globals have
 private names so the renderer can use the engine's own string and animation
 tables in the same address space.
 
+In live play the display takes one picture per animation callback. While
+the page owns the pixel buffer, the game worker can sleep until the copy
+finishes or the next 50 ms command is due. A hidden page rests and starts
+its clock again when shown. This isolated page has no multiplayer loadout.
+The browser controls presentation and refresh. Accelerated checks keep
+their own command and drawing schedule.
+
 The page holds a browser lock for the session. A save is acknowledged only
 after its IndexedDB transaction completes. The campaign database keeps the
 current and previous generations separately from multiplayer. The native
@@ -59,7 +66,10 @@ Open the local page, select the two inputs and leave Launch untouched.
 Run [check_window.js](check_window.js) as a DevTools snippet in the outer
 page. It creates a disposable database, checks the menu and film mixer,
 plays the Moscow opening, verifies Continue and credits, and checks that
-an incompatible save is refused. It removes its test database afterwards.
+an incompatible save is refused. It also walks the same 180 steps twice,
+checking that 540 pictures keep the same commands and sounds and place
+the camera between successive positions. It removes its test database
+afterwards.
 
 For a later checkpoint, load [check_resume.js](check_resume.js) in the
 same outer page and call `await checkResume(training)`. Supply the encoded

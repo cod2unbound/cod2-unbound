@@ -35,6 +35,32 @@
     const sounds = log => log.match(/^Sound .+ duration .* ms$/gm)?.join('\n');
     expect(replay.includes('Drive client seed 1') && replay.includes('Drive end 345') &&
       sounds(replay) && sounds(replay) === sounds(drive), 'Recording used a different sound clock.');
+    // Repeat the same commands with extra draws. The seed clocks audio,
+    // so comparing only the final position could hide a repeated event.
+    const walk = {training:'141 0 0 w;179 0 0 .;', drive:180, seed:1};
+    const normal = await stage('test moscow', 'done', {...walk, measure:true});
+    const triple = await stage('test moscow', 'done', {...walk, triple:true});
+    const steps = log => log.match(/^(?:tick |Mix |Sound |Footstep |Hit |Shot |Drive end ).+$/gm)?.join('\n');
+    expect(normal.includes('Drive end 180 outcome 0 blocked 0') && steps(normal) === steps(triple),
+      'Drawing extra pictures changed a command or sound.');
+    const pictures = triple.split('\n').filter(line => line.startsWith('Picture ')).map(line => line.split(' '));
+    expect(pictures.length === 540, 'Expected three pictures per step.');
+    let moving = 0;
+    for (let i = 0; i < pictures.length; i++) {
+      const row = pictures[i], tick = Math.floor(i / 3) + 1;
+      expect(Number(row[1]) === tick && Number(row[2]) === (tick - 1) * 50 + [17, 33, 50][i % 3],
+        'Unexpected picture time.');
+      if (tick <= 141 || i % 3 === 2) continue;
+      const before = pictures[i - i % 3 - 1], after = pictures[i - i % 3 + 2];
+      for (const axis of [4, 5]) {
+        const a = Number(before[axis]), b = Number(after[axis]);
+        if (Math.abs(b - a) < 0.1) continue;
+        expect(Math.abs(Number(row[axis]) - (a + (b - a) * (i % 3 + 1) / 3)) < 0.002,
+          'The moving camera did not divide the step into thirds.');
+        ++moving;
+      }
+    }
+    expect(moving > 10, 'The picture check needs a moving camera.');
     const keys = Array.from({length:20}, (_, i) => i + 4).join(' ');
     const options = '2 3.5 -0.02 0.6 1 ' + keys + ' 1\n';
     for (const bad of [options + 'extra', options.replace(' 4 ', ' 5 '),

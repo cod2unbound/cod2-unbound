@@ -428,6 +428,22 @@ errors, missing bindings and host failures still stop the mission.
 Tests and sweeps are strict by default. Use `--play-errors` with `--check`
 to exercise normal recovery, including in a session.
 
+Live play samples mouse movement for each picture. Scripts, saved input,
+sound scheduling and movement still advance in 50 ms steps. The launcher
+passes the active loadout's frame cap and vertical sync through
+`COD2_CAMPAIGN_MAXFPS` (0 through 1000, zero for no cap) and
+`COD2_CAMPAIGN_SWAP_INTERVAL` (0 or 1). Checks ignore these values.
+
+For a presentation check, repeat a seeded Moscow window drive of 600
+ticks with `COD2_CAMPAIGN_THREE_PICTURES=1`. The client logs three
+`Picture` rows per step at offsets 17, 33 and 50 ms. The final eye
+position should match the tick. The other two divide ordinary movement
+into thirds. A camera cut holds the new position. Compare the sound,
+hit and input rows with the original drive. Capture requests occur on
+the final picture only. This check is separate from the usual sparse
+recording and screenshot checks. The `campaign_picture_test` target
+compares 600 commands with and without intermediate pictures.
+
 Use `--drive-seed 1` with `--check --drive` to repeat the client's random
 sequence on the same build. Pitch variation and busy channels can change
 when the script receives a sound completion. Seeded drives advance the

@@ -7,6 +7,18 @@ internal static partial class Program
 {
     private static void CampaignCases(JsonElement cases)
     {
+        Check("Single-player takes the active display timing and falls back to the launcher", () =>
+        {
+            var settings = new GameSettings { Fps = 120, Advanced = "com_maxfps 90" };
+            CampaignTiming Read(string cap, string sync) => CampaignTiming.ReadAsync(settings,
+                () => ValueTask.FromResult<ConfigProfile?>(new ConfigProfile("Main", "Main", true)
+                    { RequestedFrameLimit = cap, RequestedSwapInterval = sync })).AsTask().GetAwaiter().GetResult();
+            Equal(new CampaignTiming(0, true), Read("0", "1"));
+            Equal(new CampaignTiming(72, false), Read("72", "0"));
+            Equal(new CampaignTiming(90, false), Read("1001", "-1"));
+            Equal(new CampaignTiming(90, false), CampaignTiming.ReadAsync(settings,
+                () => throw new IOException()).AsTask().GetAwaiter().GetResult());
+        });
         Check("Single-player is private and opt-in", () =>
         {
             Equal(false, CampaignAccess.Enabled(null));

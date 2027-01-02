@@ -1,13 +1,31 @@
 import AppKit
 import SwiftUI
 
+/// Only the two display numbers cross into the campaign. The controller
+/// does not execute multiplayer configs or read another game's bindings.
+struct CampaignTiming: Sendable {
+    let frameLimit, swapInterval: Int
+
+    init(settings: GameSettings, loadout: LoadoutChoice?) {
+        let values = (try? settings.dvars()) ?? []
+        func number(_ name: String, _ range: ClosedRange<Int>) -> Int? {
+            guard let raw = values.last(where: { $0.0.lowercased() == name })?.1,
+                  let value = Int(raw), range.contains(value) else { return nil }
+            return value
+        }
+        frameLimit = loadout?.frameLimit ?? number("com_maxfps", 0...1000) ?? settings.fps
+        swapInterval = loadout?.swapInterval ?? number("r_swapinterval", 0...1) ?? (settings.vsync ? 1 : 0)
+    }
+}
+
 /// The app selects its own native controller. A mission name from
 /// the player's files is display text and never becomes a path or argument.
 private struct CampaignJob: Sendable {
     let directory, controller, home: URL
     let game: String
+    let timing: CampaignTiming?
 
-    init?(home: URL, game: String) {
+    init?(home: URL, game: String, timing: CampaignTiming? = nil) {
         let directory = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Campaign")
         let controller = directory.appendingPathComponent("campaign/campaign")
         guard FileManager.default.isExecutableFile(atPath: controller.path) else { return nil }
@@ -15,6 +33,7 @@ private struct CampaignJob: Sendable {
         self.controller = controller
         self.home = home
         self.game = game
+        self.timing = timing
     }
 
     private func process(_ arguments: [String]) -> Process {
@@ -26,6 +45,10 @@ private struct CampaignJob: Sendable {
         child.environment = ["PATH": "/usr/bin:/bin", "HOME": home.path, "CFFIXED_USER_HOME": home.path,
                              "COD2_MAC_SHADER_CACHE": home.appendingPathComponent("shaders").path,
                              "LANG": "en_US.UTF-8"]
+        if let timing {
+            child.environment?["COD2_CAMPAIGN_MAXFPS"] = String(timing.frameLimit)
+            child.environment?["COD2_CAMPAIGN_SWAP_INTERVAL"] = String(timing.swapInterval)
+        }
         if ProcessInfo.processInfo.environment["SDL_AUDIODRIVER"] == "dummy" {
             child.environment?["SDL_AUDIODRIVER"] = "dummy"
         }
@@ -143,7 +166,9 @@ struct CampaignSheet: View {
 
     private func play(_ arguments: [String]) {
         guard model.campaignEnabled, model.canNavigate, !model.snapshot, !model.shaderBusy, !model.approximate,
-              let job = CampaignJob(home: model.home, game: model.dataPath) else { access = .unavailable; return }
+              let job = CampaignJob(home: model.home, game: model.dataPath,
+                                    timing: CampaignTiming(settings: model.settings,
+                                        loadout: model.usesLoadouts ? model.loadoutPresentation.active : nil)) else { access = .unavailable; return }
         model.campaignRunning = true
         model.dismissSheet()
         Task { [model] in

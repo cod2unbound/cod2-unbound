@@ -751,7 +751,10 @@ static int WindowMenu(int screen, int check, const char *reason)
         SND_Update();
     }
     int result = MORE;
+    int cap = SpFrameLimit();
+    Uint32 interval = cap > 0 && cap < 30 ? (1000+cap-1)/cap : 34;
     for (unsigned frame = 0; result == MORE; ++frame) {
+        Uint32 began = SDL_GetTicks();
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (check && event.type != SDL_QUIT) continue;
@@ -759,6 +762,10 @@ static int WindowMenu(int screen, int check, const char *reason)
             if (result != MORE) break;
         }
         if (result != MORE) break;
+        if (!check && SpWindowHidden()) {
+            SDL_Delay(100);
+            continue;
+        }
         if (check && paused) {
             result = screen == FAILED ? CheckFailure(&panel,frame) : CheckPause(&panel,frame);
             if (result != MORE) break;
@@ -778,7 +785,9 @@ static int WindowMenu(int screen, int check, const char *reason)
         Paint(&panel);
         if (check && frame < 60 && frame%10 == 2) R_ScreenshotCommand(R_SCREENSHOT_JPG);
         re.EndFrame();
-        SDL_Delay(10);
+        Uint32 elapsed = SDL_GetTicks()-began;
+        if (check) SDL_Delay(10);
+        else if (elapsed < interval) SDL_Delay(interval-elapsed);
     }
     if (paused) {
         Dvar_SetInt(cl_paused,0);

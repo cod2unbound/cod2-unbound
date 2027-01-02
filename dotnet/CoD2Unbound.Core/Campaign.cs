@@ -5,6 +5,29 @@ using System.Text.Json;
 
 namespace CoD2Unbound.Core;
 
+// The campaign takes two display values. It never executes a multiplayer config.
+public readonly record struct CampaignTiming(int FrameLimit, bool Sync)
+{
+    public static async ValueTask<CampaignTiming> ReadAsync(GameSettings settings, Func<ValueTask<ConfigProfile?>> read)
+    {
+        ConfigProfile? profile;
+        try { profile = await read().ConfigureAwait(false); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { profile = null; }
+        List<(string Name, string Value)> values;
+        try { values = settings.Dvars(); }
+        catch (LaunchPlanException) { values = []; }
+
+        static int? Number(string? text, int limit) =>
+            int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int n) &&
+            n >= 0 && n <= limit ? n : null;
+        string? Value(string name) => values.FindLast(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
+        int cap = Number(profile?.RequestedFrameLimit, 1000) ?? Number(Value("com_maxfps"), 1000) ??
+            (int)Math.Clamp(settings.Fps, 0, 1000);
+        int sync = Number(profile?.RequestedSwapInterval, 1) ?? Number(Value("r_swapInterval"), 1) ?? (settings.Vsync ? 1 : 0);
+        return new(cap, sync == 1);
+    }
+}
+
 public sealed record CampaignMission(string Title, string Chapter, bool Unlocked, int Rank);
 public enum CampaignAction { Resume, New, Select }
 public readonly record struct CampaignChoice(CampaignAction Action, int Mission, int Difficulty)
