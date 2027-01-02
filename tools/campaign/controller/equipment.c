@@ -82,6 +82,7 @@ static int Vehicle(SpBuffer *out, const char *name, Fields *f)
     }
     SpFormat(out, "\nimpact %s %.9g %.9g\n", name, Value(f, "collisionDamage", 0, 1000000),
              Value(f, "collisionSpeed", 0, 10000));
+    SpFormat(out, "suspension %s %.9g\n", name, Value(f, "suspensionTravel", 0, 10000));
     return !f->bad;
 }
 

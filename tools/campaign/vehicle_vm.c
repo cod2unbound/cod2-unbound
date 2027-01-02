@@ -42,6 +42,15 @@ static unsigned definitionCount;
 int VehicleDefinition(const char *line)
 {
     if (TurretDefinition(line)) return 1;
+    if (!strncmp(line,"suspension ",11)) {
+        if (!definitionCount) Failure("suspension-order",0);
+        VehicleDef *d = definitions+definitionCount-1;
+        char name[64], extra;
+        if (sscanf(line,"suspension %63s %f %c",name,&d->suspensionTravel,&extra) != 2 ||
+            strcmp(name,d->name) || !(d->suspensionTravel >= 0 && d->suspensionTravel <= 10000))
+            Failure("suspension-definition",definitionCount);
+        return 1;
+    }
     if (!strncmp(line,"impact ",7)) {
         if (!definitionCount) Failure("impact-order",0);
         VehicleDef *d = definitions+definitionCount-1;
