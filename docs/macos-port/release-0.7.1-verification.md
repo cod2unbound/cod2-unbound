@@ -1,9 +1,33 @@
 # What we checked for 0.7.1
 
-These checks cover the changes since 0.7.0. They ran while the changes were
-being made, before the final packages were built.
+We checked the changes since 0.7.0 during development and again on the
+release builds on 2 January 2027.
 
-## Game and launcher
+## Release builds
+
+- We checked the signatures and notarisation of the Mac app and disk
+  image. The app in the updater ZIP matched the one in the disk image.
+  Both editions opened on Metal and OpenGL. For local Join checks we
+  used a copy with a separate app identifier. All four reached a match.
+- In a Windows 11 Arm guest, a standard user installed the signed x64
+  build, upgraded from 0.7.0, repaired it and uninstalled it. Six player
+  files stayed the same across the upgrade. Both editions ran on Toujane.
+  We also tried the Windows 10 layout in a test build, in both themes.
+- On Mac and Windows we tested the 0.7.0 update code with local feeds.
+  We tried the normal download, a missing list and a missing file.
+  Each updater rejected copies damaged in the middle or at the end.
+- In a Linux container we compared the programs and fonts in all four
+  desktop packages. Both servers answered. Original joined a local match.
+  CoD2x could not read enough machine information to start a match.
+- The ten desktop files come from v0.7.1. The browser package identifies
+  commit `8490528e6` and shows 0.7.1. Both editions hosted a local match
+  in Chromium, disconnected and played back a recording. In Chromium,
+  Firefox and WebKit we checked Reload, Save Log and a profile save
+  after a simulated storage failure.
+
+## Development checks
+
+### Game and launcher
 
 - On an Apple silicon Mac we checked the Picture effects switch with mixed
   settings, locked settings and Undo. In a Windows 11 guest we changed the
@@ -19,7 +43,7 @@ being made, before the final packages were built.
   checks ran x64 programs in a Windows 11 Arm guest. The Linux checks ran
   in a container.
 
-## Setup
+### Setup
 
 - We used two CD images in turn at the same drive letter on Windows and
   checked 16 file hashes. We also tested changing disc folders on Mac and
@@ -28,7 +52,7 @@ being made, before the final packages were built.
   On Windows we checked the help link in the launcher build and opened
   the checklist separately.
 
-## Browser
+### Browser
 
 - We tested both editions with a phone-sized browser window on Mac and
   checked the visible area in the Safari simulator. We turned the view
