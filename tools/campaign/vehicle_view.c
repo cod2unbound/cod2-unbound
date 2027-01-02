@@ -76,6 +76,9 @@ void SpVehicleEffects(SpWorld *world, const SpFrame *frame)
    cannon firing together advance the effects clock exactly once. */
 void SpVehicleStartFx(void)
 {
+    /* The chassis queues trails after the effects pass. Leave them
+       for the next step even when this step has more pictures. */
+    if (!spDrawTime.first) return;
     extern EffectTemplate *FX_RegisterEffect(const char *);
     extern void FX_PlayEffect(EffectTemplate *, const float *, const float *);
     for (unsigned i = 0; i < scene.pending; ++i) {
@@ -95,6 +98,15 @@ static const char *Dust(void)
         return "fx/dust/tread_dust_libya.efx";
     if (map && !strcmp(map,"elalamein")) return "fx/dust/tread_dust_elalamein.efx";
     return "fx/dust/tread_dust_brown.efx";
+}
+
+static SpPose ChassisPose(const SpPose *pose, const SpVehicleView *v)
+{
+    SpPose body = *pose;
+    body.origin[2] += v->suspension[0];
+    body.angles[0] += v->suspension[1];
+    body.angles[2] += v->suspension[2];
+    return body;
 }
 
 static void Trails(SpWorld *world, Chassis *car, const SpPose *pose, const SpVehicleView *view,
@@ -214,10 +226,7 @@ int SpVehicleModel(SpMission *mission, const SpPose *pose, const char *name, int
         for (int j = 0; j < 3; ++j)
             v.suspension[j] = old->suspension[j]+t*(v.suspension[j]-old->suspension[j]);
     }
-    SpPose body = *pose;
-    body.origin[2] += v.suspension[0];
-    body.angles[0] += v.suspension[1];
-    body.angles[2] += v.suspension[2];
+    SpPose body = ChassisPose(pose,&v);
     pose = &body;
     /* The world far plane does not reject dynamic model submissions.
        Apply the mission range before they reserve skin cache space. */
@@ -249,7 +258,16 @@ int SpVehicleModel(SpMission *mission, const SpPose *pose, const char *name, int
         GfxEntity *skin = R_AddRefEntityToScene(&e,(GfxModel){.obj=&car->object},NULL);
         if (skin) R_SkinGfxEntityDelayed(skin);
     }
-    if (spDrawTime.first) Trails(world,car,pose,&v,e.axis);
+    if (spDrawTime.first) {
+        /* Sample the completed step. The first picture may be only
+           partway to it, which changes both the 14-unit crossing and
+           the patch of road that receives the mark. */
+        if (t < 1) {
+            SpPose end = ChassisPose(&world->host->entities[car->id.slot].pose,&car->current);
+            AnglesToAxis(end.angles,e.axis);
+            Trails(world,car,&end,&car->current,e.axis);
+        } else Trails(world,car,pose,&v,e.axis);
+    }
     return 1;
 }
 
