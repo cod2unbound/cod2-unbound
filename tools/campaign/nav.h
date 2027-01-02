@@ -96,7 +96,7 @@ int NavForget(Nav *, const char *);
 int NavNearest(const Nav *, const float *, NavAgent);
 int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
 int NavDetour(Nav *, unsigned, unsigned, NavAgent, int occupied);
-int NavFollow(Nav *, unsigned, unsigned, NavAgent, const float *);
+int NavWalkPlan(Nav *, unsigned, unsigned, NavAgent, float, const float *, int *);
 int NavNextWithin(Nav *, unsigned, unsigned, NavAgent, float, double *);
 int NavNextToMark(Nav *, unsigned, unsigned, NavAgent, int);
 int NavAdmits(const Nav *, unsigned, NavAgent);

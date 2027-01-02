@@ -391,6 +391,35 @@ static void BoardingMark(void)
         assert(!Parked(&parked,p,p,NAV_WALK));
     }
     assert(a->arrived && NavDistance2(p,nodes[4].pos) < .01f);
+    /* The leader moves beyond the car. A follower must also take the
+       open exit instead of walking up to the vehicle and sidestepping. */
+    memcpy(h.entities[0].pose.origin,nodes[4].pos,sizeof(nodes[4].pos));
+    a->anchor = -1;
+    memset(p,0,sizeof(nodes[0].pos));
+    assert(ActorOrder(&squad,a,ACT_FOLLOW,-1,NULL,h.entities[0].pose.id));
+    assert(ActorTick(&squad) && p[0] == 0 && p[1] > 0);
+    memcpy(h.entities[0].pose.origin,nodes[5].pos,sizeof(nodes[5].pos));
+    /* At the first turn around the car the cheapest static path goes
+       back to the blocked junction. The far side is still reachable. */
+    NavLink bend[] = {{1,120},{2,90},{4,120},{0,90},{3,268},{4,210}};
+    nodes[0].count = 2;
+    nodes[1].first = 2;
+    nodes[2].first = 3;
+    nodes[2].count = 2;
+    nodes[3].first = 5;
+    nodes[3].pos[1] = 210;
+    g.links = bend;
+    nodes[5].count = nodes[6].count = 0;
+    a->anchor = -1;
+    memset(p,0,sizeof(nodes[0].pos));
+    assert(NavNext(&g,2,4,a->agent,NULL) == 0);
+    assert(ActorOrder(&squad,a,ACT_NODE,4,NULL,(SpId){0}));
+    for (int i = 0; i < 110 && !a->arrived; ++i) {
+        float before[] = {p[0],p[1],p[2]};
+        assert(ActorTick(&squad));
+        assert(!Parked(&parked,before,p,NAV_WALK));
+    }
+    assert(a->arrived && NavDistance2(p,nodes[4].pos) < .01f);
     parked = 0;
     a->anchor = -1;
     memset(p,0,sizeof(nodes[0].pos));

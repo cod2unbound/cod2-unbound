@@ -719,9 +719,10 @@ static int RegroupRoute(SpSquad *s, SpSoldier *a, int goal, int next)
 static int NextLink(SpSquad *s, SpSoldier *a, int goal)
 {
     Nav *g = s->nav;
+    const float *follow = NULL;
     if (s->scripted && a->order == ACT_FOLLOW && !a->friendlyChain.generation && a->agent.avoid < 0) {
         SpEntity *target = SpResolve(Host(s),a->follow);
-        if (target) return NavFollow(g,a->anchor,goal,a->agent,target->pose.origin);
+        if (target) follow = target->pose.origin;
     }
     float radius = s->scripted && a->order == ACT_NODE && goal == a->goal && !a->volume.generation &&
         g->world->bodies[g->nodes[goal].id.slot].radius > 0 ? a->radius : 0;
@@ -729,16 +730,18 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
     if (s->scripted && a->order == ACT_NODE && !a->volume.generation && !radius &&
         !mark->count && (mark->flags & 1))
         return NavNextToMark(g,a->anchor,goal,a->agent,a->stance);
-    int next = NavNextWithin(g,a->anchor,goal,a->agent,radius,NULL);
-    next = RegroupRoute(s,a,goal,next);
-    /* A parked vehicle can cover a walking link to a boarding mark.
-       Try the other exit at this junction, without closing the link
-       for later orders or changing the requested destination. */
+    int turn;
+    int first = NavWalkPlan(g,a->anchor,goal,a->agent,radius,follow,&turn);
+    int next = RegroupRoute(s,a,goal,first);
+    /* A short way back to a junction can lead straight into the same
+       parked vehicle. Check the exit as well as the approach before
+       abandoning a detour. Keep the checks local to this decision. */
     if (!s->scripted || !g->trace || next < 0 || a->noclip) return next;
     NavAgent route = a->agent;
     route.stances |= NAV_WALK;
-    if (NavOpen(g,a->anchor,next,route)) return next;
-    int other = NavNextWithin(g,a->anchor,goal,route,radius,NULL);
+    if (NavOpen(g,a->anchor,next,route) &&
+        (first != next || turn < 0 || NavOpen(g,next,turn,route))) return next;
+    int other = NavWalkPlan(g,a->anchor,goal,route,radius,follow,NULL);
     if (other >= 0 && other != goal && Occupied(s,a,other))
         other = NavDetour(g,a->anchor,goal,route,other);
     return other >= 0 ? other : next;
