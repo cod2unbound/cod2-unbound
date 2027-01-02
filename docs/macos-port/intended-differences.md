@@ -1019,6 +1019,11 @@ WebGL 2 and space for the game files.
 
 ## Browser CoD2x client controls
 
+The preview registers Cursor Hints and the compass size before joining a
+match, using the same defaults and limits as the client game. The browser
+review at `2b73d01c0` found only this registration change and its declarations
+in the control dependencies. The stable browser build excludes both.
+
 The CoD2x edition in the browser takes the same client controls as the desktop. A new connection turns the mouse on again after a server set `m_enable` to 0, and the console says when a server's CoD2x changes start, end or belong to an older version. `increase`, `decrease`, `sensitivity_MG`, `cg_thirdPersonMode`, `cg_debugBullets`, `m_debug` and the cheat-protected `player_` pose settings work. A command keeps `//` inside a web address, and a cached model surface that is in no list yet is left alone. The Original edition is unchanged.
 
 `com_autoaffinity`, `com_affinity` and `r_autopriority` are accepted and do nothing, because a page chooses neither its processor cores nor its priority. The mouse rate counters are absent because a page cannot count the reports of a mouse. With `m_debug` on, the browser prints each movement but not the menu cursor's place.
@@ -2452,7 +2457,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+      "reviewed": "2b73d01c0ae43dbd5e60bce234ee68fe1cfd6412",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/PC/cgame_mp/cg_cod2x_spectator.c",
