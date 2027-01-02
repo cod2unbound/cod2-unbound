@@ -5,7 +5,7 @@ namespace CoD2Unbound.Core;
 
 /// A local controller in the installed app. Never search the game folder, user
 /// PATH or current directory for a helper program.
-internal sealed class CampaignProcess(string root, string data, string home)
+internal sealed class CampaignProcess(string root, string data, string home, CampaignTiming? timing = null)
 {
     internal static bool Enabled => CampaignAccess.Enabled(Environment.GetEnvironmentVariable(CampaignAccess.Switch));
 
@@ -19,6 +19,11 @@ internal sealed class CampaignProcess(string root, string data, string home)
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = root,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
+        if (timing is { } display)
+        {
+            start.Environment["COD2_CAMPAIGN_MAXFPS"] = display.FrameLimit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            start.Environment["COD2_CAMPAIGN_SWAP_INTERVAL"] = display.Sync ? "1" : "0";
+        }
         if (OperatingSystem.IsLinux())
         {
             // The archive launcher already supplies SDL and the graphics libraries.

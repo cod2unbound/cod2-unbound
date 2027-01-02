@@ -27,7 +27,8 @@ internal sealed partial class Window
     {
         if (!CampaignProcess.Enabled || launcher.Game.Running || campaignRunning) return;
         string root = Path.Join(AppContext.BaseDirectory, "Campaign");
-        var process = new CampaignProcess(root, app.Setup.DataPath, app.Folders.Data.Root);
+        var timing = await CampaignTiming.ReadAsync(app.Settings, async () => await DisplayProfileAsync());
+        var process = new CampaignProcess(root, app.Setup.DataPath, app.Folders.Data.Root, timing);
         var access = await process.ReadAsync();
         if (closed || quitting || launcher.Game.Running) return;
         if (access.State == "missing")

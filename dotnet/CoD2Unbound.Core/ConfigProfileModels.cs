@@ -58,6 +58,8 @@ public sealed record ConfigProfile(string Id, string DisplayName, bool IsActive)
 {
     public string? RequestedResolution { get; init; }
     public string? RequestedMonitor { get; init; }
+    public string? RequestedFrameLimit { get; init; }
+    public string? RequestedSwapInterval { get; init; }
 }
 
 public sealed record ConfigProfileVersion(ImmutableArray<byte> Config, ImmutableArray<byte>? Metadata, ImmutableArray<byte>? Chain = null)
