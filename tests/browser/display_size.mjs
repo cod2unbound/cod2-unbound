@@ -7,22 +7,29 @@ import {runInNewContext} from 'node:vm';
 const source = readFileSync(new URL('../../src/web/seams/r_init/01.inc', import.meta.url), 'utf8');
 const code = source.match(/MAIN_THREAD_EM_ASM\(\{([\s\S]+?)\}, width, height/)[1];
 
-function nativeSize({fullscreen = true, enabled = true, granted = false,
+function nativeSize({fullscreen = true, enabled = true, granted = false, touchViewport = false,
     screen = {width:3008, height:1692}, scale = 2} = {}) {
-  const size = new Int32Array(2), Module = {};
+  const size = new Int32Array(2), Module = {touchViewport};
   runInNewContext(code, {
     window:{innerWidth:1280, innerHeight:748, devicePixelRatio:scale, screen},
     document:{fullscreenEnabled:enabled, fullscreenElement:granted ? {} : null},
     HEAP32:size, Module, $0:0, $1:4, $2:Number(fullscreen),
   });
   // Only the screen's own word is handed to the page, which checks it once full screen is real.
-  assert.deepEqual([Module.toldWidth, Module.toldHeight], fullscreen && enabled && !granted && screen?.width && screen.height ? [...size] : [0, 0]);
+  assert.deepEqual([Module.toldWidth, Module.toldHeight], fullscreen && !touchViewport && enabled && !granted && screen?.width && screen.height ? [...size] : [0, 0]);
   return [...size];
 }
 
 test('Native targets the full display before the browser grants fullscreen', () => {
   assert.deepEqual(nativeSize(), [6016,3384]);
   assert.deepEqual(nativeSize({screen:{width:1536,height:864},scale:1.25}), [1920,1080]);
+});
+
+test('a touch game follows the tab even while fullscreen is pending', () => {
+  // A phone can keep reporting an upright screen after the page turns sideways.
+  const options = {touchViewport:true, screen:{width:440,height:956}, scale:3};
+  assert.deepEqual(nativeSize(options), [3840,2244]);
+  assert.deepEqual(nativeSize({...options,granted:true}), [3840,2244]);
 });
 
 test('Native uses the viewport in a tab, without usable screen metrics, or once fullscreen', () => {

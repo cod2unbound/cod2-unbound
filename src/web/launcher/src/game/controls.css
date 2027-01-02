@@ -16,11 +16,23 @@
   position: fixed;
   inset: 0;
   margin: auto;
-  width: min(100vw, var(--canvas-width, 100vw));
-  height: min(100vh, var(--canvas-height, 100vh));
+  inline-size: min(100vw, var(--canvas-width, 100vw));
+  block-size: min(100vh, var(--canvas-height, 100vh));
   display: none;
   background: var(--color-black);
   outline: none;
+}
+/* Only a touch game follows the phone's bars and on-screen keyboard. */
+:root:has(#touchPlay) {
+  background: var(--color-black);
+}
+body:has(#touchPlay) #canvas {
+  --view-width: var(--visible-width, 100dvw);
+  --view-height: var(--visible-height, 100dvh);
+  inline-size: min(var(--view-width), calc(var(--view-height) * var(--canvas-aspect)));
+  block-size: min(var(--view-height), calc(var(--view-width) / var(--canvas-aspect)));
+  inset-inline: var(--visible-left, 0%) calc(100% - var(--view-width) - var(--visible-left, 0%));
+  inset-block: var(--visible-top, 0%) calc(100% - var(--view-height) - var(--visible-top, 0%));
 }
 /* WebKit can restore its arrow several frames after pointer lock ends.
    Alternate two invisible cursors briefly, then let the shell reset to none. */

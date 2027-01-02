@@ -9,7 +9,10 @@
    have no camera, without feeding any menu state back into the script. */
 typedef struct {
     unsigned compass, selected, markers[SP_OBJECTIVES], rings[SP_OBJECTIVES];
+    unsigned pulseEnd[SP_OBJECTIVES];
 } HudClock;
+
+enum { HUD_PULSE_TICKS = 10000/SP_TICK_MS };
 
 typedef struct {
     unsigned ammo, grenades;
@@ -52,12 +55,21 @@ static inline void HudCompassTick(HudClock *clock, const SpPresentation *ui, uns
     unsigned selected = 0;
     for (int i = 0; i < SP_OBJECTIVES; ++i) {
         const SpObjective *o = ui->objectives+i;
-        if (i == ui->current || o->additional) selected |= 1u<<i;
-        if (clock->markers[i] != o->markers || clock->rings[i] != o->ringUntil) {
-            if ((selected & (1u<<i)) || o->ringUntil > now) show = 1;
-            clock->markers[i] = o->markers;
-            clock->rings[i] = o->ringUntil;
+        unsigned bit = 1u<<i;
+        if (i == ui->current || o->additional) selected |= bit;
+        /* Both a new current objective and an explicit ring start the
+           pointer pulse. Its primary position keeps the compass awake
+           for the whole pulse, then the ordinary fade timer takes over. */
+        if (!(selected & bit)) clock->pulseEnd[i] = 0;
+        else {
+            if (!(clock->selected & bit) || (o->ringUntil && o->ringUntil != clock->rings[i]))
+                clock->pulseEnd[i] = now+HUD_PULSE_TICKS;
+            int primary = o->positioned || (o->markers & 1);
+            if (clock->markers[i] != o->markers || (primary && now < clock->pulseEnd[i]))
+                show = 1;
         }
+        clock->markers[i] = o->markers;
+        clock->rings[i] = o->ringUntil;
     }
     if (show || selected != clock->selected) clock->compass = now;
     clock->selected = selected;

@@ -18,6 +18,7 @@
 #include "run_file.h"
 extern int SpBriefing(SpMission *, int, int);
 extern int SpDriveEvents(void);
+extern void Dvar_SetFloatByName(const char *, float);
 #include <SDL_events.h>
 #include <SDL_timer.h>
 
@@ -752,7 +753,10 @@ int SpScene(int check, int headless)
                 hit.surfaceFlags,hit.contents,cm.numStaticModels);
     }
     Mantle_CreateAnims(Hunk_AllocXAnimServer);
-    if (!headless) re.LoadWorld(path, NULL);
+    if (!headless) {
+        re.LoadWorld(path, NULL);
+        SpApplyGlow(Dvar_SetFloatByName);
+    }
     Opening(mission);
     SpPlayerInit(&player, world);
     if (!headless) {

@@ -57,7 +57,7 @@ int main(void)
     HudClock clock = {0};
     SpPresentation ui = {.current = 2};
     SpObjective *goal = &ui.objectives[2];
-    goal->markers = 31;
+    goal->markers = 30; /* Additional points only, no primary pointer. */
     HudCompassTick(&clock,&ui,50,0);
     assert(HudFade(clock.compass,50,8000) == 1);
     HudCompassTick(&clock,&ui,203,0);
@@ -65,7 +65,7 @@ int main(void)
     goal->points[3][0] = 90; /* Moving a point doesn't restart the clock. */
     HudCompassTick(&clock,&ui,210,0);
     assert(!HudFade(clock.compass,210,8000));
-    goal->markers = 15;
+    goal->markers = 14;
     HudCompassTick(&clock,&ui,211,0);
     assert(clock.compass == 211);
     ui.objectives[31].additional = 1;
@@ -75,6 +75,35 @@ int main(void)
     HudCompassTick(&clock,&ui,431,0);
     assert(clock.compass == 430);
     assert(HudFade(0,0,8000) == 0 && HudFade(10,9,8000) == 0);
+    /* Selecting a current objective starts the pointer pulse even
+       when the mission never calls objective_ring. The 8 s timeout
+       runs from the last frame of the 10 s pulse. */
+    HudClock dial = {0};
+    goal->positioned = 1;
+    goal->location[0] = 50;
+    goal->markers = 0;
+    HudCompassTick(&dial,&ui,60,0);
+    HudCompassTick(&dial,&ui,259,0);
+    assert(dial.compass == 259);
+    HudCompassTick(&dial,&ui,260,0);
+    HudCompassTick(&dial,&ui,320,0);
+    assert(dial.compass == 259 && HudFade(dial.compass,320,8000) == 1);
+    assert(!HudFade(dial.compass,419,8000));
+    goal->ringUntil = 450;
+    HudCompassTick(&dial,&ui,430,0);
+    HudCompassTick(&dial,&ui,629,0);
+    assert(dial.compass == 629);
+    HudCompassTick(&dial,&ui,630,0);
+    assert(dial.compass == 629);
+    ui.current = -1;
+    HudCompassTick(&dial,&ui,640,0);
+    ui.current = 2;
+    HudCompassTick(&dial,&ui,650,0);
+    HudCompassTick(&dial,&ui,750,0);
+    assert(dial.compass == 750);
+    goal->positioned = 0;
+    HudCompassTick(&dial,&ui,751,0);
+    assert(dial.compass == 750);
     HudGear gear = {0};
     SpInventory inv = {.current = 1, .count = 4};
     inv.items[1] = (SpWeapon){.owned = 1, .kind = SP_PRIMARY, .clip = 8, .reserve = 80};
