@@ -551,6 +551,9 @@ int SpSceneModel(SpMission *mission, const SpPose *pose, const refdef_t *camera)
         if (!SpVehicleViewFor(mission->world,pose->id,&v))
             return Character(mission,pose,a,camera);
         if (a->motion.animation) {
+            /* The clip supplies the body, but the road still needs
+               the chassis contacts for tread marks and dust. */
+            if (draw && SpVehicleModel(mission,pose,a->body,SP_VEHICLE_TRAILS) < 0) return 0;
             SpPose body = *pose;
             body.origin[2] += v.suspension[0];
             body.angles[0] += v.suspension[1];
@@ -560,7 +563,7 @@ int SpSceneModel(SpMission *mission, const SpPose *pose, const refdef_t *camera)
     }
     const char *name = SpRead(mission->world->records+slot,"model");
     if (!name || strncasecmp(name,"xmodel/",7)) return 1;
-    int vehicle = SpVehicleModel(mission,pose,name,draw);
+    int vehicle = SpVehicleModel(mission,pose,name,draw ? SP_VEHICLE_DRAW : SP_VEHICLE_PREPARE);
     if (vehicle) return vehicle > 0;
     struct XModel *model = CL_RegisterModel(name);
     if (!draw || !model) return 1;

@@ -116,6 +116,9 @@ A passenger truck can be parked below a raised route marker. When the
 script attaches it, the four wheel tags sample the road before the script
 seats the player. Amphibious vehicles follow the waterline. Trucks
 starting at route height keep their scripted approach.
+When a passenger tank or truck is directly below its first node,
+boarding uses the parked height. Travel starts at the node so the
+height difference does not shorten the gap to the next vehicle.
 The axle and side midpoints give the slope. The front left contact sets
 the height, raised as needed to keep the other wheels within the
 vehicle's suspensionTravel. The truck keeps its heading. This lets
@@ -132,6 +135,8 @@ A rotation node retains its authored angles. Missing wheel support keeps
 the previous tilt. The script still sees the route coordinates. An
 active scripted clip controls the model during loading or unloading.
 Between clips the chassis renderer controls its wheels and suspension.
+During a clip it still traces the rear contacts for tracks and dust.
+Only the animated body goes to the renderer in that case.
 
 The stock data has six links without a vehicle node at the other end.
 The audit reports their target names. Four lead to missing names on

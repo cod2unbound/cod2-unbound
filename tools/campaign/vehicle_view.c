@@ -239,13 +239,16 @@ int SpVehicleModel(SpMission *mission, const SpPose *pose, const char *name, int
        tread at rest and run the clock backwards when reversing. */
     if (v.scroll) e.materialTime = (tick-1+t)*(SP_TICK_MS*.001f)-v.distance*v.scroll*.001f;
     if (!v.distance && !v.turret && !v.barrel && !v.burning && !v.speed) {
+        if (draw == SP_VEHICLE_TRAILS) return 1;
         e.reType = RT_XMODEL;
         R_AddRefEntityToScene(&e,(GfxModel){.model=model},NULL);
         return 1;
     }
-    PoseRig(car,pose,&v);
-    GfxEntity *skin = R_AddRefEntityToScene(&e,(GfxModel){.obj=&car->object},NULL);
-    if (skin) R_SkinGfxEntityDelayed(skin);
+    if (draw == SP_VEHICLE_DRAW) {
+        PoseRig(car,pose,&v);
+        GfxEntity *skin = R_AddRefEntityToScene(&e,(GfxModel){.obj=&car->object},NULL);
+        if (skin) R_SkinGfxEntityDelayed(skin);
+    }
     if (spDrawTime.first) Trails(world,car,pose,&v,e.axis);
     return 1;
 }

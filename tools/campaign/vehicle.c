@@ -216,6 +216,15 @@ int RouteAttach(Fleet *f, Vehicle *v, SpId id)
             v->parkedBelowNode = 1;
         }
     }
+    /* A crew can board at spawn height below the first marker.
+       Starting the convoy must not spend any of its travel climbing
+       that gap. Keep the parked height until startpath. */
+    const char *ride = SpRead(f->world->records+v->id.slot,"script_vehicleride");
+    if (ride && atoi(ride) && !v->distance && !v->owner.generation && !v->wakeHeight &&
+        (!strcmp(v->def->kind,"tank") || !strcmp(v->def->kind,"4_wheel")) &&
+        pose->origin[0] == node->origin[0] && pose->origin[1] == node->origin[1] &&
+        pose->origin[2] < node->origin[2])
+        v->parkedBelowNode = 1;
     v->node = id;
     v->waitNode = v->junction = v->detour = (SpId){0};
     v->speed = 0;
