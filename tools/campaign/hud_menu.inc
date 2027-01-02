@@ -125,10 +125,9 @@ static void CompassGoals(const itemDef_t *item, const SpPresentation *ui,
             const float *p = n < 0 ? main : o->points[n];
             if (!p) continue;
             CompassIcon(item,p,16,0,icon,alpha,range);
-            /* The VM stores the first pulse's end. Keep the remaining
-               nine pulses entirely on the display side. */
-            if (o->ringUntil && hud.tick < o->ringUntil+9000/SP_TICK_MS) {
-                unsigned elapsed = (hud.tick+1000/SP_TICK_MS-o->ringUntil)*SP_TICK_MS;
+            unsigned end = hud.clock.pulseEnd[i];
+            if (hud.tick < end) {
+                unsigned elapsed = (HUD_PULSE_TICKS-(end-hud.tick))*SP_TICK_MS;
                 float phase = (elapsed%1000)*.001f;
                 CompassIcon(item,p,phase*(elapsed < 1000 ? 64 : 32),0,
                             SpHudMaterial("objective_ring",7),
