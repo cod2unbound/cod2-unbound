@@ -52,6 +52,42 @@ internal static partial class Program
             part.CopyTo(volume, 84);
             files.Add(FileOnDisc($"data{i + 1}.cab", volume));
         }
+        Check("one drive retains the first disc after swapping", () =>
+        {
+            using var selection = new DiscSelection();
+            bool ejected = false;
+            var drive = files.SkipLast(1).Select(file => file with
+            {
+                Open = () => ejected || !DiscInstall.IsInput(file.Name) ? throw new IOException("Wrong disc") : file.Open()
+            }).ToList();
+            Equal(true, Refused(() => selection.Add("D:", () => drive, true, 0)));
+            var first = selection.Add("D:", () => drive, true, long.MaxValue);
+            Equal("iw_15.iwd", first.Missing.Single());
+            Equal(true, first.NeedsVolume && selection.CanEject);
+            Equal(true, Refused(() => selection.Add("D:", () => drive, true, long.MaxValue)));
+            ejected = true;
+            var second = selection.Add("D:", () => [files[^1]], true, 0);
+            Equal(0, second.Missing.Length);
+            Equal(false, second.NeedsVolume || selection.CanEject);
+            var results = new Dictionary<string, MemoryStream>();
+            second.Copy(name => results[name] = new MemoryStream(), long.MaxValue);
+            Equal(17, results.Count);
+            Sequence(archive, results["iw_15.iwd"].ToArray());
+            selection.Dispose();
+            Equal(true, Refused(() => second.Copy(_ => new MemoryStream(), long.MaxValue)));
+        });
+        Check("a failed CD copy can be retried and complete DVDs install directly", () =>
+        {
+            using var selection = new DiscSelection();
+            var broken = new DiscFile("iw_01.iwd", archive.Length, () => new MemoryStream());
+            Equal(true, Refused(() => selection.Add("D:", () => [files[0], broken], true, long.MaxValue)));
+            Equal(0, selection.Add("D:", () => files, true, 0).Missing.Length);
+            Equal(false, selection.CanEject);
+            using var folders = new DiscSelection();
+            Equal("iw_15.iwd", folders.Add("first", () => files.SkipLast(1), false, 0).Missing.Single());
+            Equal(false, folders.CanEject);
+            Equal(0, folders.Add("FIRST", () => files, false, 0).Missing.Length);
+        });
         Check("two discs, including a split block length, install only game archives", () =>
         {
             var plan = new DiscInstall(files);

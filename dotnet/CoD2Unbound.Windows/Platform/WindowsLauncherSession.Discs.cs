@@ -4,30 +4,28 @@ namespace CoD2Unbound.Windows.Platform;
 
 internal sealed partial class WindowsLauncherSession
 {
-    internal static DiscInstall ReadDiscs(string[] roots)
+    internal static DiscInstall ReadDisc(DiscSelection selection, string root)
     {
-        if (roots.Length > 32)
-            throw new IOException("Choose just the folders from one copy of the game.");
+        root = WindowsFiles.NormalizeFolder(root);
+        return selection.Add(root, () => ScanDisc(root), new DriveInfo(Path.GetPathRoot(root)!).DriveType == DriveType.CDRom);
+    }
+
+    private static List<DiscFile> ScanDisc(string root)
+    {
         var selected = new List<DiscFile>();
-        foreach (string root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (string suffix in new[] { "", "main", "Data", @"Data\main", "Setup", @"Setup\Data", @"Setup\Data\main" })
         {
-            foreach (string suffix in new[] { "", "main", "Data", @"Data\main", "Setup", @"Setup\Data", @"Setup\Data\main" })
+            string folder = Path.Join(root, suffix);
+            if (!Directory.Exists(folder))
+                continue;
+            using var held = new WindowsFiles.DirectoryHandles(folder);
+            foreach (var item in new DirectoryInfo(folder).EnumerateFiles())
             {
-                string folder = Path.Join(WindowsFiles.NormalizeFolder(root), suffix);
-                if (!Directory.Exists(folder))
-                    continue;
-                using var held = new WindowsFiles.DirectoryHandles(folder);
-                foreach (var item in new DirectoryInfo(folder).EnumerateFiles())
-                {
-                    if ((item.Attributes & FileAttributes.ReparsePoint) != 0)
-                        continue;
-                    if (GameFilesCheck.IsGameArchive(item.Name) || item.Name.Equals("data1.hdr", StringComparison.OrdinalIgnoreCase)
-                        || (item.Name.StartsWith("data", StringComparison.OrdinalIgnoreCase) && item.Name.EndsWith(".cab", StringComparison.OrdinalIgnoreCase)))
-                        selected.Add(new(item.Name, item.Length, () => WindowsFiles.Open(folder, item.Name, FileShare.Read)));
-                }
+                if ((item.Attributes & FileAttributes.ReparsePoint) == 0 && DiscInstall.IsInput(item.Name))
+                    selected.Add(new(item.Name, item.Length, () => WindowsFiles.Open(folder, item.Name, FileShare.Read)));
             }
         }
-        return new(selected);
+        return selected;
     }
 
     internal string InstallDiscs(DiscInstall plan, string parent)
