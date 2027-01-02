@@ -1018,7 +1018,7 @@ test('the game page tells the panel about every change of the mouse, the connect
   let removed = 0;
   runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +
     '\nGameStart.gameFailure(globalThis).startupError("stopped")', {
-    cod2HostPanel:{remove() { removed++; }}, inputEvents:{abort() {}}, overlay:{style:{}}, document:{getElementById:()=>({})},
+    cod2HostPanel:{remove() { removed++; }}, inputEvents:{abort() {}}, overlay:{style:{}}, document:{getElementById:()=>new EventTarget()},
     Module:{}, showBar() {}, setMsg() {}
   });
   assert.equal(removed, 1);

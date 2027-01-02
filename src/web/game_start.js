@@ -571,6 +571,12 @@ var GameStart = (function(exports) {
 			}
 		}
 	}
+	// src/game/recovery.ts
+	var actions = /* @__PURE__ */ new WeakMap();
+	function setRecoveryAction(button, action) {
+		if (!actions.has(button)) button.addEventListener("click", () => actions.get(button)?.());
+		actions.set(button, action);
+	}
 	// src/game/home.ts
 	function acquireHome(mount, waiting, mounted) {
 		if (!navigator.locks) return Promise.reject(/* @__PURE__ */ new Error("This browser needs Web Locks to protect saved player profiles."));
@@ -710,7 +716,7 @@ var GameStart = (function(exports) {
 				const retry = document.querySelector("#retry");
 				if (retry) {
 					retry.textContent = "Retry Save";
-					retry.onclick = retrySave;
+					setRecoveryAction(retry, retrySave);
 					retry.hidden = false;
 				}
 			});
@@ -802,7 +808,7 @@ var GameStart = (function(exports) {
 				const retry = document.getElementById("retry");
 				if (retry) {
 					retry.textContent = "Reload";
-					retry.onclick = () => location.reload();
+					setRecoveryAction(retry, () => location.reload());
 					retry.hidden = false;
 					if (!card?.active) retry.focus?.();
 				}
@@ -1045,7 +1051,7 @@ var GameStart = (function(exports) {
 			});
 		}
 		const saveLog = document.getElementById("saveLog");
-		if (saveLog) saveLog.onclick = () => {
+		if (saveLog) setRecoveryAction(saveLog, () => {
 			const lines = [
 				"Multiplayer startup log",
 				"Build " + page.engineRecord,
@@ -1061,7 +1067,7 @@ var GameStart = (function(exports) {
 			} finally {
 				setTimeout(() => URL.revokeObjectURL(link.href), 1e3);
 			}
-		};
+		});
 		function setMsg(message = "", error = false) {
 			if (page.card.active && message) page.log(error ? "warn" : "info", message);
 			const problem = error ? startProblem(message) : void 0;
@@ -2434,7 +2440,7 @@ var GameStart = (function(exports) {
 		});
 		const { startupError, folderMessage } = gameFailure(base);
 		const server = serverFailure(base, startupError);
-		element("retry", "button").onclick = () => location.reload();
+		setRecoveryAction(element("retry", "button"), () => location.reload());
 		if (typeof GameLaunch === "undefined" || typeof HostedAssets === "undefined" || typeof HostedAssets.download !== "function" || typeof PlayerKeyStore === "undefined" || typeof CoD2GameTransport === "undefined" || !voiceInput || typeof Cod2Fs === "undefined") {
 			startupError(loadError);
 			return;

@@ -1,3 +1,4 @@
+import { setRecoveryAction } from "./recovery.ts"
 import { isHtmlElement } from "../lib/targets.ts"
 import type { Brand } from "./brand.ts"
 import type { Edition } from "./edition.ts"
@@ -365,7 +366,7 @@ export function initialize(
   })
   const { startupError, folderMessage } = gameFailure(base)
   const server = serverFailure(base, startupError)
-  element("retry", "button").onclick = () => location.reload()
+  setRecoveryAction(element("retry", "button"), () => location.reload())
   if (
     typeof GameLaunch === "undefined" ||
     typeof HostedAssets === "undefined" ||

@@ -4,6 +4,9 @@ import {checkGraphicsPrograms} from './check_graphics_programs.mjs';
 import assert from 'node:assert/strict';
 import {checkKeyStorage} from './check_key_storage.mjs';
 import {createSocket} from 'node:dgram';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {parseArgs} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 
@@ -1632,6 +1635,75 @@ async function checkDeferredLink(target) {
   console.log('Deferred game link opened after Quit');
 }
 
+// Exercise the packaged profile code with a failed first sync. Keep the
+// startup error panel intact so the real Reload still has to work afterwards.
+async function retryProfileSave() {
+  const panel = document.getElementById('panel');
+  const test = document.createElement('div');
+  panel.replaceWith(test);
+  const key = 'test-profile-' + crypto.randomUUID();
+  try {
+    const showLoading = GamePage.mount(test);
+    const {setMsg, showBar} = GameStart.installStatus({card: {active:false}, showLoading});
+    // A previous Reload action must not run when this button changes jobs.
+    GameStart.gameFailure({inputEvents:new AbortController(), overlay:test, setMsg, showBar})
+      .startupError('Missing game file');
+    let writes = 0, closed = false;
+    const profile = GameStart.playerProfile({
+      console, setMsg, isWasmfsBuild: () => false,
+      Module: {gameClosed() { closed = true; }},
+      FS: {syncfs(read, finish) {
+        if (read) throw Error('Expected a profile write');
+        if (++writes === 1) return finish(Error('Storage full'));
+        sessionStorage.setItem(key, 'saved');
+        finish();
+      }},
+    });
+    await profile.returnHome();
+    showLoading({file: 'profile'});
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (test.querySelector('#fileLine').textContent !== 'profile') throw Error('Panel did not redraw');
+    const retry = test.querySelector('#retry');
+    if (retry.hidden || retry.textContent !== 'Retry Save' || closed || writes !== 1)
+      throw Error('Missing Retry Save after failed write');
+    retry.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return {writes, closed, saved: sessionStorage.getItem(key)};
+  } finally {
+    sessionStorage.removeItem(key);
+    test.replaceWith(panel);
+  }
+}
+
+async function verifyStartupLog() {
+  const folder = await mkdtemp(join(tmpdir(), 'startup-log-'));
+  try {
+    await call('Browser.setDownloadBehavior', {behavior:'allow', downloadPath:folder});
+    const save = await evaluate(`(() => {
+      const button = document.querySelector('#saveLog');
+      if (!button?.getClientRects().length) return null;
+      const rect = button.getBoundingClientRect();
+      return {x:rect.x + rect.width / 2, y:rect.y + rect.height / 2};
+    })()`);
+    assert(save, 'Missing Save Log');
+    await clickPixel(save);
+    for (let i = 0; i < 50; ++i) {
+      await delay(100);
+      const text = await readFile(join(folder, 'multiplayer-log.txt'), 'utf8').catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+      if (!text) continue;
+      assert.match(text, /^Multiplayer startup log\nBuild [a-f0-9]{64}\.[a-f0-9]{64}\n/);
+      assert.match(text, / ms  error - /);
+      return;
+    }
+    throw Error('Save Log did not download multiplayer-log.txt');
+  } finally {
+    await call('Browser.setDownloadBehavior', {behavior:'default'});
+    await rm(folder, {recursive:true, force:true});
+  }
+}
+
 async function verifyStartupRecovery() {
   const script = new URL('cod2.js', site).href;
   await call('Network.enable');
@@ -1643,21 +1715,31 @@ async function verifyStartupRecovery() {
       await delay(100);
       button = await evaluate(`(() => {
         const retry = document.querySelector('#retry');
-        const error = document.querySelector('#msg.error');
-        if (!retry || retry.hidden || !error?.textContent) return null;
+        const error = document.querySelector('#start-detail[role="alert"] #msg');
+        if (retry?.textContent !== 'Reload' || retry.hidden || !error?.textContent) return null;
         const rect = retry.getBoundingClientRect();
         if (!rect.width || !rect.height) return null;
         return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
       })()`);
     }
-    assert(button, 'Missing runtime did not show an error and Restart client');
+    assert(button, 'Missing runtime did not show an error and Reload');
   } finally {
     await call('Network.setBlockedURLs', {urls: []});
     await call('Network.disable');
   }
+  await verifyStartupLog();
+  assert.deepEqual(await evaluate('(' + retryProfileSave + ')()'), {writes:2, closed:true, saved:'saved'});
+  const before = await evaluate('performance.timeOrigin');
   for (const type of ['mousePressed', 'mouseReleased'])
     await call('Input.dispatchMouseEvent', {type, button: 'left', clickCount: 1, ...button});
-  console.log('Missing runtime reported, clicked Restart client');
+  for (let i = 0; i < 100; ++i) {
+    await delay(100);
+    if (await evaluate('performance.timeOrigin !== ' + before + ' && !!document.querySelector("#panel")')) {
+      console.log('Startup log downloaded, profile saved on retry and missing runtime reloaded');
+      return;
+    }
+  }
+  throw Error('Reload did not open a new game page');
 }
 
 async function runChecks() {

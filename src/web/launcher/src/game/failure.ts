@@ -1,3 +1,4 @@
+import { setRecoveryAction } from "./recovery.ts"
 import type { LaunchCard } from "./card.ts"
 import type { ServerStart } from "@/lib/server-start.ts"
 import { closeRecord } from "./profile.ts"
@@ -173,7 +174,7 @@ export function gameFailure(page: FailurePage) {
       const retry = document.getElementById("retry")
       if (retry) {
         retry.textContent = "Reload"
-        retry.onclick = () => location.reload()
+        setRecoveryAction(retry, () => location.reload())
         retry.hidden = false
         if (!card?.active) {
           retry.focus?.()

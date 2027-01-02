@@ -1,3 +1,4 @@
+import { setRecoveryAction } from "./recovery.ts"
 import { acquireHome, mountHome } from "./home.ts"
 import type { LaunchCard } from "./card.ts"
 
@@ -126,7 +127,7 @@ export function playerProfile(page: Page) {
       const retry = document.querySelector<HTMLButtonElement>("#retry")
       if (retry) {
         retry.textContent = "Retry Save"
-        retry.onclick = retrySave
+        setRecoveryAction(retry, retrySave)
         retry.hidden = false
       }
     })

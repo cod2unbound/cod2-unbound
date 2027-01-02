@@ -37,7 +37,7 @@ function shell(keyboard, userActivation, brave) {
       queueMicrotask(() => document.dispatchEvent(new Event('pointerlockchange')));
     },
     getElementById(id) {
-      return id === 'enterFullscreen' ? button : elements[id] ??= {hidden:true, focus() { document.activeElement = this; }};
+      return id === 'enterFullscreen' ? button : elements[id] ??= Object.assign(new EventTarget(), {hidden:true, focus() { document.activeElement = this; }});
     },
     documentElement: {async requestFullscreen() { document.fullscreenElement = this; }},
     async exitFullscreen() {

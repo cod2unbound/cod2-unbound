@@ -444,7 +444,7 @@ test('only active matches contribute to a bounded, per-edition recent list', () 
 test('Quit awaits the last profile write and offers a retry on storage failure', async () => {
   const block = load('game_start.js') + '\nGameStart.playerProfile(globalThis).returnHome';
   for (const wasmfs of [false,true]) {
-    const retry = {};
+    const retry = new EventTarget();
     let moved, finish, writes = 0;
     const ctx = {gameLaunch:{home}, Module:{}, isWasmfsBuild:() => wasmfs,
       FS:{syncfs(read,cb) { assert(!read); ++writes; finish = cb; }},
@@ -460,14 +460,14 @@ test('Quit awaits the last profile write and offers a retry on storage failure',
       finish(Error('storage full'));
       await pending;
       assert(!moved && retry.hidden === false);
-      retry.onclick();
+      retry.dispatchEvent(new Event('click'));
       const next = quit();
-      retry.onclick();
+      retry.dispatchEvent(new Event('click'));
       assert.equal(writes, 2, 'two clicks must not start overlapping profile writes');
       finish(Error('still full'));
       await next;
       assert(!moved && retry.hidden === false);
-      retry.onclick();
+      retry.dispatchEvent(new Event('click'));
       assert.equal(writes, 3);
       finish();
       await quit();
@@ -1235,7 +1235,7 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
       ['Error during initialization: EXE_ERR_INVALID_CD_KEY',/Multiplayer Options/],
       [new Error('Checksum mismatch'),/Checksum mismatch/]]) {
     let message, card, reloads = 0;
-    const retry = {hidden:true};
+    const retry = Object.assign(new EventTarget(), {hidden:true});
     runInNewContext(code + '\nstartupError(failure)', {
       failure, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
       cod2StartCard:{fail(text, setup = false) { card = {text, setup}; }},
@@ -1250,7 +1250,7 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
     }
     assert.equal(retry.hidden, false);
     assert.equal(retry.textContent, 'Reload');
-    retry.onclick();
+    retry.dispatchEvent(new Event('click'));
     assert.equal(reloads, 1);
   }
 });
@@ -1282,7 +1282,7 @@ test('a start that can keep no file says whether the disk is full, never the bro
   for (const [name, left, expected] of [['NotAllowedError', 'room', full], ['UnknownError', 'room', full],
       ['UnknownError', 'refused', other], ['NoModificationAllowedError', 'fine', other], ['UnknownError', 'never', other],
       ['NotAllowedError', 'fine', other]]) {
-    const said = [], cards = [], record = [], retry = {hidden:true};
+    const said = [], cards = [], record = [], retry = Object.assign(new EventTarget(), {hidden:true});
     let due;
     const reason = new DOMException('Permission denied', name);
     runInNewContext(code + '\nstartupError(reason)', {
@@ -1335,7 +1335,7 @@ test('a game that stops after it started leaves the flag Home reads, once, and a
     const stored = new Map();
     runInNewContext(code + '\nstartupError(new Error("Checksum mismatch"))', {
       inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
-      document:{getElementById:() => ({hidden:true})}, showBar() {}, setMsg() {}, location:{},
+      document:{getElementById:() => new EventTarget()}, showBar() {}, setMsg() {}, location:{},
       Module:{}, started, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}, GameLaunch:{scope:'cod2:/stock/:'},
       sessionStorage:{setItem:(k, v) => stored.set(k, v)},
     });
@@ -1352,7 +1352,7 @@ test('a game that only lacks a CD key says so to Home, and is no crash', () => {
     const stored = new Map(), ends = [];
     runInNewContext(code + '\nstartupError(reason, noKey)', {
       reason, noKey, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
-      document:{getElementById:() => ({hidden:true})}, showBar() {}, setMsg() {}, location:{},
+      document:{getElementById:() => new EventTarget()}, showBar() {}, setMsg() {}, location:{},
       Module:{gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }},
       started:true, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'},
       sessionStorage:{setItem:(k, v) => stored.set(k, v)},
@@ -1371,7 +1371,7 @@ test('a saved server that the game came up without says so on the starting card,
     const module = {gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }, _Sys_WebFrame() { ++asked; }};
     const page = runInNewContext(failure + '\n' + frame + '\n({startupError, serverStuck, backgroundFrameComplete, clientState:GameStart.clientState(globalThis)})', {
       inputEvents:{abort() {}}, voiceInput:{reset() {}}, overlay, hostedHostRelay:'', enableBackgroundHost() {}, transport:{}, canvas:{focus() {}},
-      failed:false, connectionState:0, joinedServer:null, document:{getElementById:() => ({})}, showBar() {}, setMsg() {}, console:{error() {}},
+      failed:false, connectionState:0, joinedServer:null, document:{getElementById:() => new EventTarget()}, showBar() {}, setMsg() {}, console:{error() {}},
       Module:module, GameLaunch:{},
       setTimeout(fn, ms) { assert.equal(ms, 500); timers.push(fn); }, window:{addEventListener(type, fn) { if (type === 'beforeunload') leaving.push(fn); else assert(['pagehide','pageshow'].includes(type)); }},
       retryDisconnectFrame:false, backgroundClock:null, started:true, gameLaunch:{home:'https://play.invalid/', scope:'app:'}, sessionStorage:{setItem:(k, v) => stored.set(k, v)},
@@ -1481,7 +1481,7 @@ test('Save Log keeps only bounded, fixed startup events and waits for a click', 
     const {setMsg} = GameStart.installStatus({
       engineRecord:'test',card:{active:false},showLoading,runtimeReady,started
     });`;
-  const button = {hidden:true};
+  const button = Object.assign(new EventTarget(), {hidden:true});
   let saved, clicks = 0, revoked, words;
   const link = {click() { ++clicks; }};
   const setMsg = runInNewContext(code + '\nsetMsg', {
@@ -1502,7 +1502,7 @@ test('Save Log keeps only bounded, fixed startup events and waits for a click', 
   assert.equal(words, 'We couldn’t check the game’s version. Reload to try again.');
   assert.equal(button.hidden, false);
   assert.equal(saved, undefined);
-  button.onclick();
+  button.dispatchEvent(new Event('click'));
   assert.equal(clicks, 1);
   assert.equal(link.download, 'multiplayer-log.txt');
   assert.equal(revoked, 'blob:test');

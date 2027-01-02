@@ -1,3 +1,4 @@
+import { setRecoveryAction } from "./recovery.ts"
 import { startProblem } from "./words.ts"
 import type { LoadingState } from "./loading.tsx"
 import type { LaunchCard } from "./card.ts"
@@ -47,7 +48,7 @@ export function installStatus(page: StatusPage) {
   }
   const saveLog = document.getElementById("saveLog")
   if (saveLog) {
-    saveLog.onclick = () => {
+    setRecoveryAction(saveLog, () => {
       const lines = [
         "Multiplayer startup log",
         "Build " + page.engineRecord,
@@ -63,7 +64,7 @@ export function installStatus(page: StatusPage) {
       } finally {
         setTimeout(() => URL.revokeObjectURL(link.href), 1000)
       }
-    }
+    })
   }
   function setMsg(message = "", error = false) {
     if (page.card.active && message) {
