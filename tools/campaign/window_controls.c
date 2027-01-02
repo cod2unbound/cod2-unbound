@@ -3,6 +3,8 @@
 #include "probe.h"
 #include "window_controls.h"
 #include "run_file.h"
+#include "detail_table.h"
+#include <stdlib.h>
 #include <SDL_keyboard.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -17,7 +19,35 @@ static const int defaults[SP_KEY_CONTROLS] = {
     -SDL_BUTTON_LEFT,-SDL_BUTTON_RIGHT,SDL_SCANCODE_R,SDL_SCANCODE_G,SDL_SCANCODE_Q,
     SDL_SCANCODE_B,SDL_SCANCODE_L,SDL_SCANCODE_E,SDL_SCANCODE_TAB,SDL_SCANCODE_1,SDL_SCANCODE_2
 };
-static int bindings[SP_KEY_CONTROLS], subtitles, changed, checking;
+static int bindings[SP_KEY_CONTROLS], subtitles, reduced, changed, checking;
+static char battle[SP_DETAIL_COUNT+1];
+
+extern int FS_FOpenFileRead(const char *, int *, int);
+extern int FS_Read(void *, int, int);
+extern void FS_FCloseFile(int);
+
+/* Use the mounted game data. Never choose a preset from the hardware. */
+static void BattleTable(void)
+{
+    int file = 0;
+    int size = FS_FOpenFileRead("configure.csv",&file,0);
+    battle[0] = 0;
+    if (!file) return;
+    if (size > 0 && size <= 1024*1024) {
+        char *data = malloc((size_t)size+1);
+        if (data) {
+            data[size] = 0;
+            if (FS_Read(data,size,file) != size || memchr(data,0,size) || !SpDetailTable(data,battle))
+                battle[0] = 0;
+            free(data);
+        }
+    }
+    FS_FCloseFile(file);
+}
+
+const char *SpBattleTable(void) { return battle[0] ? battle : NULL; }
+int SpReducedDetail(void) { return reduced; }
+
 static char labels[SP_KEY_CONTROLS][64];
 
 const char *SpControlName(SpControl action)
@@ -84,6 +114,9 @@ void SpControlsReset(void)
 void SpControlsInit(int check)
 {
     checking = check;
+    BattleTable();
+    const char *detail = getenv("COD2_CAMPAIGN_REDUCED");
+    reduced = detail && !strcmp(detail,"1");
     const char *enabled = getenv("COD2_CAMPAIGN_CG_SUBTITLES");
     subtitles = !enabled || strcmp(enabled,"0");
     SpControlsReset();
@@ -116,6 +149,7 @@ const char *SpOptionText(int option)
     case SP_VOLUME:
         snprintf(text[option],sizeof(text[option]),"%.0f%%",100*snd_volume->current.value);
         break;
+    case SP_BATTLE_DETAIL: return reduced && SpBattleTable() ? "Reduced" : "Full";
     case SP_INVERT: return m_pitch->current.value < 0 ? "MENU_ON" : "MENU_OFF";
     default: return subtitles ? "MENU_ON" : "MENU_OFF";
     }
@@ -125,6 +159,7 @@ const char *SpOptionText(int option)
 void SpChangeOption(int option, int direction)
 {
     if (option == SP_SUBTITLES) subtitles = !subtitles;
+    else if (option == SP_BATTLE_DETAIL && SpBattleTable()) reduced = !reduced;
     else if (option == SP_INVERT) {
         float value = m_pitch->current.value;
         Dvar_SetFloat(m_pitch,value ? -value : -.022f);
@@ -145,10 +180,10 @@ int SpControlsWrite(void)
     if (!changed || checking) return 1;
     FILE *f = SpRunFile("options");
     if (!f) return 0;
-    int ok = fprintf(f,"1 %.9f %.9f %.9f %d",cl_sensitivity->current.value,
+    int ok = fprintf(f,"2 %.9f %.9f %.9f %d",cl_sensitivity->current.value,
                      m_pitch->current.value,snd_volume->current.value,subtitles) > 0;
     for (int i = 0; i < SP_KEY_CONTROLS; ++i)
         if (fprintf(f," %d",bindings[i]) < 0) ok = 0;
-    if (fputc('\n',f) == EOF) ok = 0;
+    if (fprintf(f," %d\n",reduced) < 0) ok = 0;
     return !fclose(f) && ok;
 }

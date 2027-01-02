@@ -473,7 +473,7 @@ int CallsWalk(const void *map, size_t length, const char *script)
         if (!fgets(line,sizeof(line),stdin) || sscanf(line,"via %u %u",slots+i,stances+i) != 2 ||
             !slots[i] || slots[i] > 65535 || stances[i] > 2) return 2;
     if (!CallsLoadMantles() || !LoadThrows() || !SpCampaignActors(map,length,NavCollision)) return 2;
-    if (!SpConfigureSave(1,NULL)) return 2;
+    if (!SpConfigureSave(1,NULL,NULL)) return 2;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
     Walker w = {.m=SpMissionStart(script,SpContactBrush),.first=-1,.post=-1,.avoid=-1,.lastGoal=-1,.node=-1,.goal=-1,.from=-1,.closest=1e9f};

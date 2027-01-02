@@ -93,6 +93,8 @@ int main(int argc, char **argv)
     int rc = atoi(line);
     if ((rc == 21 || rc == 24) && !Put(rc == 21 ? "next-stage" : "selection", line+3)) return 98;
     if (!n && getenv("SP_FIRST_OPTIONS") && !Put("options", getenv("SP_FIRST_OPTIONS"))) return 99;
+    if (getenv("COD2_CAMPAIGN_REDUCED") && !strcmp(getenv("COD2_CAMPAIGN_REDUCED"),"1"))
+        fputs("reduced ",stdout);
     printf("%s %s %d %d %d %d %s %s|", getenv("COD2_CAMPAIGN_MENU") ? "menu" : Value("COD2_CAMPAIGN_MAP"),
            Value("COD2_CAMPAIGN_SKILL"), !!getenv("COD2_CAMPAIGN_PROFILE"), !!getenv("COD2_CAMPAIGN_CREDITS"),
            !!getenv("COD2_CAMPAIGN_READ_SLOT"), !!getenv("COD2_CAMPAIGN_LOAD_ERROR"),

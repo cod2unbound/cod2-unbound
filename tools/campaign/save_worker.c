@@ -274,7 +274,7 @@ int SpCheckpointWorker(const void *bsp, size_t length)
         r = SpReadSave(home, recover || !strcmp(mode, "previous"), save.map, save.content, &save);
         if (r != SP_OK)
             goto done;
-        if (save.progress.size != (profile ? SP_PROGRESS_BYTES : 4) ||
+        if ((profile ? !SpProfileProgress(&save.progress) : save.progress.size != 4) ||
             (!profile && !save.state.size) || (skill = SpWord(save.progress.data)) > 3 ||
             (save.state.size && (SpCheckInputs(&save) != SP_OK ||
                                  SpWord(save.state.data) > MAX_TICKS - strlen(route)))) {
@@ -289,7 +289,7 @@ int SpCheckpointWorker(const void *bsp, size_t length)
         r = SP_DAMAGED;
         goto done;
     }
-    if (!SpConfigureSave(skill, profile ? settings : NULL)) {
+    if (!SpConfigureSave(skill, profile ? settings : NULL, SpSavedDetail(&save.progress))) {
         r = SP_DAMAGED;
         goto done;
     }

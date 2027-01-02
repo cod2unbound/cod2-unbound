@@ -80,6 +80,20 @@ verification it publishes that snapshot to the active profile, including
 the ranks at the time of saving. The selected copy stays intact. Campaign
 options are stored separately and survive a load.
 
+Battle detail defaults to Full. The desktop controller accepts version 1
+options as Full and version 2 with a final 0 or 1 for the preferred preset.
+For Reduced, the window reads the 13 named mission switches from the
+`Radeon 7*` row in the mounted `configure.csv`. The row is selected by
+name regardless of the graphics hardware. Missing, duplicate or invalid
+values leave the game on Full.
+
+Full keeps the original 52-byte profile record. A Reduced checkpoint adds
+the three bytes `BD1`, 13 ASCII digits in the order defined in `detail.h`
+and a terminating zero. Only 0 and 1 are valid digits. The window and the
+checkpoint worker use the saved values during replay. Loading a slot keeps
+the current preference for future missions. Starting a new mission or
+restarting the current one reads the preference again.
+
 Collision queries use a counter and a stamp on each partition, edge and
 vertex. The campaign clears them together at map load, before the first
 input and at script checkpoints, including during replay. Camera and

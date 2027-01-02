@@ -15,7 +15,7 @@ int SpBrowserOpen(const dheader_t *map, int bytes)
     if (page.mission || !fgets(line,sizeof(line),stdin) ||
         sscanf(line,"%47[a-z0-9_-] %u",name,&skill) != 2 ||
         fread(settings,1,sizeof(settings),stdin) != sizeof(settings) ||
-        !SpCampaignActors(map,bytes,NavCollision) || !SpConfigureSave(skill,settings))
+        !SpCampaignActors(map,bytes,NavCollision) || !SpConfigureSave(skill,settings,NULL))
         return 2;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
