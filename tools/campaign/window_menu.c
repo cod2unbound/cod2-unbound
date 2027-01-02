@@ -751,7 +751,6 @@ static int WindowMenu(int screen, int check, const char *reason)
         SND_Update();
     }
     int result = MORE;
-    extern int SpFrameLimit(void);
     int cap = SpFrameLimit();
     Uint32 interval = cap > 0 && cap < 30 ? (1000+cap-1)/cap : 34;
     for (unsigned frame = 0; result == MORE; ++frame) {
@@ -763,7 +762,7 @@ static int WindowMenu(int screen, int check, const char *reason)
             if (result != MORE) break;
         }
         if (result != MORE) break;
-        if (!check && (SDL_GetWindowFlags(sdl_gl_window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED))) {
+        if (!check && SpWindowHidden()) {
             SDL_Delay(100);
             continue;
         }

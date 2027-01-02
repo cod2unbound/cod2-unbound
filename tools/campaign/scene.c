@@ -918,7 +918,6 @@ int SpScene(int check, int headless)
     Uint8 keys[SP_KEY_STATE] = {0};
     view.triple = check && !headless && getenv("COD2_CAMPAIGN_THREE_PICTURES") != NULL;
     if ((!check || view.triple) && !SpPictureInit(&view.pictures,host)) return 1;
-    extern int SpFrameLimit(void);
     int frameLimit = SpFrameLimit();
     double interval = frameLimit ? 1000.0/frameLimit : 1;
     double last = Milliseconds(), nextPicture = last+SP_TICK_MS;
@@ -931,7 +930,7 @@ int SpScene(int check, int headless)
         }
         if (!check) {
             double now = Milliseconds(), elapsed = now-last;
-            if (SDL_GetWindowFlags(sdl_gl_window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) {
+            if (SpWindowHidden()) {
                 SDL_PumpEvents();
                 if (SDL_HasEvent(SDL_QUIT)) break;
                 SDL_Delay(100);
@@ -942,6 +941,7 @@ int SpScene(int check, int headless)
                 double wake = last+SP_TICK_MS;
                 if (view.pictures.ready) {
                     if (now >= nextPicture) {
+                        if (SpWaitForDisplay(wake-now)) continue;
                         SDL_Event motion;
                         SDL_PumpEvents();
                         while (SDL_PeepEvents(&motion,1,SDL_GETEVENT,SDL_MOUSEMOTION,SDL_MOUSEMOTION) > 0)
