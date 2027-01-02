@@ -314,11 +314,18 @@ try {
   const source = values.safari ? null : `
     Object.defineProperty(window, 'Module', {configurable:true, set(module) {
       Object.defineProperty(window, 'Module', {value:module, writable:true, configurable:true});
-      const initialize=module.onRuntimeInitialized;
-      module.onRuntimeInitialized=function(...initArgs) {
+      // The launcher publishes Module before assigning its runtime callbacks.
+      // Keep the hook when that assignment happens after this preload.
+      let initialize = module.onRuntimeInitialized;
+      const start = function(...initArgs) {
         ${installReplay}
         return initialize.apply(this, initArgs);
       };
+      Object.defineProperty(module, "onRuntimeInitialized", {
+        configurable: true, enumerable: true,
+        get() { return initialize && start; },
+        set(callback) { initialize = callback; },
+      });
     }});
     `;
   if (values.safari) {

@@ -126,6 +126,7 @@ int main(void)
     rider->pose.angles[1] = 45;
     player.input.yaw = 55;
     assert(SpAdvance(&h,SP_TICK_MS,RideStep,NULL,NULL));
+    assert(player.ps.pm_type == 1 && player.ps.groundEntityNum == 1023);
     assert(player.previous.buttons == 0x1001 && fabsf(player.ps.viewangles[1]-55) < .01f);
     assert(!player.previous.forwardmove && !player.previous.rightmove);
     assert(rider->pose.origin[0] == 40 && rider->pose.origin[2] == 15);
@@ -133,7 +134,7 @@ int main(void)
     world.blockedButtons = 0;
     assert(SpLink(&h,rider->pose.id,(SpId){0}));
     assert(SpAdvance(&h,SP_TICK_MS,Step,NULL,NULL));
-    assert(h.state.grounded && rider->pose.origin[2] == 15);
+    assert(!player.ps.pm_type && h.state.grounded && rider->pose.origin[2] == 15);
     /* A truck seat can be inside its collision brush. An in-place
        unlink at the end of the route must put feet on the deck. */
     deck = 42;

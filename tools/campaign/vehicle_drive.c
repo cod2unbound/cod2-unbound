@@ -12,7 +12,7 @@ static int Ground(Fleet *f, Vehicle *v, const float at[3], float *z)
        initial pose once, then apply the normal drop limit at every step. */
     float drop = v->grounded ? 32 : 256;
     float high[3] = {at[0],at[1],at[2]+48}, low[3] = {at[0],at[1],at[2]-drop-1};
-    SpRayHit hit = f->line(f->world,high,low,v->id);
+    SpRayHit hit = VehicleGroundTrace(f,v,high,low);
     if (!(hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] >= .6f)) return 0;
     *z = high[2]-(49+drop)*hit.fraction;
     return *z-at[2] <= 32 && at[2]-*z <= drop;

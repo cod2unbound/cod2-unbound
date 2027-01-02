@@ -24,6 +24,40 @@ def run(records, body, extra=b'', actors=False):
 
 
 class Vehicles(unittest.TestCase):
+    def test_script_reads_the_hull_while_the_route_keeps_marker_height(self):
+        data = (b'classname\0script_vehicle\0model\0xmodel/ferry\0vehicletype\0demo\0'
+                b'targetname\0template\0script_vehiclespawngroup\x002\0origin\x000 0 50\0\0'
+                b'classname\0script_vehicle\0model\0xmodel/ferry\0vehicletype\0demo\0'
+                b'targetname\0moving\0script_vehicleride\x001\0origin\x000 0 50\0\0'
+                b'classname\0info_vehicle_node\0targetname\0start\0target\0end\0origin\x000 0 160\0\0'
+                b'classname\0info_vehicle_node\0targetname\0end\0origin\x00100 0 160\0\0')
+        payload = (f'entities {len(data)}\n'.encode() + data +
+                   b'vehicle demo 4_wheel 10 0 90 0 0 0 0 0 -\n'
+                   b'tag xmodel/ferry tag_wake 1 0 0 0 1 0 0 0 1 0 0 44\n')
+        script = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                template = getent("template","targetname");
+                if (template.origin != (0,0,50)) moved_template();
+                v = getent("moving","targetname");
+                start = getvehiclenode("start","targetname");
+                v.origin = start.origin;
+                v attachpath(start);
+                v startpath();
+                v waittill("reached_end_node");
+                if (distance(v.origin,(100,0,-34)) > .01) bad_hull();
+                if (distance(v gettagorigin("tag_wake"),(100,0,10)) > .01) bad_wake();
+                v waittill("death");
+                copy = spawn("script_model",v getorigin());
+                copy setmodel("xmodel/sinking");
+                v hide();
+                v setmodel("xmodel/wreck");
+                wait 1;
+            }
+        """})
+        result = subprocess.run([BUILD/'campaign_vehicle_clip_test', 'landing'],
+                                input=payload+script, capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, (result.stdout,result.stderr))
+
     def test_moving_vehicle_contacts(self):
         data = (b'classname\0script_vehicle\0model\0truck\0vehicletype\0demo\0targetname\0moving\0\0'
                 b'classname\0script_vehicle_collmap\0targetname\0truck\0model\0*3\0\0'

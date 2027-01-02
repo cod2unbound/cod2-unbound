@@ -94,6 +94,13 @@ int VehicleDefinition(const char *line)
     return 1;
 }
 
+static void SetVehicleSurface(Vehicle *v)
+{
+    const float *wake = !strcmp(v->def->kind,"4_wheel") ? VehicleTag(&fleet,v->id,"tag_wake") : NULL;
+    v->wakeHeight = wake && wake[2] > 0 ? wake[2] : 0;
+    VehiclePlace(&fleet,v);
+}
+
 void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
                   const float (*poses)[4][3], unsigned count)
 {
@@ -103,6 +110,14 @@ void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
     fleet.tags = tags;
     fleet.poses = poses;
     fleet.tagCount = count;
+    fleet.masked = CallsMaskedLine();
+    for (unsigned i = 0; i < fleet.count; ++i) {
+        unsigned slot = fleet.slots[i];
+        /* Spawners supply the authored start of the first segment.
+           Project each live vehicle when the script creates it. */
+        if (!SpRead(m->world->records+slot,"script_vehiclespawngroup"))
+            SetVehicleSurface(fleet.bySlot[slot]);
+    }
     fleet.mission = m;
     TurretReady(&fleet);
     if (!RideInit(&fleet)) Failure("vehicle-seats",0);
@@ -111,7 +126,14 @@ void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
 
 void VehicleSpawn(SpId id)
 {
-    if (!FleetAdd(&fleet,id)) Failure("vehicle-spawn",id.slot);
+    Vehicle *v = FleetAdd(&fleet,id);
+    if (!v) Failure("vehicle-spawn",id.slot);
+    else SetVehicleSurface(v);
+}
+
+void VehicleRelocated(SpId id)
+{
+    if (fleet.world) VehiclePlace(&fleet,FleetFind(&fleet,id));
 }
 
 void VehicleAttach(SpId id, SpId node)
@@ -191,6 +213,16 @@ int SpPlayerAtGun(SpWorld *w)
     Vehicle *v = FleetFind(&fleet,parent);
     return v ? v->owner.generation == player->pose.id.generation :
                g->mounted && g->owner.generation == player->pose.id.generation;
+}
+
+/* Movement can copy the previous view back into the command when
+   the barrel turns. Keep the requested aim for the next mouse delta.
+   A scripted lock releases the gun at its actual viewing angle. */
+void SpMountedAim(SpWorld *w, float *pitch, float *yaw)
+{
+    if (!SpPlayerAtGun(w)) return;
+    *pitch = fleet.input.active ? fleet.input.pitch : w->host->state.viewAngles[0];
+    *yaw = fleet.input.active ? fleet.input.yaw : w->host->state.viewAngles[1];
 }
 
 const char *SpMountedWeapon(SpWorld *w)

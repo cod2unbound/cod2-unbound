@@ -357,6 +357,7 @@ static void AssignOrigin(SpEntity *e)
     if (memcmp(p,e->pose.origin,sizeof(p))) {
         memcpy(e->pose.origin,p,sizeof(p));
         /* Script placement moves the start of the route, not its goal. */
+        VehicleRelocated(e->pose.id);
         ActorVMRelocated(e->pose.id);
     }
 }
@@ -868,7 +869,11 @@ static void SetModel(scr_entref_t ref)
     SpCastMember *a = mission.live.actors[ref.entnum];
     if (ActorKind(ref.entnum) == 1 || (a && a->id.generation == e->pose.id.generation))
         Actor(ref)->body = Read(ref.entnum,"model");
-    e->visible = *name != 0;
+    /* A death handler may already have hidden the vehicle in favour
+       of a separate sinking model before the wreck animation starts. */
+    const char *kind = Read(ref.entnum,"classname");
+    if (e->visible || !levelWorld.bodies[ref.entnum].dead || !kind || strcmp(kind,"script_vehicle"))
+        e->visible = *name != 0;
 }
 static void Shadow(scr_entref_t ref) { Flag(ref, "shadowhint", Copy(Scr_GetString(0))); }
 static void LoopSound(scr_entref_t ref) { Flag(ref, "loopsound", Copy(Scr_GetString(0))); }
@@ -2226,6 +2231,7 @@ static void AttachPath(scr_entref_t ref)
     const char *ride = Read(ref.entnum,"script_vehicleride");
     if (height && ride && atoi(ride)) {
         e->pose.origin[2] = strtof(height,NULL);
+        VehicleRelocated(e->pose.id);
         PassengerDeck(SpBodyFor(&levelWorld,e->pose.id), Read(ref.entnum,"model"));
     }
     VehicleAttach(e->pose.id,node->pose.id);

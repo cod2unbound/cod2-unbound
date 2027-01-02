@@ -326,7 +326,11 @@ int SpHurtBy(SpWorld *w, SpId id, int damage, SpId attacker)
     }
     if (b->health > 0 && (b->health -= damage) <= 0) {
         b->dead = 1;
-        b->solid = w->host->entities[id.slot].visible = 0;
+        b->solid = 0;
+        /* A vehicle keeps its wreck unless the script explicitly hides
+           it, for example to substitute an animated sinking hull. */
+        if (!w->records || strcmp(Value(w->records+id.slot,"classname"),"script_vehicle"))
+            w->host->entities[id.slot].visible = 0;
         if (!SpEmit(w->host, id, "death")) return 0;
         w->host->queue[w->host->pending-1].attacker = attacker;
     }
