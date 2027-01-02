@@ -14,6 +14,7 @@ if (!ENVIRONMENT_IS_PTHREAD) {
         }
         image.data.set(HEAPU8.subarray(pixels, pixels + image.data.length));
         Atomics.store(HEAP32, pending >> 2, 0);
+        Atomics.notify(HEAP32, pending >> 2, 1);
         target.putImageData(image, 0, 0);
         show();
       });

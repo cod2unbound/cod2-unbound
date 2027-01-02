@@ -88,6 +88,7 @@ import Darwin
             if CommandLine.arguments.contains("--import-undo-only") { try await staleImportUndo(&homes); return }
             if CommandLine.arguments.contains("--import-bulk-only") { try bulkImportToggle(&homes); return }
             if CommandLine.arguments.contains("--server-refresh-only") { try await serverRefresh(&homes); return }
+            campaignTiming()
             try await reviewPresentationAndNewLoadout(&homes)
             try await existingLoadoutAndUndo(&homes)
             try await staleImportUndo(&homes)
@@ -100,6 +101,23 @@ import Darwin
             try matchPrivacy(&homes)
             try matchReadFailure(&homes)
         } catch { print("FAIL: \(error)"); exit(1) }
+    }
+
+    @MainActor static func campaignTiming() {
+        let profile = ConfigProfile(id: "Main", displayName: "Main", isActive: true)
+        var settings = GameSettings()
+        settings.fps = 120
+        settings.vsync = false
+        settings.advanced = "com_maxfps 90"
+        func timing(_ text: String) -> CampaignTiming {
+            let document = ConfigDocument(data: Data(text.utf8), dialect: .cod2x)
+            return CampaignTiming(settings: settings, loadout: LoadoutChoice(profile: profile, document: document))
+        }
+        let active = timing("seta com_maxfps 0\nseta r_swapInterval 1\n")
+        require(active.frameLimit == 0 && active.swapInterval == 1, "campaign honours uncapped play and sync")
+        let fallback = timing("seta com_maxfps 1001\nseta r_swapInterval -1\n")
+        require(fallback.frameLimit == 90 && fallback.swapInterval == 0, "invalid display values use launch defaults")
+        require(timing("seta com_maxfps 72\n").frameLimit == 72, "campaign uses the saved cap")
     }
 
     @MainActor static func reviewPresentationAndNewLoadout(_ homes: inout [URL]) async throws {

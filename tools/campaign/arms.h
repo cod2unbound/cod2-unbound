@@ -12,7 +12,8 @@ void SpArmsDiscardBursts(void);
 void SpArmsReplaying(int active);
 int SpArmsBurstPending(int);
 float SpArmsZoom(refdef_t *);
-void SpArmsDraw(refdef_t *);
+void SpArmsQueueBursts(void);
+void SpArmsDraw(refdef_t *, const float *);
 void SpArmsReticle(const refdef_t *);
 void SpChooseWeapon(int);
 #endif

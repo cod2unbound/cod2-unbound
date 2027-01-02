@@ -1,3 +1,4 @@
+#include "picture.h"
 /* Native scene adapter. Keep render objects and the dust history out of
    the VM, including their lifetime when an entity slot gets reused. */
 #include "probe.h"
@@ -34,6 +35,8 @@ typedef struct {
     unsigned count, tags[32], turret, barrel;
     float trail, lastYaw, lastGun, left, right;
     int spinning;
+    unsigned tick;
+    SpVehicleView previous, current;
 } Chassis;
 
 typedef struct {
@@ -182,11 +185,6 @@ int SpVehicleModel(SpMission *mission, const SpPose *pose, const char *name, int
         if (!scene.guns && SpGunSound(world,pose->id)) scene.guns = 1;
         return 0;
     }
-    SpPose body = *pose;
-    body.origin[2] += v.suspension[0];
-    body.angles[0] += v.suspension[1];
-    body.angles[2] += v.suspension[2];
-    pose = &body;
     if (!scene.bySlot) {
         scene.bySlot = SpAlloc(world->host,world->host->capacity*sizeof(*scene.bySlot));
         if (!scene.bySlot) return -1;
@@ -199,7 +197,28 @@ int SpVehicleModel(SpMission *mission, const SpPose *pose, const char *name, int
     if (!model || !car) return -1;
     if (car->id.generation != pose->id.generation || car->model != model)
         BuildRig(world,car,pose,model);
+    unsigned tick = world->host->state.tick;
+    if (car->tick != tick || !draw) {
+        car->previous = car->tick+1 == tick ? car->current : v;
+        car->current = v;
+        car->tick = tick;
+    }
     if (!draw) return 1;
+    float t = spDrawTime.fraction;
+    if (t < 1 && car->previous.hull == v.hull && car->previous.wreck == v.wreck &&
+        (!world->host->pictureCuts || world->host->pictureCuts[pose->id.slot] != tick)) {
+        const SpVehicleView *old = &car->previous;
+        v.distance = old->distance+t*(v.distance-old->distance);
+        v.turret = SpAngleBetween(old->turret,v.turret,t);
+        v.barrel = SpAngleBetween(old->barrel,v.barrel,t);
+        for (int j = 0; j < 3; ++j)
+            v.suspension[j] = old->suspension[j]+t*(v.suspension[j]-old->suspension[j]);
+    }
+    SpPose body = *pose;
+    body.origin[2] += v.suspension[0];
+    body.angles[0] += v.suspension[1];
+    body.angles[2] += v.suspension[2];
+    pose = &body;
     /* The world far plane does not reject dynamic model submissions.
        Apply the mission range before they reserve skin cache space. */
     if (mission->cullDistance > 0) {
@@ -218,7 +237,7 @@ int SpVehicleModel(SpMission *mission, const SpPose *pose, const char *name, int
     AnglesToAxis(pose->angles,e.axis);
     /* The material samples scene time minus its start time. Freeze the
        tread at rest and run the clock backwards when reversing. */
-    if (v.scroll) e.materialTime = world->host->state.tick*(SP_TICK_MS*.001f)-v.distance*v.scroll*.001f;
+    if (v.scroll) e.materialTime = (tick-1+t)*(SP_TICK_MS*.001f)-v.distance*v.scroll*.001f;
     if (!v.distance && !v.turret && !v.barrel && !v.burning && !v.speed) {
         e.reType = RT_XMODEL;
         R_AddRefEntityToScene(&e,(GfxModel){.model=model},NULL);
@@ -227,7 +246,7 @@ int SpVehicleModel(SpMission *mission, const SpPose *pose, const char *name, int
     PoseRig(car,pose,&v);
     GfxEntity *skin = R_AddRefEntityToScene(&e,(GfxModel){.obj=&car->object},NULL);
     if (skin) R_SkinGfxEntityDelayed(skin);
-    Trails(world,car,pose,&v,e.axis);
+    if (spDrawTime.first) Trails(world,car,pose,&v,e.axis);
     return 1;
 }
 

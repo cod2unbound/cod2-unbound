@@ -15,7 +15,8 @@ public sealed partial class HomePage
         string root = Path.Join(AppContext.BaseDirectory, "Campaign");
         while (IsLoaded && !session.ClientIsRunning)
         {
-            var process = new CampaignProcess(root, session.Setup.DataPath, session.HomePath);
+            var timing = await CampaignTiming.ReadAsync(session.Settings.Working, session.ReadLoadoutAsync);
+            var process = new CampaignProcess(root, session.Setup.DataPath, session.HomePath, timing);
             var access = await process.ReadAsync();
             if (!IsLoaded || session.ClientIsRunning) return;
             if (access.State == "missing")

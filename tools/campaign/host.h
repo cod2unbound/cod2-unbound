@@ -54,6 +54,8 @@ typedef struct SpHost {
     SpCommand queue[SP_COMMANDS];
     struct SpBlock *blocks;
     void *context;
+    /* Optional presentation stamps. Never part of a checkpoint. */
+    unsigned *pictureCuts;
 } SpHost;
 typedef int (*SpStep)(SpHost *);
 typedef void (*SpPresent)(const SpFrame *, void *);

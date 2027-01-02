@@ -204,7 +204,11 @@ public sealed partial class ConfigProfileStore(
         if (displayDialect is not { } dialect)
             return profile;
         var document = new ConfigDocument(config.AsSpan(), dialect);
-        return profile with { RequestedResolution = document.EffectiveSetting("r_mode"), RequestedMonitor = document.EffectiveSetting("r_monitor") };
+        return profile with
+        {
+            RequestedResolution = document.EffectiveSetting("r_mode"), RequestedMonitor = document.EffectiveSetting("r_monitor"),
+            RequestedFrameLimit = document.EffectiveSetting("com_maxfps"), RequestedSwapInterval = document.EffectiveSetting("r_swapInterval")
+        };
     }
 
     public static async ValueTask<string?> ReadPlayerNameAsync(ISettingsFolder home, ConfigDialect dialect,

@@ -1,3 +1,4 @@
+#include "picture.h"
 #include "probe.h"
 #include "overlay.h"
 
@@ -8,7 +9,8 @@ void CallsDrawTracers(const SpPresentation *ui, unsigned tick, const refdef_t *c
 {
     for (unsigned i = 0; i < SP_TRACERS && i < ui->tracerCount; ++i) {
         vec3_t p[2], side, dir;
-        if (!SpTracerSegment(ui->tracers+i,tick,p[0],p[1])) continue;
+        if (tick+spDrawTime.fraction-1 < ui->tracers[i].began) continue;
+        if (!SpTracerSegment(ui->tracers+i,tick+spDrawTime.fraction-1,p[0],p[1])) continue;
         float x = 0, y = 0;
         for (int k = 0; k < 3; ++k) {
             dir[k] = p[1][k]-p[0][k];

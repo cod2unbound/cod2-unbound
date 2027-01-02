@@ -5,6 +5,7 @@
 #include "vehicle_view.h"
 #include "calls_sound.h"
 #include "player.h"
+#include "picture.h"
 #include "arms.h"
 #include "rig.h"
 #include "collision.h"
@@ -77,6 +78,10 @@ typedef struct {
     int check, steps, list, failed, record, fixture, training, capture;
     int restoring, resumed, driving, sparse, headless, mix;
     unsigned resumeTick;
+    SpPictures pictures;
+    int triple, cut, lastPicture;
+    unsigned drawnTick;
+    float look[2], shown[2], applied[2];
     uint16_t soundTicks[SP_SOUNDS];
     SpMission *mission;
     TraceCheckCount simulation;
@@ -121,15 +126,8 @@ static void LogView(View *view, const SpClock *s)
     }
 }
 
-static void DrawScene(const SpFrame *frame, void *ctx)
+static refdef_t Camera(View *view, const SpClock *s)
 {
-    const SpClock *s = &frame->state;
-    View *view = ctx;
-    /* A frame is frozen after movement and scripts. Presentation can
-       trace against the world, but replay does not repeat those queries. */
-    TraceCheckCount *counts = SpTraceCounts();
-    view->simulation = *counts;
-    *counts = view->presentation;
     refdef_t camera = {0};
     camera.width = cls.vidConfig.width;
     camera.height = cls.vidConfig.height;
@@ -145,6 +143,102 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     SpShake(&view->mission->display,s->tick,s->eye,viewAngles);
     AnglesToAxis(viewAngles, camera.viewaxis);
     SpVehicleCamera(view->mission->world,&camera);
+    return camera;
+}
+
+static void Render(View *view, const SpFrame *frame, refdef_t camera)
+{
+    const SpClock *s = &frame->state;
+    if (view->mission->display.sunOverride) re.SetSunLightOverride(view->mission->display.sunColor);
+    else re.ResetSunLightOverride();
+    re.BeginFrame();
+    re.ClearScene();
+    CL_ResetSkeletonCache(0);
+    /* Reserve the view weapon first and use its final zoom for culling. */
+    SpArmsDraw(&camera,view->pictures.ready ? s->viewAngles : NULL);
+    for (unsigned i = 0; i < frame->count; i++) {
+        const SpPose *pose = frame->poses + i;
+        unsigned brush = view->mission->world->bodies[pose->id.slot].brush;
+        if (!brush) {
+            if (!SpSceneModel(view->mission,pose,&camera)) view->failed = 1;
+            continue;
+        }
+        if (brush >= view->numBrushes || !view->brushes[brush]) continue;
+        GfxEntity entity = {.reType = (refEntityType_t)3, .renderFxFlags = 0x40};
+        GfxModel model = {.bmodel = view->brushes[brush]};
+        memcpy(entity.origin, pose->origin, sizeof(entity.origin));
+        AnglesToAxis(pose->angles, entity.axis);
+        R_AddRefEntityToScene(&entity, model, NULL);
+    }
+    if (!view->pictures.ready) SpVehicleEffects(view->mission->world,frame);
+    extern void CallsDrawTracers(const SpPresentation *,unsigned,const refdef_t *);
+    CallsDrawTracers(&view->mission->display,s->tick,&camera);
+    extern void CG_AddMarks(void);
+    CG_AddMarks();
+    re.RenderScene(&camera);
+    re.EndView(0);
+    re.DoneRenderingViews();
+    SpArmsReticle(&camera);
+    SpOverlayDraw(view->mission, frame, view->list, 0);
+    int capture = view->training ? (view->capture || (!view->resumed && (s->tick == 163 || s->tick == 820))) :
+                  view->resumed ? (s->tick == view->resumeTick+1 || s->tick == view->resumeTick+50) :
+                  view->fixture ? (s->tick == 107 || s->tick == 184) :
+                  view->record ? (s->tick >= 80 && s->tick <= 1232 && !(s->tick % 4)) :
+                  (s->tick == 163 || s->tick == 820 || view->capture);
+    if (view->check && capture && (!view->triple || camera.time == (int)(s->tick*SP_TICK_MS))) {
+        if (R_HasPendingScreenshot()) {
+            fprintf(stderr,"Previous capture still pending at tick %u\n",s->tick);
+            view->failed = 1;
+        }
+        else R_ScreenshotCommand(R_SCREENSHOT_JPG);
+    }
+    re.EndFrame();
+}
+
+static void Picture(View *view, float fraction)
+{
+    SpPictures *p = &view->pictures;
+    SpFrame *frame = SpPictureAt(p,fraction);
+    SpClock *s = &frame->state;
+    /* Mouse movement is already on screen before the next command.
+       Only interpolate the rest of the camera motion (e.g. a moving seat). */
+    if (!view->mission->inventory.frozen && !*view->mission->display.menu) {
+        for (int j = 0; j < 2; ++j) {
+            if (p->camera)
+                s->viewAngles[j] += (1-fraction)*view->applied[j];
+            view->shown[j] = view->look[j];
+            s->viewAngles[j] += view->shown[j];
+        }
+    }
+    refdef_t camera = Camera(view,s);
+    camera.time = (s->tick-1)*SP_TICK_MS+(int)lroundf(fraction*SP_TICK_MS);
+    int delta = camera.time-view->lastPicture;
+    spDrawTime = (SpDrawTime){p->continuous ? fraction : 1,
+        delta < 0 || delta > 200 ? SP_TICK_MS : delta,view->drawnTick != s->tick};
+    view->lastPicture = camera.time;
+    view->drawnTick = s->tick;
+    int savedTime = cls.realtime, savedDelta = cls.frametime;
+    cls.realtime = camera.time;
+    cls.frametime = spDrawTime.elapsed;
+    if (view->triple)
+        fprintf(stderr,"Picture %u %d eye %.5f %.5f %.5f yaw %.5f\n",
+                s->tick,camera.time,s->eye[0],s->eye[1],s->eye[2],s->viewAngles[1]);
+    Render(view,frame,camera);
+    cls.realtime = savedTime;
+    cls.frametime = savedDelta;
+    spDrawTime = (SpDrawTime){1,SP_TICK_MS,1};
+}
+
+static void DrawScene(const SpFrame *frame, void *ctx)
+{
+    const SpClock *s = &frame->state;
+    View *view = ctx;
+    /* A frame is frozen after movement and scripts. Presentation can
+       trace against the world, but replay does not repeat those queries. */
+    TraceCheckCount *counts = SpTraceCounts();
+    view->simulation = *counts;
+    *counts = view->presentation;
+    refdef_t camera = Camera(view,s);
     cls.frametime = SP_TICK_MS;
     cls.realtime = camera.time;
     SND_SetListener(0, camera.vieworg, camera.viewaxis);
@@ -174,6 +268,18 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         return;
     }
     if (view->driving) SpDriveCamera(&camera);
+    if (!view->check || view->triple) {
+        SpWorld *world = view->mission->world;
+        int cut = view->cut || (world->blockedButtons & SP_CAMERA_CUT) || world->bodies[0].dead;
+        SpPictureTake(&view->pictures,frame,cut);
+        SpVehicleEffects(world,frame);
+        SpArmsQueueBursts();
+        if (view->triple) {
+            for (int i = 1; i <= 3; ++i) Picture(view,i/3.f);
+            LogView(view,s);
+        }
+        return;
+    }
     if (view->headless || (view->sparse && !view->capture && !R_HasPendingScreenshot())) {
         LogView(view,s);
         SpArmsDiscardBursts();
@@ -192,50 +298,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         return;
 #endif
     }
-    if (view->mission->display.sunOverride) re.SetSunLightOverride(view->mission->display.sunColor);
-    else re.ResetSunLightOverride();
-    re.BeginFrame();
-    re.ClearScene();
-    CL_ResetSkeletonCache(0);
-    /* Reserve the view weapon first and use its final zoom for culling. */
-    SpArmsDraw(&camera);
-    for (unsigned i = 0; i < frame->count; i++) {
-        const SpPose *pose = frame->poses + i;
-        unsigned brush = view->mission->world->bodies[pose->id.slot].brush;
-        if (!brush) {
-            if (!SpSceneModel(view->mission,pose,&camera)) view->failed = 1;
-            continue;
-        }
-        if (brush >= view->numBrushes || !view->brushes[brush]) continue;
-        GfxEntity entity = {.reType = (refEntityType_t)3, .renderFxFlags = 0x40};
-        GfxModel model = {.bmodel = view->brushes[brush]};
-        memcpy(entity.origin, pose->origin, sizeof(entity.origin));
-        AnglesToAxis(pose->angles, entity.axis);
-        R_AddRefEntityToScene(&entity, model, NULL);
-    }
-    SpVehicleEffects(view->mission->world,frame);
-    extern void CallsDrawTracers(const SpPresentation *,unsigned,const refdef_t *);
-    CallsDrawTracers(&view->mission->display,s->tick,&camera);
-    extern void CG_AddMarks(void);
-    CG_AddMarks();
-    re.RenderScene(&camera);
-    re.EndView(0);
-    re.DoneRenderingViews();
-    SpArmsReticle(&camera);
-    SpOverlayDraw(view->mission, frame, view->list, 0);
-    int capture = view->training ? (view->capture || (!view->resumed && (s->tick == 163 || s->tick == 820))) :
-                  view->resumed ? (s->tick == view->resumeTick+1 || s->tick == view->resumeTick+50) :
-                  view->fixture ? (s->tick == 107 || s->tick == 184) :
-                  view->record ? (s->tick >= 80 && s->tick <= 1232 && !(s->tick % 4)) :
-                  (s->tick == 163 || s->tick == 820 || view->capture);
-    if (view->check && capture) {
-        if (R_HasPendingScreenshot()) {
-            fprintf(stderr,"Previous capture still pending at tick %u\n",s->tick);
-            view->failed = 1;
-        }
-        else R_ScreenshotCommand(R_SCREENSHOT_JPG);
-    }
-    re.EndFrame();
+    Render(view,frame,camera);
     LogView(view,s);
 }
 
@@ -479,6 +542,7 @@ static int AdvanceScene(View *view)
     TraceCheckCount *counts = SpTraceCounts();
     view->presentation = *counts;
     *counts = view->simulation;
+    view->cut = (view->mission->world->blockedButtons & SP_CAMERA_CUT) != 0;
     if (!SpAdvance(host,SP_TICK_MS,Move,DrawScene,view)) {
         *counts = view->presentation;
         return 0;
@@ -531,7 +595,26 @@ static int Restore(Journal *j, View *view, SpPlayer *player)
     return 1;
 }
 
-static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, int *reply)
+/* Only drain motion between commands. In particular a mouse button or
+   menu reply belongs to exactly one tick, however many pictures it took. */
+static void Look(View *view, const SDL_MouseMotionEvent *event)
+{
+    SpPresentation *ui = &view->mission->display;
+    if (*ui->menu || view->mission->inventory.frozen || !SDL_GetRelativeMouseMode()) return;
+    float scale = SpShockSensitivity(ui);
+    float pitch = cl_sensitivity->current.value*m_pitch->current.value*scale;
+    view->look[1] -= event->xrel * cl_sensitivity->current.value*m_yaw->current.value*scale;
+    float start = remainderf(view->mission->world->host->state.viewAngles[0],360);
+    float target = start+view->look[0]+event->yrel*pitch*(ui->inverted ? -1 : 1);
+    view->look[0] = fminf(85,fmaxf(-85,target))-start;
+}
+
+static double Milliseconds(void)
+{
+    return (double)SDL_GetPerformanceCounter()*1000/SDL_GetPerformanceFrequency();
+}
+
+static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, int *reply, View *view)
 {
     SpInput *in = &player->input;
     /* Apply relative mouse motion to the view after the vehicle turn.
@@ -546,6 +629,16 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
        signed pitch before applying mouse limits and recording the
        command, including frames without a mouse event. */
     in->pitch = remainderf(in->pitch,360);
+    if (!check) {
+        /* Unseen motion stays pending, even when a slow draw spans several steps. */
+        for (int j = 0; j < 2; ++j) {
+            view->applied[j] = view->shown[j];
+            view->look[j] -= view->shown[j];
+            view->shown[j] = 0;
+        }
+        in->pitch = fminf(85,fmaxf(-85,in->pitch+view->applied[0]));
+        in->yaw += view->applied[1];
+    }
     SDL_Event event;
     int click = -1;
     if (!check && *ui->menu && SDL_GetRelativeMouseMode()) SDL_SetRelativeMouseMode(SDL_FALSE);
@@ -577,7 +670,8 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
         }
         if (event.type == SDL_MOUSEWHEEL && (!check || event.wheel.windowID == UINT32_MAX))
             SpChooseWeapon(-1);
-        if (event.type == SDL_MOUSEMOTION && !*ui->menu && (check ? event.motion.windowID == UINT32_MAX : SDL_GetRelativeMouseMode())) {
+        if (event.type == SDL_MOUSEMOTION && !check) Look(view,&event.motion);
+        if (event.type == SDL_MOUSEMOTION && check && !*ui->menu && event.motion.windowID == UINT32_MAX) {
             /* Recorded input uses tenths of a degree, independent of
                the mouse and settings on the machine replaying it. */
             float scale = SpShockSensitivity(ui);
@@ -813,7 +907,7 @@ int SpScene(int check, int headless)
         Uint8 held[SP_KEY_STATE] = {[SDL_SCANCODE_W]=1};
         int reply = 0;
         if (!cl_sensitivity || !m_pitch || !m_yaw || SDL_PushEvent(&lost) != 1 ||
-            Input(&player,&mission->display,1,held,&reply) != 2 || held[SDL_SCANCODE_W] ||
+            Input(&player,&mission->display,1,held,&reply,&view) != 2 || held[SDL_SCANCODE_W] ||
             SpWindowMenu(&journal.save,1) != SP_MENU_RESUME || host->state.tick != tick) return 1;
         fprintf(stderr,"Campaign pause and resume checked at tick %u after focus loss, mouse %.5g %.5g\n",tick,
                 cl_sensitivity->current.value*m_yaw->current.value,cl_sensitivity->current.value*m_pitch->current.value);
@@ -822,7 +916,11 @@ int SpScene(int check, int headless)
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
         fprintf(stderr, "Mouse capture failed: %s\n", SDL_GetError());
     Uint8 keys[SP_KEY_STATE] = {0};
-    Uint32 last = SDL_GetTicks();
+    view.triple = check && !headless && getenv("COD2_CAMPAIGN_THREE_PICTURES") != NULL;
+    if ((!check || view.triple) && !SpPictureInit(&view.pictures,host)) return 1;
+    int frameLimit = SpFrameLimit();
+    double interval = frameLimit ? 1000.0/frameLimit : 1;
+    double last = Milliseconds(), nextPicture = last+SP_TICK_MS;
     int ok = 1;
     int logged = 0, result = 0;
     for (;;) {
@@ -830,12 +928,37 @@ int SpScene(int check, int headless)
             fprintf(stderr, "Mission stopped at tick %u: %s\n", host->state.tick, mission->stop);
             logged = 1;
         }
-        Uint32 now = SDL_GetTicks(), elapsed = now - last;
-        if (!check && elapsed < SP_TICK_MS) {
-            SDL_Delay(1);
-            continue;
+        if (!check) {
+            double now = Milliseconds(), elapsed = now-last;
+            if (SpWindowHidden()) {
+                SDL_PumpEvents();
+                if (SDL_HasEvent(SDL_QUIT)) break;
+                SDL_Delay(100);
+                nextPicture = last = Milliseconds();
+                continue;
+            }
+            if (elapsed < SP_TICK_MS) {
+                double wake = last+SP_TICK_MS;
+                if (view.pictures.ready) {
+                    if (now >= nextPicture) {
+                        if (SpWaitForDisplay(wake-now)) continue;
+                        SDL_Event motion;
+                        SDL_PumpEvents();
+                        while (SDL_PeepEvents(&motion,1,SDL_GETEVENT,SDL_MOUSEMOTION,SDL_MOUSEMOTION) > 0)
+                            Look(&view,&motion.motion);
+                        Picture(&view,(float)(elapsed/SP_TICK_MS));
+                        if (view.failed) { ok = 0; break; }
+                        nextPicture += interval;
+                        if (nextPicture <= now) nextPicture = now+interval;
+                        continue;
+                    }
+                    if (nextPicture < wake) wake = nextPicture;
+                }
+                SDL_Delay((Uint32)ceil(wake-now));
+                continue;
+            }
+            last = elapsed > 200 ? now : last+SP_TICK_MS;
         }
-        last = check || elapsed > 200 ? now : last + SP_TICK_MS;
         if (check && host->state.tick >= end && (!R_HasPendingScreenshot() || host->state.tick >= end+24))
             break;
         if (view.driving && (!input || !*input)) {
@@ -856,13 +979,16 @@ int SpScene(int check, int headless)
             break;
         }
         int reply = 0;
-        int inputResult = Input(&player, &mission->display, check, keys, &reply);
+        int inputResult = Input(&player, &mission->display, check, keys, &reply, &view);
         if (!inputResult) break;
         if (inputResult == 2) {
             result = SpMissionMenu(mission->display.skill,&journal.save,0,NULL,0);
             if (result != SP_MENU_RESUME) break;
             result = 0;
-            last = SDL_GetTicks();
+            last = Milliseconds();
+            nextPicture = last;
+            memset(view.look,0,sizeof(view.look));
+            memset(view.shown,0,sizeof(view.shown));
             continue;
         }
         SpVehicleControls(&player);
