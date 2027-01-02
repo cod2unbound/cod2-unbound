@@ -45,6 +45,30 @@ static int CanBind(int key)
     return key > 0 && key < 256 && key != KEY_ESCAPE && key != '`' && key != '~';
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+extern uiInfo_t *uiInfo;
+extern int I_strnicmp(const char *, const char *, size_t);
+
+/* A command can be in the engine's binding table without a row in the
+   loaded Controls pages. Leave those keys accessible in Custom. */
+static int HasControlRow(const char *command)
+{
+    static const char prefix[] = "options_controls_";
+    const displayContextDef_t *dc = uiInfo ? &uiInfo->uiDC : NULL;
+    for (int i = 0; dc && i < dc->menuCount; ++i) {
+        const menuDef_t *menu = dc->Menus[i];
+        if (!menu || !menu->window.name || I_strnicmp(menu->window.name, prefix, sizeof(prefix)-1))
+            continue;
+        for (int j = 0; j < menu->itemCount; ++j) {
+            const itemDef_t *item = menu->items[j];
+            if (item && item->type == 14 && item->dvar && !I_stricmp(item->dvar, command))
+                return 1;
+        }
+    }
+    return 0;
+}
+
+#endif
 int UI_Cod2xBindCount(void)
 {
     char command[1024];
@@ -56,11 +80,15 @@ int UI_Cod2xBindCount(void)
         Key_GetBindingBuf(key, command, sizeof(command));
         if (!command[0])
             continue;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (HasControlRow(command))
+#else
         int i = 0;
         for (; i < 56; ++i)
             if (g_bindings[i].command && !I_stricmp(command, g_bindings[i].command))
                 break;
         if (i != 56)
+#endif
             continue;
         binds.keys[binds.count++] = key;
         found |= key == binds.selected;
@@ -101,6 +129,17 @@ static int BindParse(char *command, char **text)
     return type;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+extern const char *SEH_StringEd_GetString(const char *);
+
+static void BindKeyLabel(int key, char *out, int size)
+{
+    char name[128];
+    Key_KeynumToStringBuf(key, name, sizeof(name));
+    const char *text = name[0] && name[1] ? SEH_StringEd_GetString(name) : NULL;
+    I_strncpyz(out, text && *text ? text : name, size);
+}
+#endif
 const char *UI_Cod2xBindCell(int row, int column)
 {
     static char cell[1024];
@@ -109,7 +148,11 @@ const char *UI_Cod2xBindCell(int row, int column)
         return "";
     int key = binds.keys[row];
     if (!column) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        BindKeyLabel(key, cell, sizeof(cell));
+#else
         Key_KeynumToStringBuf(key, cell, sizeof(cell));
+#endif
         return cell;
     }
     Key_GetBindingBuf(key, cell, sizeof(cell));
@@ -127,7 +170,11 @@ static void BindCapture(int active)
     if (active || binds.pending < 0)
         I_strncpyz(name, UI_SafeTranslateString(active ? "COD2X_BINDS_PRESS_KEY" : "KEY_UNBOUND"), sizeof(name));
     else
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        BindKeyLabel(binds.pending, name, sizeof(name));
+#else
         Key_KeynumToStringBuf(binds.pending, name, sizeof(name));
+#endif
     Dvar_SetFromStringByName("ui_customBindKey", name);
 }
 

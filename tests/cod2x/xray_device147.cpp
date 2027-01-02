@@ -1,4 +1,4 @@
-// Compare the two sides of one quad against a depth buffer that covers its left half.
+// Compare the two sides of one quad against a depth buffer that covers its left side.
 // A visible edge must disappear completely, even on a partially covered MSAA pixel.
 #include "../linux/d3d9_fixture.hpp"
 extern "C" void TestXrayOverlay(void *, int, int, int);
@@ -32,7 +32,9 @@ static bool probe(IDirect3DDevice9 *device, int samples)
     struct Cleanup { ~Cleanup() { R_Cod2xXrayRelease(); } } cleanup;
     for (int team : {1, 2}) for (int mode : {0, 2, 3, 4}) for (int show : {0, 1}) {
         D3D(device->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, 0xff000000, 1, 0));
-        D3DRECT wall = {0, 0, 128, 96};
+        // Six half-size blur passes can carry light 24 pixels past the wall.
+        // Leave an additional margin for reduction and bilinear upsampling.
+        D3DRECT wall = {0, 0, 108, 96};
         D3D(device->Clear(1, &wall, D3DCLEAR_ZBUFFER, 0, .2f, 0));
         D3D(device->BeginScene());
         TestXrayOverlay(device, mode, show, team);
@@ -48,13 +50,31 @@ static bool probe(IDirect3DDevice9 *device, int samples)
             CHECK(pixel(x, y, 2 - team) <= 10 && pixel(x, y, 2) <= 10);
             // Leave room for the halo at the edge of the wall.
             if (pixel(x, y, team - 1) <= 10) continue;
-            if (x < 115) ++covered;
+            if (x < 96) ++covered;
             if (x > 141) ++clear;
         }
         std::printf("MSAA %d team %d mode %d visible %d covered %d clear %d\n",
                     samples, team, mode, show, covered, clear);
         CHECK((covered > 0) == (mode != 0));
         CHECK((clear > 0) == (mode != 0 && show));
+        if (mode == 4) {
+            // The halo decays outside the model. The wall under it keeps its colour.
+            int nearEdge = pixel(60, 40, team - 1), mid = pixel(56, 40, team - 1);
+            int farEdge = pixel(52, 40, team - 1), inside = pixel(80, 40, team - 1);
+            std::printf("Halo %d %d %d, interior %d\n", nearEdge, mid, farEdge, inside);
+            CHECK(!inside && nearEdge > mid && mid > farEdge && farEdge > 0);
+            CHECK(!pixel(66, 40, team - 1));
+            if (!show) {
+                // With no cover, even resolved edge pixels must be completely dark.
+                D3D(device->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, 0xff000000, 1, 0));
+                D3D(device->BeginScene());
+                TestXrayOverlay(device, mode, show, team);
+                D3D(device->EndScene());
+                CHECK(Win_D3D9_ReadBackBuffer(device, 256, 96, data.data()) == 1);
+                for (int y = 0; y < 96; ++y) for (int x = 0; x < 256; ++x)
+                    CHECK(!pixel(x, y, team - 1));
+            }
+        }
         if (mode == 2) {
             CHECK(pixel(80, 40, team - 1) > 230);
             CHECK((pixel(165, 40, team - 1) > 230) == !!show);

@@ -2850,6 +2850,7 @@
           "sys_gpu",
           "sys_SSE",
           "sys_sysMB",
+          "ui_background_hide",
           "ui_bigFont",
           "ui_browserFilterText",
           "ui_configFilterText",
@@ -2881,11 +2882,14 @@
           "ui_multiplayer",
           "ui_netGametype",
           "ui_netSource",
+          "ui_options_previewShown",
+          "ui_options_showGame",
           "ui_playerProfileAlreadyChosen",
           "ui_playerProfileCount",
           "ui_playerProfileNameNew",
           "ui_playerProfileSelected",
           "ui_serverStatusTimeOut",
+          "ui_showGame",
           "ui_smallFont",
           "ui_textLanguageCode",
           "version",
@@ -2899,9 +2903,9 @@
       "missingGroups" : true,
       "unknownSchema" : true
     },
-    "revision" : "00533e257c2d2ee784f275624152f4bba594a58e",
+    "revision" : "445a51d99bacf179a4d96c8e22c308345d12bc29",
     "schemaVersion" : 1,
-    "settingCount" : 909,
+    "settingCount" : 913,
     "settings" : [
       {
         "availability" : "registered",
@@ -5163,7 +5167,7 @@
       "spelling" : "command"
     }
   ],
-  "swiftRevision" : "635bacf745ab43fbc5ec6576e4ad0c714325c733",
+  "swiftRevision" : "219ce3f99155ce1b52c2eb144a3799a1fa1cb386",
   "tokenizations" : [
     {
       "bytes" : "c2V0ICAgeCAvKi8gInRoaXMiAEE=",

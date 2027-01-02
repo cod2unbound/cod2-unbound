@@ -312,6 +312,8 @@ const char *CL_GetConfigString(int index) { (void)index; return ""; }
 int SEH_GetCurrentLanguage(void) { return 0; }
 const char *SEH_StringEd_GetString(const char *key)
 {
+    if (!strcmp(key, "KEY120")) return "Translated key";
+    if (!strcmp(key, "KEY121")) return NULL;
     if (!strcmp(key,"TEST_TALLY")) return "&&2 of &&1";
     return key;
 }
@@ -1169,11 +1171,16 @@ static void testPreviews(void)
 {
     static const char *menu =
         "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 "
-        "itemdef { rect 0 0 320 240 0 0 visible 1 decoration ownerdraw 404 } "
+        "itemdef { rect 0 0 320 240 0 0 visible 1 decoration ownerdraw 404 "
+        "dvarTest ui_options_previewShown showDvar { \"1\" } } "
         "itemdef { rect 0 240 320 240 0 0 visible 1 decoration ownerdraw 405 } "
         "itemdef { rect 320 0 320 240 0 0 visible 1 decoration ownerdraw 407 } }";
     reset();
     byte *scene = pictureFixture(1, 0), *team = pictureFixture(2, 1);
+    UI_Cod2xBackgroundInit();
+    Dvar_SetFromStringByName("ui_options_preview", "1");
+    assert(!UI_Cod2xBackgroundFrame(0));
+    assert(!number("ui_options_showGame") && !number("ui_background_hide"));
     scene[2] = scene[3] = 255;
     team[4*((240+4*129)*320+130)+2] = 176;
     Dvar_SetFromStringByName("ui_options_section", "options_interface_teammates_settings");
@@ -1183,7 +1190,23 @@ static void testPreviews(void)
     assert(uploads[0] == 1 && uploads[1] == 1 && !openHandles);
     assert(sample[0][2] == 255 && sample[1][2] == 176);
     assert(findDraw("cg_drawLagometer") && findDraw("^2Fox"));
+    assert(findDraw("[F]  M1 Garand"));
+    assert(!UI_Cod2xBackgroundFrame(1) && number("ui_options_showGame") == 1);
+    Dvar_SetFromStringByName("ui_showGame", "1");
+    Dvar_SetFromStringByName("ui_background_dim", "0");
+    assert(UI_Cod2xBackgroundFrame(1) && number("ui_options_showGame") == 2);
+    assert(number("ui_background_hide") && !number("ui_options_previewShown"));
     paint();
+    assert(!findDraw("[F]  M1 Garand"));
+    Dvar_SetFromStringByName("ui_options_preview", "5");
+    assert(UI_Cod2xBackgroundFrame(1) && !number("ui_options_previewShown"));
+    assert(!UI_Cod2xBackgroundFrame(0));
+    assert(!number("ui_showGame") && !number("ui_background_hide") && number("ui_background_dim"));
+    assert(!number("ui_options_showGame") && number("ui_options_previewShown") == 5);
+    Dvar_SetFromStringByName("ui_options_preview", "1");
+    assert(!UI_Cod2xBackgroundFrame(0) && number("ui_options_previewShown") == 1);
+    paint();
+    assert(findDraw("[F]  M1 Garand"));
     assert(uploads[0] == 1 && uploads[1] == 1);
     Dvar_SetFromStringByName("r_filmTweakSkySaturation", "0");
     paint();
@@ -1295,6 +1318,9 @@ static void testPanels(void)
     puts("PASS name preview, localized help, text wrapping and scrolling");
 }
 
+static uiInfo_t bindInfo;
+uiInfo_t *uiInfo = &bindInfo;
+
 static void testCustomBinds(void)
 {
     extern void Menus_Close(displayContextDef_t *, menuDef_t *);
@@ -1305,21 +1331,33 @@ static void testCustomBinds(void)
     assert(!strcmp(echo, "0; ? ****"));
     memset(bindings, 0, sizeof(bindings));
     assert(load(
+        "menudef { name options_controls_move itemdef { text Move } "
+        "itemdef { type 14 dvar \"+testMove\" } } "
+        "menudef { name other itemdef { type 14 dvar \"+talk\" } } "
         "menudef { name options_controls_custom fullscreen 1 rect 0 0 640 480 0 0 } "
         "menudef { name cod2x_binds_edit rect 0 0 640 480 0 0 popup "
         "itemdef { name hint rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 411 } } "
         "menudef { name cod2x_binds_confirm rect 0 0 640 480 0 0 popup "
         "itemdef { name question rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 412 } }"));
+    bindInfo.uiDC = *dc;
+    Key_SetBinding('z', "+talk");
+    Key_SetBinding('m', "+TESTMOVE");
+    assert(UI_Cod2xBindCount() == 1 && !strcmp(UI_Cod2xBindCell(0, 2), "+talk"));
+    Key_SetBinding('z', "");
+    Key_SetBinding('m', "");
+    assert(!UI_Cod2xBindCount());
     assert(Menus_OpenByName(dc, "options_controls_custom"));
     menuDef_t *base = Menu_GetFocused(dc);
     UI_Cod2xBindCommand(dc, "add", "");
     assert(Menu_GetFocused(dc) != base);
     press('x');
     assert(!number("ui_customBindCapture"));
+    assert(!strcmp(Dvar_GetVariantString("ui_customBindKey"), "Translated key"));
     Dvar_SetFromStringByName("ui_customBindText", "hi; there");
     UI_Cod2xBindCommand(dc, "ok", "");
     assert(!strcmp(bindings['x'], "say \"hi\xcd\xbe there\""));
     assert(UI_Cod2xBindCount() == 1 && !strcmp(UI_Cod2xBindCell(0, 2), "hi; there"));
+    assert(!strcmp(UI_Cod2xBindCell(0, 0), "Translated key"));
     UI_Cod2xBindCommand(dc, "edit", "");
     UI_Cod2xBindCommand(dc, "capture", "");
     Key_SetBinding('y', "vstr next");
@@ -1334,6 +1372,7 @@ static void testCustomBinds(void)
     Dvar_SetFromStringByName("ui_customBindValue", "4");
     UI_Cod2xBindCommand(dc, "ok", "");
     assert(!*bindings['x'] && !strcmp(bindings['y'], "set cg_drawFPS 4"));
+    assert(!strcmp(UI_Cod2xBindCell(0, 0), "KEY121"));
     UI_Cod2xBindSelect(0);
     UI_Cod2xBindCommand(dc, "delete", "");
     paint();
