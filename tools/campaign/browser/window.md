@@ -71,5 +71,7 @@ the synchronous game loop runs ahead of the browser.
 For a controlled comparison, pass the same numeric `seed` (including zero),
 `drive` tick limit and encoded `route` from `play.drive_route` to the check
 object in `runStage`. Use the same game files, skill and mission on both
-sides. The seed also selects the checked mixer's fixed clock. These controls
-are only for the test player. Launch leaves them unset.
+sides. Recorded input and drives default to seed 1 and the checked mixer's fixed
+clock. Use `--drive-seed 1` for the matching native drive. With only a
+`training` recording, the last input sets the final tick. Launch leaves the
+test controls unset.

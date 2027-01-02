@@ -22,11 +22,21 @@ async function startCampaign({files, current, options, request, check, publish, 
         });
         if (check) {
           if (check.session) Module.ENV.COD2_CAMPAIGN_SESSION = check.session;
-          if (check.training) Module.ENV.COD2_CAMPAIGN_TRAINING = check.training;
-          if (check.route) Module.ENV.COD2_CAMPAIGN_ROUTE = check.route;
-          if (check.seed != null) Module.ENV.COD2_CAMPAIGN_DRIVE_SEED = String(check.seed);
           if (check.measure) Module.ENV.SP_DRAW_EVERY_TICK = '1';
-          if (check.drive) Module.ENV.COD2_CAMPAIGN_DRIVE = String(check.drive);
+          if (check.route) Module.ENV.COD2_CAMPAIGN_ROUTE = check.route;
+          let limit = check.drive;
+          if (check.training) {
+            Module.ENV.COD2_CAMPAIGN_TRAINING = check.training;
+            // A recording without a route ends after its last input tick.
+            const last = /(?:^|;)([0-9]+) [^;]+;$/.exec(check.training);
+            if (last && limit == null) limit = Number(last[1]) + 1;
+          }
+          if (limit) {
+            // The seeded drive also clocks the mixer. Pitch and channel
+            // availability determine when sounds wake waiting scripts.
+            Module.ENV.COD2_CAMPAIGN_DRIVE = String(limit);
+            Module.ENV.COD2_CAMPAIGN_DRIVE_SEED = String(check.seed ?? 1);
+          }
         }
       },
       canvas, noInitialRun:true, print:output, printErr:output, publish,

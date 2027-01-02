@@ -20,6 +20,14 @@
     return lines.join('\n');
   }
   try {
+    // A training recording alone must use the same fixed clock as an
+    // explicit drive. Include the first variable-pitch footstep.
+    const training = '344 0 0 .;';
+    const replay = await stage('test moscow', 'done', {training});
+    const drive = await stage('test moscow', 'done', {training, drive:345, seed:1});
+    const sounds = log => log.match(/^Sound .+ duration .* ms$/gm)?.join('\n');
+    expect(replay.includes('Drive client seed 1') && replay.includes('Drive end 345') &&
+      sounds(replay) && sounds(replay) === sounds(drive), 'Recording used a different sound clock.');
     const keys = Array.from({length:20}, (_, i) => i + 4).join(' ');
     const options = '2 3.5 -0.02 0.6 1 ' + keys + ' 1\n';
     for (const bad of [options + 'extra', options.replace(' 4 ', ' 5 '),
