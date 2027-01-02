@@ -4,6 +4,17 @@ async function startCampaign({files, current, options, request, check, publish, 
   let total = 0, stages = 0;
   const canvas = document.querySelector('canvas');
   canvas.oncontextmenu = event => event.preventDefault();
+  // SDL listens for pointerlockchange, but Emscripten ignores the promise.
+  // A browser refusing capture must not end the mission as an unhandled
+  // rejection. Keep the original result for callers that do await it.
+  const capture = canvas.requestPointerLock;
+  if (capture) {
+    canvas.requestPointerLock = function (...args) {
+      const request = capture.apply(this, args);
+      request?.catch(error => console.warn('Campaign mouse capture failed', error.name));
+      return request;
+    };
+  }
   const show = () => document.querySelector('p')?.remove();
   const output = line => {
     console.log(line);
