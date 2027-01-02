@@ -137,6 +137,13 @@ active scripted clip controls the model during loading or unloading.
 Between clips the chassis renderer controls its wheels and suspension.
 During a clip it still traces the rear contacts for tracks and dust.
 Only the animated body goes to the renderer in that case.
+The first picture of each step samples the completed vehicle pose
+for road marks. Later pictures interpolate the body and leave the
+queued dust for the following step. To check this, compare the same
+seeded 510-step ride with and without `COD2_CAMPAIGN_THREE_PICTURES=1`.
+Draw every step. Compare rear contacts by step, slot and side and
+dust starts by simulation step. The display clock advances between
+steps, so its rounded value can differ.
 
 The stock data has six links without a vehicle node at the other end.
 The audit reports their target names. Four lead to missing names on
