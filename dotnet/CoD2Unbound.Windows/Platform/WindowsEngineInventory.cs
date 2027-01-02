@@ -18,9 +18,11 @@ internal sealed class WindowsEngineInventory(string installRoot, IGameFiles file
 
     internal bool CampaignRunning()
     {
-        const string relative = "launcher/Campaign/campaign_client.exe";
-        return files.IsRegularFile(installRoot, relative) &&
-            !FindImages(new(StringComparer.OrdinalIgnoreCase) { WindowsFiles.Under(installRoot, relative) }, default).IsEmpty;
+        // The controller can hold the save between missions without a client.
+        string[] programs = ["launcher/Campaign/campaign_client.exe", "launcher/Campaign/campaign/campaign.exe"];
+        var paths = programs.Where(relative => files.IsRegularFile(installRoot, relative))
+            .Select(relative => WindowsFiles.Under(installRoot, relative)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return !FindImages(paths, default).IsEmpty;
     }
 
     internal ImmutableArray<GameProcessIdentity> FindRunning(EngineRole? role, CancellationToken cancellationToken)

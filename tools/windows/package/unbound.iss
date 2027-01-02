@@ -261,6 +261,7 @@ begin
   Result := Busy(Root + '\original\cod2_win32.exe') or
     Busy(Root + '\cod2x\cod2_win32.exe') or
     Busy(Root + '\launcher\Campaign\campaign_client.exe') or
+    Busy(Root + '\launcher\Campaign\campaign\campaign.exe') or
     Busy(Root + '\launcher\{#Launcher}') or
     Busy(Root + '\launcher\CoD2Unbound.exe');
 end;
