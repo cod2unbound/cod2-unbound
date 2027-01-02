@@ -199,6 +199,7 @@ public sealed record NewsFeed(ImmutableArray<NewsDispatch> Items, NewsDispatch? 
         var available = releases.Select(item => new NewsDispatch(item.Stamp, item.Title, item.Summary, item.Link, item.Date, item.Version)).ToArray();
         string summary = version switch
         {
+            "0.7.1" => "Install from CDs with one drive. Add CoD2x menus and icons on Windows and Linux. The browser game fits the tab when you turn your phone.",
             "0.7.0" => "Play on Linux with both editions. On Mac and Windows, copy game files from disc or invite friends to a private match. Try touch controls in your browser.",
             "0.6.3" => "See a recorded match from above, with players, paths, kills and heat maps. Going back in a recording is quick at any point, and walls and posters look as in the original game.",
             "0.6.2" => "Send friends a join code instead of an address. See whether your server is in the public list, and read every player’s numbers in a recording.",

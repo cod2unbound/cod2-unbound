@@ -4,6 +4,53 @@ All notable changes to CoD2 Unbound are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 0.3.6 the app
 was called CoD2 Silicon, and the entries from before then still use that name.
 
+## [0.7.1] - 2027-01-02
+
+Use one drive for all your CDs. On Windows and Linux, add CoD2x menus and icons from Settings.
+[What was tested and what was not](docs/macos-port/release-0.7.1-verification.md)
+
+### Added
+
+- In Graphics, Picture effects turns glow, heat haze and soft smoke edges on or off together.
+- On Windows and Linux, open Settings → Game Data to download CoD2x menus and icons or copy them from a folder.
+
+**On Linux**
+
+- Choose Install from Discs in Setup to use a DVD, CDs or folders copied from your discs.
+
+### Changed
+
+- On Mac, Windows and Linux, Setup keeps the files from each CD while you put the next one in the same drive.
+- If a download stops for five seconds, you’ll see “Waiting for the server…” in place of the time left.
+
+**In the browser**
+
+- The game page now matches the launcher when you choose a folder, load the game or transfer files.
+- When you hold your phone upright, the touch buttons have more room.
+
+### Fixed
+
+- Large downloads show the right percentage and time left.
+- Long translated server messages end on a whole character.
+- On Windows and Linux, the Setup picture fills the window behind the buttons.
+
+**In the browser**
+
+- At the default resolution, the picture fits the tab when you turn your phone or the browser bars move.
+- Brightness follows the same steps as the desktop game.
+- You can pick the same folder again after an interrupted copy.
+- If a loadout fails to save, you keep your edits and can retry without losing newer changes from another tab.
+- The hosting controls fold away again when you leave Manage.
+
+**On Mac**
+
+- Setup finds your game if you renamed its Steam folder in Wine.
+
+**On Windows**
+
+- Setup can read CDs that used to fail a Windows file check.
+- If game files are missing, Setup links to a checklist for your game folder.
+
 ## [0.7.0] - 2026-12-31
 
 Call of Duty 2 multiplayer comes to Linux. You can also install from disc
