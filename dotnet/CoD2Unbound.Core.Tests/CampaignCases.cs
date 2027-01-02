@@ -21,6 +21,23 @@ internal static partial class Program
             Equal("unavailable", CampaignAccess.Read("{"u8.ToArray()).State);
             Equal("unavailable", CampaignAccess.Read(new byte[65537]).State);
         });
+        Check("A folder request needs an empty path or a missing reply from the controller", () =>
+        {
+            var temp = Directory.CreateTempSubdirectory("campaign-access-");
+            try
+            {
+                string root = temp.FullName;
+                string State(string data) => new CampaignProcess(root, data, root)
+                    .ReadAsync().GetAwaiter().GetResult().State;
+                Equal("missing", State(""));
+                // No controller is installed here. The launcher cannot tell
+                // whether the selected folder is missing or inaccessible.
+                Equal("unavailable", State(Path.Join(root, "game")));
+                Directory.CreateDirectory(Path.Join(root, "game", "main"));
+                Equal("unavailable", State(Path.Join(root, "game")));
+            }
+            finally { temp.Delete(recursive: true); }
+        });
         int index = 0;
         foreach (var row in cases.EnumerateArray())
         {

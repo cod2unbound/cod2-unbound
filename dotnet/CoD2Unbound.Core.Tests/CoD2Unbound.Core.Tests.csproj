@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../CoD2Unbound.Core/CoD2Unbound.Core.csproj" />
+    <Compile Include="../CampaignProcess.cs" Link="CampaignProcess.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/SetupPublisher.cs" Link="Windows/SetupPublisher.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsCommandLineActivation.cs" Link="Windows/WindowsCommandLineActivation.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsCod2xStorage.cs" Link="Windows/WindowsCod2xStorage.cs" />
