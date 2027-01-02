@@ -356,6 +356,8 @@ static void AssignOrigin(SpEntity *e)
     Scr_GetVector(0,p);
     if (memcmp(p,e->pose.origin,sizeof(p))) {
         memcpy(e->pose.origin,p,sizeof(p));
+        if (levelWorld.host->pictureCuts)
+            levelWorld.host->pictureCuts[e->pose.id.slot] = levelWorld.host->state.tick;
         /* Script placement moves the start of the route, not its goal. */
         VehicleRelocated(e->pose.id);
         ActorVMRelocated(e->pose.id);

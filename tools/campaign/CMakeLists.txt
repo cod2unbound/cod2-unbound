@@ -150,6 +150,8 @@ if(BUILD_TESTING)
   add_test(NAME world COMMAND campaign_world_test)
   campaign_target(campaign_host_test host.c host_test.c)
   add_test(NAME lifetime COMMAND campaign_host_test)
+  campaign_target(campaign_picture_test picture_test.c picture.c host.c)
+  add_test(NAME picture COMMAND campaign_picture_test)
   campaign_target(campaign_view_test view.c view_test.c)
   add_test(NAME projection COMMAND campaign_view_test)
   add_test(NAME campaign COMMAND "${Python3_EXECUTABLE}" -B
