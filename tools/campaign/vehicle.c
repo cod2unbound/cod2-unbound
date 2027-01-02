@@ -138,6 +138,59 @@ int FleetInit(Fleet *f, SpWorld *w, SpLineTrace line, const VehicleDef *defs, un
     return 1;
 }
 
+/* At path attachment a walkable truck can still be tilted at its
+   editor transform. Settle the chassis before getTagOrigin places the
+   player. Keep the tag deck as a fallback for vehicles without a hull
+   or a full set of ground contacts. */
+static void SettleDeck(Fleet *f, Vehicle *v, SpPose *pose)
+{
+    SpBody *body = SpBodyFor(f->world,v->id);
+    if (!body || !body->deck || !body->solid || !v->hull || !f->masked ||
+        v->distance || v->owner.generation || strcmp(v->def->kind,"4_wheel")) return;
+    static const char *const tags[] = {
+        "tag_wheel_front_left", "tag_wheel_front_right", "tag_wheel_back_left", "tag_wheel_back_right"
+    };
+    float wheel[4][3];
+    for (int i = 0; i < 4; ++i) {
+        const float *tag = VehicleTag(f,v->id,tags[i]);
+        if (!tag) return;
+        float *p = wheel[i];
+        LocalPoint(pose,tag,p);
+        float high[] = {p[0],p[1],p[2]+64}, low[] = {p[0],p[1],p[2]-256};
+        SpRayHit hit = f->masked(f->world,high,low,v->id,0x211);
+        if (!(hit.fraction > 0 && hit.fraction < 1)) return;
+        p[2] = high[2]-320*hit.fraction;
+    }
+
+    /* Fit the road slopes to the two lines between axle and side
+       midpoints. The front left contact anchors the plane. */
+    float along[3], side[3];
+    for (int j = 0; j < 3; ++j) {
+        along[j] = (wheel[0][j]-wheel[2][j]) + (wheel[1][j]-wheel[3][j]);
+        side[j] = (wheel[0][j]-wheel[1][j]) + (wheel[2][j]-wheel[3][j]);
+    }
+    float area = along[0]*side[1]-along[1]*side[0];
+    if (fabsf(area) < .001f) return;
+    float dx = (along[2]*side[1]-along[1]*side[2])/area;
+    float dy = (along[0]*side[2]-along[2]*side[0])/area;
+    float height = wheel[0][2], travel = v->def->suspensionTravel;
+    for (int i = 1; i < 4; ++i) {
+        float z = wheel[i][2]+dx*(wheel[0][0]-wheel[i][0])+dy*(wheel[0][1]-wheel[i][1]);
+        height = fmaxf(height,z-travel);
+    }
+    height += dx*(pose->origin[0]-wheel[0][0])+dy*(pose->origin[1]-wheel[0][1]);
+    if (!isfinite(height)) return;
+    float yaw = pose->angles[1]*(float)(M_PI/180);
+    float forward = dx*cosf(yaw)+dy*sinf(yaw), left = dy*cosf(yaw)-dx*sinf(yaw);
+    float pitch = -atanf(forward)*(float)(180/M_PI);
+    float roll = atan2f(left,hypotf(1,forward))*(float)(180/M_PI);
+    pose->origin[2] = height;
+    pose->angles[0] = fmaxf(-60,fminf(60,pitch));
+    pose->angles[2] = fmaxf(-60,fminf(60,roll));
+    /* The collision brush includes the floor, below the seat tag. */
+    body->deck = 0;
+}
+
 int RouteAttach(Fleet *f, Vehicle *v, SpId id)
 {
     Waypoint *p = FleetPoint(f,id);
@@ -148,6 +201,10 @@ int RouteAttach(Fleet *f, Vehicle *v, SpId id)
     SpPose *pose = &f->world->host->entities[v->id.slot].pose;
     const SpPose *node = &f->world->host->entities[id.slot].pose;
     v->parkedBelowNode = 0;
+    /* Incoming trucks start at path height. Landing craft use the
+       waterline even when their first marker is above the hull. */
+    if (!v->wakeHeight && pose->origin[2] < node->origin[2])
+        SettleDeck(f,v,pose);
     if (!v->distance && !v->owner.generation && !v->grounded && f->line &&
         !strcmp(v->def->kind,"tank") && !memcmp(pose->origin,node->origin,sizeof(pose->origin))) {
         float offset = VehicleRoadOffset(f,v);

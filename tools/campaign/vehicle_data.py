@@ -53,7 +53,11 @@ def definitions(members):
                 if not 0 <= damage <= 1000000 or not 0 <= speed <= 10000:
                     raise ValueError('invalid vehicle impact')
                 impact = f'impact {name} {damage:.9g} {speed:.9g}'
-                latest[name] = '\n'.join((row, motor, protection, impact))
+                travel = float(data.get('suspensionTravel') or 0)
+                if not 0 <= travel <= 10000:
+                    raise ValueError('invalid vehicle suspension')
+                suspension = f'suspension {name} {travel:.9g}'
+                latest[name] = '\n'.join((row, motor, protection, impact, suspension))
     return ''.join(line + '\n' for line in latest.values()).encode('ascii') + mounts(members)
 
 
