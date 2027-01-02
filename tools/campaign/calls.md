@@ -60,6 +60,13 @@ as vehicle terrain checks. A miss, a ray starting in solid or an unknown
 material gives `default`. The artillery spotter checks this field before
 accepting the position.
 
+At 100 ms an unlinked, stationary map weapon settles on the first
+surface below it. The suspended flag (bit 0) keeps its authored pose.
+A trace starting in solid retries 15 units lower with the same end
+point. A second solid start removes the item. On a hit, the weapon
+lies on its side along the surface. This step leaves weapons created
+during play alone.
+
 ## Approximations and unknown original values
 
 * When both primary slots are occupied, the player exchanges the

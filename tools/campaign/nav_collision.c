@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "nav.h"
 #include "vehicle.h"
+#include "collision.h"
 
 extern clipMap_t cm;
 extern int CM_BoxTrace(trace_t *, const float *, const float *, const float *, const float *,
@@ -194,8 +195,18 @@ static int Changed(void *context)
     return 0;
 }
 
+static float ItemTrace(SpWorld *w, const float *from, const float *to, float *normal)
+{
+    trace_t hit = {0};
+    SpTrace(w,&hit,from,to,(vec3_t){-1,-1,-1},(vec3_t){1,1,1},0x491);
+    if (hit.startsolid) return -1;
+    if (hit.fraction < 1) memcpy(normal,hit.normal,sizeof(hit.normal));
+    return hit.fraction;
+}
+
 int NavCollision(Nav *g)
 {
+    g->world->itemTrace = ItemTrace;
     SpHost *h = g->world->host;
     Obstacles *list = SpAlloc(h, sizeof(*list)+h->count*sizeof(Brush));
     if (!list)

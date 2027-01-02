@@ -128,7 +128,7 @@ void SpIndexCollider(SpWorld *w, unsigned slot)
 
 int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
 {
-    *w = (SpWorld){.host = h, .records = records};
+    *w = (SpWorld){.host = h, .records = records, .mapGeneration = h->state.nextGeneration};
     w->bodies = SpAlloc(h, h->capacity * sizeof(SpBody));
     w->traceSlots = SpAlloc(h, h->capacity * sizeof(unsigned));
     unsigned *chain = SpAlloc(h, h->capacity * sizeof(unsigned));
@@ -238,6 +238,43 @@ const char *SpPickupName(SpWorld *w, SpId id)
     /* A separate model can mark a hidden weapon. Its trigger stays
        available until the first pickup, regardless of hide or show. */
     return SpBodyFor(w,id)->fired ? NULL : name+7;
+}
+
+/* Lay the weapon on its side, pointing along the slope. */
+static void RestAngles(float *angles, const float *normal)
+{
+    float radians = (float)(M_PI / 180);
+    float pitch = angles[0]*radians, yaw = angles[1]*radians;
+    float f[3] = {cosf(pitch)*cosf(yaw),cosf(pitch)*sinf(yaw),-sinf(pitch)};
+    float dot = f[0]*normal[0]+f[1]*normal[1]+f[2]*normal[2];
+    for (int i = 0; i < 3; ++i) f[i] -= normal[i]*dot;
+    float length = hypotf(f[0],f[1]);
+    angles[0] = atan2f(-f[2],length)/radians;
+    if (length > 0) angles[1] = atan2f(f[1],f[0])/radians;
+    angles[2] = 90;
+}
+
+int SpPlaceMapPickup(SpWorld *w, SpId id)
+{
+    if (id.generation > w->mapGeneration || !SpPickupName(w,id) ||
+        (atoi(Value(w->records+id.slot,"spawnflags")) & 1))
+        return 1;
+    SpEntity *e = w->host->entities+id.slot;
+    SpBody *b = w->bodies+id.slot;
+    if (e->parent.generation || b->move.duration || b->turn.duration) return 1;
+    float start[3], end[3], normal[3];
+    memcpy(start,e->pose.origin,sizeof(start));
+    memcpy(end,start,sizeof(end));
+    end[2] -= 4096;
+    float fraction = w->itemTrace(w,start,end,normal);
+    if (fraction < 0) {
+        start[2] -= 15;
+        fraction = w->itemTrace(w,start,end,normal);
+        if (fraction < 0) return 0;
+    }
+    e->pose.origin[2] = start[2]+fraction*(end[2]-start[2]);
+    if (fraction < 1) RestAngles(e->pose.angles,normal);
+    return 1;
 }
 
 int SpTakePickup(SpWorld *w, SpId id)

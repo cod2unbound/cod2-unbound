@@ -1,6 +1,7 @@
 #include "world.h"
 #undef NDEBUG
 #include <assert.h>
+#include <math.h>
 #include <string.h>
 
 static int Looking(const SpBody *b, const SpPose *pose, const SpClock *clock)
@@ -137,8 +138,53 @@ static void RadiusContact(void)
     SpEnd(&h);
 }
 
+static int traces;
+static float Floor(SpWorld *w, const float *from, const float *to, float *normal)
+{
+    assert(from[0] == to[0] && from[1] == to[1] && to[2] == 100-4096);
+    traces++;
+    if (from[0] == 1) {
+        normal[0] = -0.6f;
+        normal[1] = 0;
+        normal[2] = 0.8f;
+        return 40.0f / 4096;
+    }
+    assert(from[2] == 100 || from[2] == 85);
+    return from[0] == 2 && from[2] == 85 ? 1 : -1;
+}
+
+static void MapPickups(void)
+{
+    const char map[] =
+        "{\"classname\" \"weapon_one\" \"origin\" \"1 0 100\" \"spawnflags\" \"2\"}"
+        "{\"classname\" \"weapon_two\" \"origin\" \"2 0 100\" \"angles\" \"10 20 30\"}"
+        "{\"classname\" \"weapon_three\" \"origin\" \"3 0 100\"}"
+        "{\"classname\" \"weapon_four\" \"origin\" \"4 0 100\" \"spawnflags\" \"1\"}";
+    SpHost h = {0};
+    SpRecord records[6] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 6, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpPrepare(&w, &h, records, "demo"));
+    w.itemTrace = Floor;
+    SpPose *gun = &h.entities[1].pose;
+    assert(SpPlaceMapPickup(&w,gun->id));
+    assert(traces == 1 && gun->origin[2] == 60);
+    assert(fabsf(gun->angles[0]+36.87f) < 0.01f && gun->angles[1] == 0 && gun->angles[2] == 90);
+    gun = &h.entities[2].pose;
+    assert(SpPlaceMapPickup(&w,gun->id));
+    assert(traces == 3 && gun->origin[2] == 100-4096 && gun->angles[2] == 30);
+    assert(!SpPlaceMapPickup(&w,h.entities[3].pose.id) && traces == 5);
+    gun = &h.entities[4].pose;
+    assert(SpPlaceMapPickup(&w,gun->id) && gun->origin[2] == 100 && gun->angles[2] == 0);
+    assert(SpRemove(&h,h.entities[1].pose.id) && SpSpawn(&h));
+    assert(SpPlaceMapPickup(&w,h.entities[1].pose.id) && traces == 5);
+    SpEnd(&h);
+}
+
 int main(void)
 {
+    MapPickups();
     OneUse();
     FriendlyChain();
     SustainedContact();
