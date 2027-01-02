@@ -29,7 +29,7 @@ void CallsTracer(void)
     CallsAddTracer(from,to);
 }
 
-int SpTracerSegment(const SpTracer *tr, unsigned tick, float *start, float *end)
+int SpTracerSegment(const SpTracer *tr, float tick, float *start, float *end)
 {
     float length2 = 0, delta[3];
     for (int i = 0; i < 3; ++i) {

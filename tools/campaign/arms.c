@@ -1,3 +1,4 @@
+#include "picture.h"
 /* Campaign inventory is indexed by stable catalogue name. Engine weapon
    indices are allocated lazily and never persisted. */
 #include "probe.h"
@@ -42,6 +43,10 @@ static struct {
     struct XModel *models[SP_WEAPONS];
     Projectile grenades[SP_PROJECTILES], burstsThisTick[SP_PROJECTILES];
     unsigned pending, effects, fxCursor, loopTime;
+    Projectile queued[SP_COMMANDS];
+    unsigned queuedCount;
+    int previousWeapon;
+    float previousZoom;
     int effectEnd;
     FxImpactTable *impacts;
     MaterialHandle hole;
@@ -515,6 +520,8 @@ int SpArmsEvents(SpPlayer *p, int first)
         if (notify && !SpEmit(h, h->entities[0].pose.id, notify))
             return 0;
     }
+    arms.previousWeapon = arms.frame.weapon;
+    arms.previousZoom = arms.frame.fWeaponPosFrac;
     arms.frame = *ps;
     return 1;
 }
@@ -548,6 +555,15 @@ static void WorldEffect(const char *name, const float *origin, const float *forw
                 origin[0],origin[1],origin[2]);
 }
 
+/* A saved tick never owns a burst that is waiting for its first draw.
+   Keep the render queue separate, including at a cap below the tick rate. */
+void SpArmsQueueBursts(void)
+{
+    for (unsigned i = 0; i < arms.pending && arms.queuedCount < SP_COMMANDS; ++i)
+        arms.queued[arms.queuedCount++] = arms.burstsThisTick[i];
+    arms.pending = 0;
+}
+
 static void Effects(refdef_t *camera)
 {
     /* RenderScene always consumes the scheduled effect lists. Refresh
@@ -565,8 +581,9 @@ static void Effects(refdef_t *camera)
         WorldEffect(name,origin,direction,NULL);
     SpLoopEffects(arms.loopTime,camera->time,camera->vieworg,WorldEffect);
     arms.loopTime = camera->time;
-    for (unsigned i = 0; i < arms.pending; ++i) {
-        Projectile *g = arms.burstsThisTick+i;
+    SpArmsQueueBursts();
+    for (unsigned i = 0; i < arms.queuedCount; ++i) {
+        Projectile *g = arms.queued+i;
         WeaponDef *def = BG_GetWeaponDef(arms.engine[g->index]);
         EffectTemplate *effect = NULL;
         if (*def->szProjExplosionEffect)
@@ -589,7 +606,7 @@ static void Effects(refdef_t *camera)
             fprintf(stderr,"Burst effect %s at %d ms, length %.0f ms\n",def->szInternalName,camera->time,life);
         }
     }
-    arms.pending = 0;
+    arms.queuedCount = 0;
     R_UpdateEffectsNonBolt();
     R_UpdateEffectsBolt();
 }
@@ -607,9 +624,8 @@ int SpArmsBurstPending(int time)
 
 /* Return the clear radius in half-screen heights. The outside of a
    zoomed scope is black even though the scene extends behind it. */
-float SpArmsZoom(refdef_t *camera)
+static float Zoom(refdef_t *camera, playerState_t *ps)
 {
-    playerState_t *ps = &arms.frame;
     int id = BG_GetViewmodelWeaponIndex(ps);
     if (id && arms.guns[id].object && !SpPlayerAtGun(arms.mission->world)) {
         WeaponDef *def = BG_GetWeaponDef(id);
@@ -624,12 +640,17 @@ float SpArmsZoom(refdef_t *camera)
     return 0;
 }
 
+float SpArmsZoom(refdef_t *camera)
+{
+    return Zoom(camera,&arms.frame);
+}
+
 /* The scope is a screen overlay. At full zoom the back of the physical
    sight would cover the entire view. Use the SP weapon's own artwork,
    size and transition fractions, leaving animation time running. */
 void SpArmsReticle(const refdef_t *camera)
 {
-    playerState_t *ps = &arms.frame;
+    playerState_t *ps = &cg->predictedPlayerState;
     int id = BG_GetViewmodelWeaponIndex(ps);
     if (!id || !arms.guns[id].object || ps->fWeaponPosFrac <= 0) return;
     MaterialHandle material = cg_weaponsArray[id].hADSOverlay;
@@ -648,16 +669,19 @@ void SpArmsReticle(const refdef_t *camera)
     CG_DrawFrameOverlay(x,x+w,y,y+h,color,material);
 }
 
-void SpArmsDraw(refdef_t *camera)
+void SpArmsDraw(refdef_t *camera, const float *angles)
 {
-    playerState_t *ps = &arms.frame;
+    playerState_t *ps = &cg->predictedPlayerState;
+    *ps = arms.frame;
+    if (spDrawTime.fraction < 1 && arms.previousWeapon == ps->weapon)
+        ps->fWeaponPosFrac = arms.previousZoom+spDrawTime.fraction*(ps->fWeaponPosFrac-arms.previousZoom);
+    if (angles) memcpy(ps->viewangles,angles,sizeof(ps->viewangles));
     int id = BG_GetViewmodelWeaponIndex(ps);
     cg->time = camera->time;
     cg->clientFrame++;
-    cg->frametime = SP_TICK_MS;
-    cg->predictedPlayerState = *ps;
+    cg->frametime = spDrawTime.elapsed;
     cg->refdef = *camera;
-    SpArmsZoom(camera);
+    Zoom(camera,ps);
     /* Set distance culling from the final view even with no weapon.
        A zero LOD scale admits distant grass ahead of weather effects. */
     re.SetLodOrigin(camera);
@@ -676,7 +700,12 @@ void SpArmsDraw(refdef_t *camera)
         GfxEntity ent = {.reType = (refEntityType_t)1, .renderFxFlags = 0x80};
         memset(ent.materialRGBA,255,sizeof(ent.materialRGBA));
         memcpy(ent.origin, g->origin, sizeof(ent.origin));
-        memcpy(ent.lighting.origin, g->origin, sizeof(ent.origin));
+        if (spDrawTime.fraction < 1) {
+            const float *from = arms.mission->flight[i].from;
+            for (int j = 0; j < 3; ++j)
+                ent.origin[j] = from[j]+spDrawTime.fraction*(g->origin[j]-from[j]);
+        }
+        memcpy(ent.lighting.origin,ent.origin,sizeof(ent.origin));
         AnglesToAxis((vec3_t){0,0,0}, ent.axis);
         R_AddRefEntityToScene(&ent, (GfxModel){.model = arms.models[g->index]}, NULL);
     }
