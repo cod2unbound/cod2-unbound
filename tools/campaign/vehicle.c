@@ -40,6 +40,22 @@ Waypoint *FleetPoint(Fleet *f, SpId id)
     return p && p->id.generation == id.generation ? p : NULL;
 }
 
+/* Retain the joined field in existing journal fingerprints. The script
+   supplies two distinct strings and either may itself contain spaces. */
+void VehicleSetLabel(Vehicle *v, const char *name, const char *role)
+{
+    snprintf(v->label,sizeof(v->label),"%s %s",name,role);
+    size_t n = strlen(name);
+    v->nameLength = n < sizeof(v->label)-1 ? (unsigned)n : 0;
+}
+
+const char *VehicleRole(const Vehicle *v)
+{
+    if (!v->nameLength || v->nameLength >= sizeof(v->label)-1 ||
+        v->label[v->nameLength] != ' ') return NULL;
+    return v->label+v->nameLength+1;
+}
+
 Vehicle *FleetFind(Fleet *f, SpId id)
 {
     if (!SpResolve(f->world->host,id)) return NULL;

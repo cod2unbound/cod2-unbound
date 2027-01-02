@@ -380,6 +380,8 @@ class Vehicles(unittest.TestCase):
             main() {
                 car = getent("car","targetname");
                 car setturrettargetvec((100,0,12));
+                tank = getent("tank","model");
+                tank setvehiclelookattext("Lucky Star", &"VEHICLENAME_TEST_TANK");
                 car useby(level.player);
                 wait 1;
             }

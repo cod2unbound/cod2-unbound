@@ -31,6 +31,7 @@ typedef struct {
     int wreck, tracked, burning, fullHealth, compass, silent;
     SpId owner;
     char label[160];
+    unsigned nameLength; /* Rebuilt by setvehiclelookattext on replay. */
     const VehicleDef *def;
 } Vehicle;
 
@@ -76,6 +77,8 @@ int VehicleHealth(Fleet *, Vehicle *);
 const float *VehicleTag(Fleet *, SpId, const char *);
 void LocalPoint(const SpPose *, const float *, float *);
 void VehicleJolt(Vehicle *, const SpPose *, unsigned, const float *, float);
+void VehicleSetLabel(Vehicle *, const char *, const char *);
+const char *VehicleRole(const Vehicle *);
 void VehicleSuspension(Fleet *, const Vehicle *, float *);
 float VehicleRoadAt(Fleet *, const Vehicle *, const float *);
 float VehicleRoadOffset(Fleet *, const Vehicle *);

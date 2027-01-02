@@ -139,6 +139,20 @@ unsigned SpVehicleHull(SpWorld *w, SpId id, SpPose *pose)
     return v->hull;
 }
 
+int SpVehicleIdentity(SpWorld *w, SpId id, SpVehicleLabel *out)
+{
+    if (!w || fleet.world != w || !out) return 0;
+    Vehicle *v = FleetFind(&fleet,id);
+    if (!v || v->wreck || !w->host->entities[id.slot].visible || w->bodies[id.slot].dead) return 0;
+    out->role = VehicleRole(v);
+    if (!out->role) return 0;
+    memcpy(out->name,v->label,v->nameLength);
+    out->name[v->nameLength] = 0;
+    out->body = VehicleBody(&fleet,id);
+    out->hull = v->hull;
+    return 1;
+}
+
 int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
 {
     if (!w || fleet.world != w || !view) return 0;
@@ -497,7 +511,7 @@ static void UnmarkVehicle(scr_entref_t ref) { Car(ref)->compass = 0; }
 static void LookAt(scr_entref_t ref)
 {
     Vehicle *v = Car(ref);
-    snprintf(v->label,sizeof(v->label),"%s %s",Label(0),Label(1));
+    VehicleSetLabel(v,Label(0),Label(1));
 }
 
 BuiltinMethod VehicleMethod(const char *name)
