@@ -183,6 +183,12 @@ choices. These are test inputs, pending measurements against gameplay.
 * When several teammates are ordered to hold a path node with a radius,
   each can claim a reachable cover position inside the area. Prefer the
   nearest free one on entry. Keep the assigned goal for script queries.
+  Keep optional cover steps and landings in the assigned area.
+  Every two seconds compare the soldier's distance to optional cover
+  with the previous sample or entry. Release the claim if the soldier
+  has gained at most one unit and resume the area order. This estimate
+  also catches sidesteps that circle a blocked path. It does not time
+  out a script request for an exact cover node.
   Orders with a volume or a script waiting for arrival keep the ordinary
   perimeter check. At the town in the credits, two different cover nodes
   lie in the two brushes used to assign roles. The installed map fixes

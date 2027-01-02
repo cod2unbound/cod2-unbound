@@ -348,10 +348,18 @@ static int BlocksWalk(SpSquad *s, SpSoldier *b)
     return 1;
 }
 
+/* A detour to optional cover must not take the squad back out of the
+   area. Re-entering would make the same failed claim eligible again. */
+static int OutsideArea(SpSquad *s, SpSoldier *a, const float *p)
+{
+    return a->order == ACT_NODE && a->goal >= 0 && a->cover >= 0 && a->cover != a->goal &&
+           NavDistance2(p,s->nav->nodes[a->goal].pos) > a->radius*a->radius;
+}
+
 static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
 {
     float *from = Pos(s, a);
-    if (!s->nav->trace || !NavSafeSegment(s->nav, from, p, a->agent.team) ||
+    if (OutsideArea(s,a,p) || !s->nav->trace || !NavSafeSegment(s->nav, from, p, a->agent.team) ||
         s->nav->trace(s->nav->context, from, p, stance | NAV_WALK))
         return 0;
     for (unsigned i = 0; i < s->count; i++) {
@@ -834,6 +842,7 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     const NavLink *edge = NavEdge(g,a->anchor,a->next);
     if (!edge) return "no-edge";
     if (edge->clearance || edge->ladder) {
+        if (OutsideArea(s,a,dest->pos)) return "outside-area";
         a->hopRise = edge->clearance;
         return Traverse(s,a);
     }
@@ -985,7 +994,22 @@ static int AreaCover(SpSquad *s, SpSoldier *a, int goal)
     }
     if (best < 0 || !NavClaim(g,best,a->agent)) return -1;
     a->next = -1;
+    memcpy(a->position,Pos(s,a),sizeof(a->position));
     return best;
+}
+
+/* A claimed mark can become unreachable as the squad moves. Sidesteps
+   count as walking, so compare actual distance to the mark. The script
+   only requires the squad to hold the area. */
+static int StalledInArea(SpSquad *s, SpSoldier *a, unsigned tick)
+{
+    if (!tick || tick % (2000 / SP_TICK_MS)) return 0;
+    const float *to = s->nav->nodes[a->cover].pos;
+    float d = NavDistance2(Pos(s,a),to);
+    if (d <= .01f) return 0;
+    if (sqrtf(d)+1 >= sqrtf(NavDistance2(a->position,to))) return 1;
+    memcpy(a->position,Pos(s,a),sizeof(a->position));
+    return 0;
 }
 
 static int Think(SpSquad *s, SpSoldier *a)
@@ -1054,7 +1078,11 @@ static int Think(SpSquad *s, SpSoldier *a)
                     !s->nav->nodes[a->cover].cover || !NavAllowed(s->nav,a->cover,a->agent) ||
                     NavDistance2(s->nav->nodes[a->cover].pos,s->nav->nodes[node].pos) > radius*radius))
                     Release(s,a);
-                if (a->cover < 0) {
+                if (a->cover >= 0 && StalledInArea(s,a,tick)) {
+                    Log(s,a,"leave-cover");
+                    Release(s,a);
+                    a->anchor = a->next = a->agent.avoid = -1;
+                } else if (a->cover < 0) {
                     a->cover = AreaCover(s,a,node);
                     /* Wake the waiting path script at the perimeter.
                        If it leaves the order in place, keep walking to
