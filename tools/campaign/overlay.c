@@ -35,12 +35,15 @@ void SpSaveWarning(unsigned tick, int suspended)
     recordingSuspended = suspended;
 }
 
+#include "hud_material.inc"
+
 void SpOverlayInit(void)
 {
+    ClearHudMaterials();
     warningUntil = 0;
     recordingSuspended = 0;
     font = re.RegisterFont("fonts/normalFont", 3);
-    white = CL_RegisterMaterial("white", 7);
+    white = SpHudMaterial("white", 7);
     sx = cls.vidConfig.width / 640.f;
     sy = cls.vidConfig.height / 480.f;
 }
@@ -77,7 +80,7 @@ static void Rect(float x, float y, float w, float h, const float *color, Materia
 static void MenuArt(const char *name, float x, float y, float w, float h)
 {
     if (name && *name && *name != '-')
-        Rect(x,y,w,h,light,CL_RegisterMaterial(name,7));
+        Rect(x,y,w,h,light,SpHudMaterial(name,7));
 }
 
 int SpMenuRight(const char *preview)
@@ -169,13 +172,13 @@ static void DrawElement(const SpHud *e, unsigned tick)
         name[len] = ch >= 'A' && ch <= 'Z' ? ch + ('a'-'A') : ch;
     }
     name[len] = 0;
-    Rect(x,y,w,h,rgba,CL_RegisterMaterial(name,7));
+    Rect(x,y,w,h,rgba,SpHudMaterial(name,7));
     if (e->clockPeriod) {
         extern void CG_DrawRotatedPicPhysical(float,float,float,float,float,const float *,MaterialHandle);
         unsigned left = tick < e->clockEnd ? e->clockEnd-tick : 0;
         memcpy(name+len,"needle",sizeof("needle"));
         CG_DrawRotatedPicPhysical(x*sx,y*sy,w*sx,h*sy,360.f*(left%e->clockPeriod)/e->clockPeriod,
-                                  rgba,CL_RegisterMaterial(name,7));
+                                  rgba,SpHudMaterial(name,7));
     }
 }
 
