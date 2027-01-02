@@ -5,6 +5,9 @@
 #include "live.h"
 #include <pthread.h>
 
+extern struct XModel *CL_RegisterModel(const char *name);
+static _Thread_local int onVmThread;
+
 static struct {
     pthread_mutex_t mutex;
     pthread_cond_t changed;
@@ -14,11 +17,28 @@ static struct {
     SpContact contact;
     SpMission *mission;
     SpHost *host;
+    const char *modelName;
+    struct XModel *model;
     int result;
 } vm = {.mutex = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER};
 
+/* During checkpoint replay there are no intervening draws. A bullet
+   trace can be the first user of a model, including its textures.
+   The VM holds the dispatch mutex throughout a tick. Lend the client
+   the name until registration returns on the thread that owns GL. */
+struct XModel *SpThreadModel(const char *name)
+{
+    if (!onVmThread || !name) return CL_RegisterModel(name);
+    vm.modelName = name;
+    pthread_cond_signal(&vm.changed);
+    while (vm.modelName)
+        pthread_cond_wait(&vm.changed, &vm.mutex);
+    return vm.model;
+}
+
 static void *Worker(void *unused)
 {
+    onVmThread = 1;
     pthread_mutex_lock(&vm.mutex);
     for (;;) {
         while (vm.request == VM_IDLE)
@@ -40,8 +60,14 @@ static void Dispatch(int request)
     pthread_mutex_lock(&vm.mutex);
     vm.request = request;
     pthread_cond_signal(&vm.changed);
-    while (vm.request != VM_IDLE && request != VM_STOP)
+    while (vm.request != VM_IDLE && request != VM_STOP) {
+        if (vm.modelName) {
+            vm.model = CL_RegisterModel(vm.modelName);
+            vm.modelName = NULL;
+            pthread_cond_signal(&vm.changed);
+        }
         pthread_cond_wait(&vm.changed, &vm.mutex);
+    }
     pthread_mutex_unlock(&vm.mutex);
 }
 
