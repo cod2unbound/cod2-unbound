@@ -148,6 +148,7 @@ internal sealed partial class Window
                     {
                         menus?.Cancel();
                         closed=true;
+                        LeaveDiscs();
                         LibraryMapClosed();
                         await StopUpdatesAsync();
                         StopSteamWatch();
