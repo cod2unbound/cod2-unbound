@@ -55,7 +55,9 @@ internal sealed class CampaignProcess(string root, string data, string home)
 
     internal async Task<CampaignAccess> ReadAsync()
     {
-        if (string.IsNullOrEmpty(data) || !Directory.Exists(Path.Join(data, "main"))) return new("missing");
+        // Directory.Exists also returns false on access errors. Let the
+        // controller distinguish those from a missing game or archive.
+        if (string.IsNullOrEmpty(data)) return new("missing");
         return (await RunAsync(["--campaign", "status"], true)).Reply is { } bytes
             ? CampaignAccess.Read(bytes) : CampaignAccess.Unavailable;
     }
