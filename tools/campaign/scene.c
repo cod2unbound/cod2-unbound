@@ -115,7 +115,7 @@ static void LogView(View *view, const SpClock *s)
     if (view->check) {
         if (s->tick == 1)
             memcpy(view->start, s->eye, sizeof(view->start));
-        view->distance = hypotf(s->eye[0] - view->start[0], s->eye[1] - view->start[1]);
+        view->distance = (float)hypot(s->eye[0] - view->start[0], s->eye[1] - view->start[1]);
         fprintf(stderr, "tick %u eye %.2f %.2f %.2f yaw %.2f travel %.2f sounds %d\n",
                 s->tick, s->eye[0], s->eye[1], s->eye[2], s->viewAngles[1], view->distance, view->steps);
     }
