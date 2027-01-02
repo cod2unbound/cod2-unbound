@@ -1749,7 +1749,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "fe129bf268090425f6a6902bae9405d86ed30538",
+      "reviewed": "8490528e686c514ef171358685c5326e401642a5",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -2207,7 +2207,7 @@ and their reviewed commit.
     {
       "label": "Browser revision 7 input from the stable game page",
       "base": "4e9a3b95db6067acfa3ae210f628def2aacda319",
-      "reviewed": "fe129bf268090425f6a6902bae9405d86ed30538",
+      "reviewed": "8490528e686c514ef171358685c5326e401642a5",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2238,7 +2238,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "fe129bf268090425f6a6902bae9405d86ed30538",
+      "reviewed": "8490528e686c514ef171358685c5326e401642a5",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
