@@ -27,6 +27,7 @@ struct LoadoutChoice: Identifiable, Equatable {
     let inUse: Bool
     let resolution: String?
     let monitor: Int
+    let frameLimit, swapInterval: Int?
 
     init(profile: ConfigProfile, document: ConfigDocument?) {
         id = profile.id
@@ -35,6 +36,8 @@ struct LoadoutChoice: Identifiable, Equatable {
         let size = document?.effectiveSetting(named: "r_mode")?.trimmingCharacters(in: .whitespaces)
         resolution = size.flatMap { DisplayResolution($0) == nil ? nil : $0 }
         monitor = Int(document?.effectiveSetting(named: "r_monitor") ?? "") ?? 0
+        frameLimit = Int(document?.effectiveSetting(named: "com_maxfps") ?? "").flatMap { (0...1000).contains($0) ? $0 : nil }
+        swapInterval = Int(document?.effectiveSetting(named: "r_swapInterval") ?? "").flatMap { (0...1).contains($0) ? $0 : nil }
     }
 }
 
