@@ -19,6 +19,30 @@ internal static partial class Program
                 Equal(null, TipPage.Page(wrong));
             Equal(TipPage.Address.Length == 0, TipPage.Link is null);
         });
+#if COD2_CODX_147
+        Check("translation consent is independent and limited to a CoD2x client", () =>
+        {
+            var old = GameSettingsJson.Decode("""{"sendCoD2xReports":true}"""u8.ToArray());
+            Equal(false, old.ShareCoD2xTranslations);
+            var choice = old.ShareTranslations(true) with { SendCoD2xReports = false };
+            var saved = GameSettingsJson.Decode(GameSettingsJson.Encode(choice));
+            Equal(choice.TranslationInstallId, saved.TranslationInstallId);
+            Equal(true, saved.ShareCoD2xTranslations);
+            Equal(false, saved.SendCoD2xReports);
+            var request = new ClientLaunchRequest(GameEdition.Cod2x, saved, WindowsData, WindowsHome);
+            var start = System.Collections.Immutable.ImmutableDictionary<string, string?>.Empty.WithTranslationConsent(request, "saved.json");
+            Equal("saved.json", start["COD2_UNBOUND_LANGUAGE_SETTINGS"]);
+            var launch = WindowsLaunchPlan.Client(request, new(GameEdition.Cod2x, EngineRole.Client, BinaryPath), WorkingDirectory);
+            Equal("@user/launcher/" + GameSettingsStorage.FileName, launch.Start.EnvironmentChanges["COD2_UNBOUND_LANGUAGE_SETTINGS"]);
+            Equal("1", start["COD2_UNBOUND_COD2X_LANGUAGES"]);
+            Equal(saved.TranslationInstallId?.ToString("D"), start["COD2_UNBOUND_LANGUAGE_INSTALL_ID"]);
+            foreach (var stopped in new[] { start.WithTranslationConsent(), start.WithTranslationConsent(request with { Settings = old }),
+                         start.WithTranslationConsent(request with { Edition = GameEdition.Original }) })
+                Equal(true, stopped.Values.All(value => value is null));
+            Equal(null, saved.ShareTranslations(false).TranslationInstallId);
+            Equal(false, GameSettingsJson.Decode("""{"shareCoD2xTranslations":true}"""u8.ToArray()).ShareCoD2xTranslations);
+        });
+#endif
         Check("fresh settings", () => SettingsEqual(root.GetProperty("fresh"), new()));
         foreach (var row in root.GetProperty("settings").EnumerateArray())
         {

@@ -8,6 +8,9 @@ namespace CoD2Unbound.Linux;
 internal sealed class LinuxGameSession(LinuxProcessSupervisor processes, string home, Func<ValueTask> saveIntro,
     Func<GameEdition, FileStream, ConfigStudioSession>? openStudio = null, Func<GameSettings>? settings = null) : IGameSessionHost
 {
+#if COD2_CODX_147
+    internal string? TranslationSettingsPath { get; set; }
+#endif
     private WeakReference<LinuxGameProcess>? owned;
     private string? latestLog;
     private bool reserving;
@@ -56,7 +59,11 @@ internal sealed class LinuxGameSession(LinuxProcessSupervisor processes, string 
         return (latestLog, CrashFiles.Since(reports, since).LastOrDefault()?.Path);
     }
 
+#if COD2_CODX_147
+    internal static WindowsLaunchPlan ClientPlan(ClientLaunchRequest request, GameBinary binary, string? settingsPath = null)
+#else
     internal static WindowsLaunchPlan ClientPlan(ClientLaunchRequest request, GameBinary binary)
+#endif
     {
         if (binary.Role != EngineRole.Client || binary.Edition != request.Edition)
             throw new LaunchPlanException("The selected game executable does not match this edition.");
@@ -78,6 +85,9 @@ internal sealed class LinuxGameSession(LinuxProcessSupervisor processes, string 
         var start = new EngineProcessStart(binary.Path, request.HomePath, request.HomePath, arguments, [])
         {
             EnvironmentChanges = ImmutableDictionary<string, string?>.Empty.Add(CrashReporting.ConsentVariable, consent ? "1" : null)
+#if COD2_CODX_147
+                .WithTranslationConsent(request, settingsPath)
+#endif
                 .Add(WindowsLaunchPlan.ServerJoinVariable, null).Add("COD2_CAPTURE_SERVER_CONSOLE", null)
                 .Add("COD2_PROFILE_CHOSEN", request.Studio is null ? null : "1")
                 .Add("COD2_UNBOUND_CONFIGURE_KEEP", keep.Length == 0 ? null : keep)
@@ -104,7 +114,11 @@ internal sealed class LinuxGameSession(LinuxProcessSupervisor processes, string 
                 studio = openStudio(edition, profile);
                 request = studio.PrepareClientLaunch(request);
             }
+#if COD2_CODX_147
+            var plan = ClientPlan(request, binary, TranslationSettingsPath);
+#else
             var plan = ClientPlan(request, binary);
+#endif
             // The start lease is held. Prepare only the private client home, never a server or the game data.
             Cod2xFiles.Prepare(new LinuxCod2xStorage(home, request.DataPath), request.Edition, request.DataPath);
             reserving = true;

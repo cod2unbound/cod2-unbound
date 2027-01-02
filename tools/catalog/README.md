@@ -25,6 +25,16 @@ claim an unknown registration, or shadow a registered name with a supplemental
 entry. When generating an older source's comparison resource, remove copy for
 names absent from that source in a **scratch copy file** and pass `--copy`.
 
+For the unreleased CoD2x menu set, set `COD2_CODX_147=1` for generation
+and both checks, use the revision containing the engine registrations,
+and use `launcher/Resources/ConfigCatalog147.json` as the file. The three
+desktop launchers and the browser build install the selected catalogue
+under the same resource name. The preview also reads the Windows client
+branch of `cod2x_features.c` to generate the `windowsTiming` section.
+Only the Windows launcher applies it. It replaces the old priority and
+affinity controls and adds timer, sleep and tuning settings. Leave the
+switch unset for stable releases.
+
 ## Facts and scope
 
 - `variants.stock` and `variants.cod2x` hold **all registration sites**, including

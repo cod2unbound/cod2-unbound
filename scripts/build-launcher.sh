@@ -10,6 +10,9 @@ if [[ ${sdk_version%%.*} -lt 26 ]]; then
     exit 1
 fi
 swift_flags=(-DCOD2_LIQUID_GLASS)
+if [[ ${COD2_CODX_147:-0} == 1 ]]; then
+    swift_flags+=(-DCOD2_CODX_147)
+fi
 clang=(/usr/bin/xcrun clang -target arm64-apple-macos26 -isysroot "$sdk" -fobjc-arc -DCOD2_X64=1 -DCOD2_CODX=1)
 "${clang[@]}" -c "$root/launcher/NativeSetup.m" -o "$out/NativeSetup.o"
 "${clang[@]}" -c "$root/src/platform/cod2x_native_shaders.m" -o "$out/NativeShaders.o"
@@ -67,6 +70,27 @@ else
     fi
     swift_flags+=(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$out/LauncherInfo.plist")
 fi
+# Swift embeds diagnostic line numbers and path lengths in optimized
+# code. Hide preview blocks at the original paths for the stable app.
+if [[ $name == CoD2Launcher && ${COD2_CODX_147:-0} != 1 ]]; then
+    stable=$(mktemp -d "$out/stable.XXXXXX")
+    trap '/bin/rm -r "$stable"' EXIT
+    /usr/bin/xcrun python3 -B - "$stable" "${sources[@]}" <<'PYTHON'
+import json, pathlib, subprocess, sys
+folder = pathlib.Path(sys.argv[1]).resolve()
+files = []
+for source in map(pathlib.Path, sys.argv[2:]):
+    if b"COD2_CODX_147" not in source.read_bytes():
+        continue
+    target = folder / source.name
+    with target.open("wb") as stream:
+        subprocess.run(["/usr/bin/unifdef", "-t", "-x2", "-UCOD2_CODX_147", source], stdout=stream, check=True)
+    files.append({"type": "file", "name": str(source), "external-contents": str(target)})
+overlay = {"version": 0, "use-external-names": False, "roots": files}
+(folder / "sources.json").write_text(json.dumps(overlay))
+PYTHON
+    swift_flags+=(-vfsoverlay "$stable/sources.json")
+fi
 /usr/bin/xcrun swiftc -j 1 -swift-version 6 -strict-concurrency=complete -warnings-as-errors \
     -target arm64-apple-macos26 -sdk "$sdk" -O -import-objc-header "$root/launcher/NativeSetup.h" \
     ${swift_flags[@]+"${swift_flags[@]}"} "${sources[@]}" "$out/NativeSetup.o" "$out/NativeShaders.o" "$out/URL.o" \
@@ -75,5 +99,10 @@ fi
 # app bundles use Resources.
 mkdir -p "$out/Fonts"
 cp "$root"/launcher/Resources/Fonts/* "$out/Fonts/"
-cp "$root/launcher/Resources/ConfigCatalog.json" "$root/launcher/Resources/ConfigRulesets.json" "$root/launcher/Resources/ConfigOptimizer.json" \
+catalog=ConfigCatalog.json
+if [[ ${COD2_CODX_147:-0} == 1 ]]; then
+    catalog=ConfigCatalog147.json
+fi
+cp "$root/launcher/Resources/$catalog" "$out/ConfigCatalog.json"
+cp "$root/launcher/Resources/ConfigRulesets.json" "$root/launcher/Resources/ConfigOptimizer.json" \
     "$root/launcher/Resources/WeaponNames.json" "$out/"

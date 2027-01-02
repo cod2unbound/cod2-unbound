@@ -67,7 +67,11 @@ internal static partial class Program
             });
         }
 
+#if COD2_CODX_147
+        CatalogueCases(root.GetProperty("catalogue147"));
+#else
         CatalogueCases(root.GetProperty("catalogue"));
+#endif
     }
 
     private static void AssertEdit(JsonElement expected)
@@ -134,7 +138,20 @@ internal static partial class Program
         ConfigCatalog? catalog = null;
         Check("bundled catalogue", () =>
         {
+#if COD2_CODX_147
+            using var raw = typeof(ConfigCatalog).Assembly.GetManifestResourceStream("ConfigCatalog.json")!;
+            catalog = ConfigCatalog.LoadPreview(raw, false);
+            raw.Position = 0;
+            var windows = ConfigCatalog.LoadPreview(raw, true);
+            Equal(0.5, windows.Setting("com_timerResolutionValue")!.Variant(ConfigCatalogMode.Cod2x)!.DefaultValue!.Value!.Value.GetDouble());
+            Equal(3, windows.Setting("com_affinity")!.Variant(ConfigCatalogMode.Cod2x)!.Maximum!.Value!.Value.GetInt32());
+            Equal(true, windows.Setting("com_autoaffinity") is null && windows.Setting("r_autopriority") is null);
+            Equal(true, windows.Command("fpstune") != null && catalog.Command("fpstune") is null);
+            Equal(true, catalog.Setting("com_timerResolutionValue") is null && catalog.Setting("cg_xrayDemo") != null);
+            Equal(OperatingSystem.IsWindows(), ConfigCatalog.LoadBundled().Setting("com_timerResolution") != null);
+#else
             catalog = ConfigCatalog.LoadBundled();
+#endif
             Equal(expected.Int("settingCount"), catalog.Settings.Length);
             Equal(expected.Int("commandCount"), catalog.Commands.Length);
             Equal(expected.Int("schemaVersion"), catalog.SchemaVersion);

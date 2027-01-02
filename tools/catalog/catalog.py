@@ -10,6 +10,7 @@ import ast
 import collections
 import json
 import operator
+import os
 import re
 import subprocess
 import struct
@@ -25,7 +26,7 @@ FLAG_NAMES = {1: 'archive', 2: 'userinfo', 4: 'serverinfo', 8: 'systeminfo',
               16: 'writeProtected', 32: 'latched', 64: 'readOnly', 128: 'cheatProtected',
               256: 'gameplaySynced', 512: 'savedBit', 1024: 'scriptinfo',
               4096: 'engineOwned', 8192: 'rendererOwned', 16384: 'external', 32768: 'autoexec'}
-CALL = re.compile(r'\b(Dvar_Register(?:Bool|Int|Float|String|Enum|Color|Vec[234])(?:_mac|_inl)?|Dvar_RegisterVariantReg|Cmd_AddCommand|CL_AddCgameCommand)\s*\(')
+CALL = re.compile(r'\b(Dvar_Register(?:Bool|Int|Float|String|Enum|Color|Vec[234])(?:_mac|_inl)?|Dvar_RegisterVariantReg|Cmd_AddCommand|CL_AddCgameCommand|UI_Cod2xFontLimit)\s*\(')
 ANY_REGISTER = re.compile(r'\b(Dvar_Register\w+)\s*\(')
 STRING = re.compile(r'"(?:\\.|[^"\\])*"')
 
@@ -221,7 +222,7 @@ def expand_project_includes(root, path, cache, stack=(), expanded_cache=None, cy
     return expanded
 
 
-def preprocess(root, path, mode, expanded=None, cache=None):
+def preprocess(root, path, mode, expanded=None, cache=None, *, windows=False):
     cache = {} if cache is None else cache
     source = expanded if expanded is not None else expand_project_includes(root, path, cache)
     prelude = '#include <float.h>\n#include <limits.h>\n'
@@ -232,9 +233,12 @@ def preprocess(root, path, mode, expanded=None, cache=None):
     rel = path.relative_to(root).as_posix()
     source = prelude + '\n' + source
     language = {'.m': 'objective-c', '.cpp': 'c++'}.get(path.suffix, 'c')
-    result = subprocess.run(['clang', '-E', '-x', language, '-DCOD2_X64=1', '-DCOD2_APPLE_SDK=1',
-                             '-D__APPLE__=1', '-D__aarch64__=1', '-D__arm64__=1',
-                             *(['-DCOD2_CODX=1'] if mode == 'cod2x' else []), '-'],
+    platform = (['-U__APPLE__', '-D_WIN32=1', '-DCOD2_WINDOWS_NATIVE=1'] if windows else
+                ['-DCOD2_APPLE_SDK=1', '-D__APPLE__=1', '-D__aarch64__=1', '-D__arm64__=1'])
+    result = subprocess.run(['clang', '-E', '-x', language, '-DCOD2_X64=1', *platform,
+                             *(['-DCOD2_CODX=1'] if mode == 'cod2x' else []),
+                             *(['-DCOD2_CODX_147=1'] if mode == 'cod2x' and os.environ.get('COD2_CODX_147') == '1' else []),
+                             '-'],
                             input=source, text=True, capture_output=True, check=True)
     included_paths = set(re.findall(r'^#line \d+ "([^"]+)"', source, re.M))
     evidence_paths = {rel}
@@ -388,19 +392,22 @@ FACTORIES = {
 }
 
 
-def extract_source(root, mode):
+def extract_source(root, mode, *, windows_features=False):
     root = Path(root).resolve()
     settings, commands, dispatch = (collections.defaultdict(list) for _ in range(3))
     dynamic, unresolved = [], []
+    font_calls, font_limits = [], set()
+    fps_imports, fps_tables = [], []
     include_cache = {}
     expanded_cache = {}
-    for path in native_sources(root, mode):
+    sources = ([root / 'src/PC/qcommon/cod2x_features.c'] if windows_features else native_sources(root, mode))
+    for path in sources:
         if not path.exists():
             continue
         expanded = expand_project_includes(root, path, include_cache, expanded_cache=expanded_cache)
         if not (CALL.search(expanded) or ANY_REGISTER.search(expanded) or path.name in ('g_cmds_mp.c', 'g_svcmds_mp.c')):
             continue
-        text, numbers = preprocess(root, path, mode, expanded, include_cache)
+        text, numbers = preprocess(root, path, mode, expanded, include_cache, windows=windows_features)
         text = strip_comments(text)
         rel = path.relative_to(root).as_posix()
         for m in ANY_REGISTER.finditer(text):
@@ -447,6 +454,19 @@ def extract_source(root, mode):
                     or rel == 'src/stubs/link_stubs.c' and owner in {
                         'Dvar_RegisterString_mac', 'Dvar_RegisterBool_mac'}):
                 continue  # Constructor forwarding, not another registration.
+            # The menu sets a fixed limit after registering it. Preserve the
+            # literal at each call and take bounds and flags from the helper.
+            if func == 'UI_Cod2xFontLimit':
+                if len(args) != 2 or not isinstance(names[0], str) or not isinstance(literal(args[1]), (float, int)):
+                    raise CatalogError('unreviewed font limit: ' + ', '.join(args))
+                font_calls.append(dict(site, name=names[0], type='float', default=fact(args[1], 'float')))
+                continue
+            if (rel == 'src/PC/ui_mp/ui_cod2x_menu.c' and owner == 'UI_Cod2xFontLimit'
+                    and func == 'Dvar_RegisterFloat' and args[:2] == ['name', 'value'] and len(args) == 5
+                    and all(isinstance(literal(arg), (float, int)) for arg in args[2:])
+                    and isinstance(literal(args[4]), int)):
+                font_limits.add(tuple(args[2:]))
+                continue
             if not isinstance(names[0], str):
                 table = re.fullmatch(r'(\w+)\[[^]]+\](?:\.cmd)?', args[0])
                 if table and table[1] in arrays:
@@ -463,13 +483,27 @@ def extract_source(root, mode):
                         names = [names[index]]
                     else:
                         variable = re.escape(index_expression)
-                        loops = list(re.finditer(r'for\s*\(\s*(?:int\s+)?' + variable + r'\s*=\s*(\d+)\s*;\s*' + variable + r'\s*<\s*(\d+)\s*;\s*(?:\+\+\s*' + variable + '|' + variable + r'\s*\+\+)\s*\)', text[:match.start()]))
+                        array = re.escape(table[1])
+                        bounds = r'\d+'
+                        # Accept a full array traversal only for an inferred-size
+                        # array of literals, using the same array in both sizeofs.
+                        declaration = next((pos for name, pos, _ in reversed(defined)
+                                            if name == table[1] and pos < match.start()), None)
+                        if (declaration is not None and re.match(array + r'\s*\[\s*\]', text[declaration:])
+                                and re.fullmatch(r'\s*(?:' + STRING.pattern + r'\s*,\s*)*' + STRING.pattern + r'\s*,?\s*', body)):
+                            bounds += (r'|sizeof\s*\(\s*' + array + r'\s*\)\s*/\s*sizeof\s*\(\s*\*\s*'
+                                       + array + r'\s*\)')
+                        loops = list(re.finditer(
+                            r'for\s*\(\s*(?:(?:int|unsigned)\s+)?' + variable + r'\s*=\s*(\d+)\s*;\s*'
+                            + variable + r'\s*<\s*(' + bounds + r')\s*;\s*(?:\+\+\s*' + variable + '|'
+                            + variable + r'\s*\+\+)\s*\)', text[:match.start()]))
                         loop = loops[-1] if loops else None
                         prefix = text[loop.end():match.start()] if loop else ''
+                        stop = int(loop[2]) if loop and loop[2].isdigit() else len(names)
                         if (not loop or not re.fullmatch(r'\s*\{?\s*(?:[^;{}]*;\s*)*(?:\w+(?:\[[^]]+\])?\s*=\s*)?(?:\(\s*\w+\s*\*?\s*\)\s*)?', prefix)
-                                or not 0 <= int(loop[1]) <= int(loop[2]) <= len(names)):
+                                or not 0 <= int(loop[1]) <= stop <= len(names)):
                             raise CatalogError('unreviewed table registration index: ' + args[0])
-                        names = names[int(loop[1]):int(loop[2])]
+                        names = names[int(loop[1]):stop]
                     site['mechanism'] += ':table:' + table[1]
                 elif formatted := formatted_table(text, match.start(), args, arrays):
                     names, name_defaults = formatted[1], formatted[2]
@@ -519,6 +553,15 @@ def extract_source(root, mode):
             elif typ == 'enum':
                 site['default'] = fact(args[2], 'int')  # Constructor index, not a guessed display-mode string.
                 values = arrays.get(args[1])
+                # The early frame counter and the in-game counter register
+                # the same exported choices before and after a map starts.
+                if names == ['cg_drawFPS'] and args[1] == 'cg_drawFpsNames':
+                    if rel == 'src/PC/cgame_mp/cg_main_mp.c' and values and re.search(
+                            r'(?m)^const char\s*\*cg_drawFpsNames\[\d+\]\s*=', text):
+                        fps_tables.append(values)
+                    elif rel == 'src/PC/client_mp/cl_scrn_mp.c' and not values and re.search(
+                            r'extern const char\s*\*cg_drawFpsNames\[\]\s*;', text):
+                        fps_imports.append(site)
                 site['enumValues'] = {'status': 'literal', 'value': [ast.literal_eval(s) for s in STRING.findall(values)]} if values and STRING.search(values) else {'status': 'dynamic', 'value': None, 'expression': args[1]}
             else:
                 site['default'] = fact(args[1], typ)
@@ -533,6 +576,20 @@ def extract_source(root, mode):
                 if additions:
                     named_site['flagAdditions'] = additions
                 settings[name.lower()].append(named_site)
+    if fps_imports:
+        if len(fps_tables) != 1 or not STRING.search(fps_tables[0]):
+            raise CatalogError('missing or ambiguous frame counter choices')
+        for site in fps_imports:
+            choices = site['enumValues']
+            choices.clear()
+            choices.update(status='literal', value=[ast.literal_eval(s) for s in STRING.findall(fps_tables[0])])
+    if font_calls or font_limits:
+        if len(font_limits) != 1 or not font_calls:
+            raise CatalogError('unresolved font limit registration')
+        minimum, maximum, flags = next(iter(font_limits))
+        for site in font_calls:
+            site.update(minimum=fact(minimum, 'float'), maximum=fact(maximum, 'float'), flags=literal(flags))
+            settings[site['name'].lower()].append(site)
     if unresolved:
         raise CatalogError('\n'.join(unresolved))
     def unique(sites):
@@ -611,7 +668,32 @@ def generic_title(name):
 
 def build_catalog(root, revision, copy_path):
     facts = {mode: extract_source(root, mode) for mode in MODES}
-    authored = json.loads(Path(copy_path).read_text())
+    document = catalog_entries(facts, revision, json.loads(Path(copy_path).read_text()))
+    if os.environ.get('COD2_CODX_147') == '1':
+        document['windowsTiming'] = windows_timing(root)
+    return document
+
+
+def windows_timing(root):
+    # This one menu replaces two legacy Windows controls. Its affinity
+    # options also differ from the compatibility setting on the Mac.
+    facts = extract_source(root, 'cod2x', windows_features=True)
+    names = {'com_timerresolution', 'com_timerresolutionvalue', 'com_affinity', 'com_priority',
+             'com_framesleeptype', 'ui_fpstune'}
+    if names - facts['settings'].keys() or 'fpstune' not in facts['commands']:
+        raise CatalogError('missing Windows timing controls')
+    if {'com_autoaffinity', 'r_autopriority'} & facts['settings'].keys():
+        raise CatalogError('legacy Windows timing controls still registered')
+    empty = dict(settings={}, commands={}, dispatchCommands={}, dynamicRegistrations=[])
+    controls = dict(empty, settings={name: facts['settings'][name] for name in names},
+                    commands={'fpstune': facts['commands']['fpstune']})
+    fragment = catalog_entries({'stock': empty, 'cod2x': controls}, '', {})
+    for row in fragment['settings'] + fragment['commands']:
+        row['group'] = 'frame'
+    return {key: fragment[key] for key in ('settings', 'commands')}
+
+
+def catalog_entries(facts, revision, authored):
     allowed_copy = {'title', 'summary', 'details', 'group', 'guided', 'control', 'bindable', 'menuLabel', 'menuExposed', 'effectSources', 'runtimeNotes'}
     for plural in ('settings', 'commands'):
         actual_names = set().union(*(set(facts[m][plural]) | (set(facts[m]['dispatchCommands']) if plural == 'commands' else set()) for m in MODES))
@@ -693,6 +775,9 @@ def main():
             doc = json.loads(args.catalog.read_text())
             facts = extract_source(args.source_root, args.mode)
             errors = coverage_errors(doc, facts, args.mode)
+            if args.mode == 'cod2x' and os.environ.get('COD2_CODX_147') == '1':
+                if doc.get('windowsTiming') != windows_timing(args.source_root):
+                    errors.append('Windows timing controls differ')
             dispatch_only = facts['dispatchCommands'].keys() - facts['commands'].keys()
             print(f'{args.mode}: {len(facts["settings"])} settings, {len(facts["commands"])} registered commands + {len(dispatch_only)} dispatch-only, {len(errors)} differences')
             for error in errors: print(error)

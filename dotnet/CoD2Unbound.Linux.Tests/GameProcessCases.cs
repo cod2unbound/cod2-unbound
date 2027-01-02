@@ -44,6 +44,17 @@ internal static class GameProcessCases
         var loadout = LinuxGameSession.ClientPlan(request with { Loadout = values }, client);
         Check(loadout.Start.EnvironmentChanges["COD2_UNBOUND_CONFIGURE_KEEP"] == "r_mode", "Only explicit graphics settings are protected");
         var original = client with { Edition = GameEdition.Original };
+#if COD2_CODX_147
+        var translations = request.Settings.ShareTranslations(true);
+        var savedChoice = Path.Join(home, "config", GameSettingsStorage.FileName);
+        foreach (var target in new[] { original, client })
+        {
+            var launch = request with { Edition = target.Edition, Settings = translations };
+            var env = LinuxGameSession.ClientPlan(launch, target, savedChoice).Start.EnvironmentChanges;
+            Check(env["COD2_UNBOUND_LANGUAGE_SETTINGS"] == (target == client ? savedChoice : null),
+                "Only CoD2x receives the path for checking translation permission");
+        }
+#endif
         foreach (var edition in new[] { original, client })
         {
             var launch = request with { Edition = edition.Edition, Loadout = values };
@@ -72,7 +83,11 @@ internal static class GameProcessCases
         await using (var intro = await session.ReserveAsync(request, default))
         {
             Check(intro.Plan.PlaysIntroFilms, "First launch");
+#if COD2_CODX_147
+            Check(!File.Exists(placed) && File.Exists(stored), "A partial menu set never mounts");
+#else
             Check(File.ReadAllText(placed) == "private menu", "CoD2x launch places menus before starting the process");
+#endif
             using var timeout = new CancellationTokenSource();
             var competing = LinuxGameSession.OpenLeaseAsync(home, ".launcher-start.lock", timeout.Token);
             timeout.Cancel();
@@ -98,7 +113,11 @@ internal static class GameProcessCases
         }
         var plain = new LinuxGameSession(new LinuxProcessSupervisor([original], logs), home, () => ValueTask.CompletedTask);
         await using (var launch = await plain.ReserveAsync(request with { Edition = original.Edition }, default))
+#if COD2_CODX_147
+            Check(!File.Exists(placed) && File.Exists(stored), "A partial menu set never mounts");
+#else
             Check(!File.Exists(placed) && File.Exists(stored), "Original launch removes only the private mounted copy");
+#endif
         var (logPath, _) = session.FindExitFiles(DateTimeOffset.MinValue);
         CheckPrivate(logPath!);
         string log = File.ReadAllText(logPath!);

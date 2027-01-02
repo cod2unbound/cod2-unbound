@@ -19,7 +19,19 @@ test('the digest is SHA-256 at every padding length', () => {
 
 // config.json
 {
-  const {catalogue} = fixture('config');
+  const {catalogue, catalogue147} = fixture('config');
+  record('config', 'catalogue147', () => {
+    const next = new catalogRules.ConfigCatalog(resource('ConfigCatalog147'));
+    assert.equal(next.data.sourceRevision, catalogue147.revision);
+    assert.equal(next.data.settings.length, catalogue147.settingCount);
+    assert.equal(next.data.commands.length, catalogue147.commandCount);
+    for (const group of catalogue147.groups) {
+      assert.deepEqual(next.settingsIn(group.id).map(setting => setting.name), group.settings);
+      assert.deepEqual(next.commandsIn(group.id).map(command => command.name), group.commands);
+    }
+    assert.ok(next.setting('cg_xrayDemo').variants.cod2x);
+    assert.ok(!next.setting('com_timerResolutionValue'));
+  });
   const tokens = ({tokens, comments, failure}) => ({
     tokens: tokens.map(token => ({bytes: base64(token.value), closed: token.closed, kind: token.kind, span: span(token.span)})),
     comments: comments.map(span), failure,

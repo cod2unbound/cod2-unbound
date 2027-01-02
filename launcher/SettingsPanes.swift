@@ -603,7 +603,11 @@ private struct CoD2xFilesRow: View {
     @ObservedObject var model: LauncherModel
     var body: some View {
         let known = [CoD2xFiles.Message.installed, CoD2xFiles.Message.notInstalled]
+#if COD2_CODX_147
+        let detail = "Get menus, icons, fonts and translations from the CoD2x project (6.7 MB) or copy them from a Windows game folder with CoD2x."
+#else
         let detail = "CoD2x’s own menus and icons, which can’t ship with the app: download them from the CoD2x project (2.6 MB) or copy them from a Windows game folder with CoD2x."
+#endif
         FormRow("CoD2x menus and icons", detail: known.contains(model.cod2xFilesMessage) ? detail : detail + "\n" + model.cod2xFilesMessage, symbol: "square.grid.2x2") {
             if model.cod2xFilesBusy {
                 ProgressView().controlSize(.small).accessibilityLabel(model.cod2xFilesMessage)
@@ -642,6 +646,11 @@ struct PrivacyPane: View {
                     FormRow("Send CoD2x crash reports to the CoD2x project",
                             detail: "Errors and faults in CoD2x’s own code, sent by CoD2x to the people who make it. Reports can include recent CoD2x log text. A crash or freeze report also includes the game’s command line, folder paths, loaded libraries and part of the game’s memory. Changes apply the next time CoD2x starts.",
                             isOn: $model.settings.sendCoD2xReports)
+#if COD2_CODX_147
+                    FormRow("Share game translations with CoD2x",
+                            detail: "CoD2x receives your game and system languages, the CoD2x version, an ID for this installation and an ID for this computer. It also receives the names of your language archives and files. If CoD2x requests missing translations or fonts, the game sends those files to help support your language. Sharing starts the next time CoD2x opens. Turning it off stops new requests.",
+                            isOn: $model.settings.shareCoD2xTranslations)
+#endif
                     // Only a build with the sending key offers it; without one nothing is ever sent.
                     if model.usageAvailable {
                         FormRow(UsageDataQuestion.switchTitle, detail: UsageDataQuestion.switchDetail) {

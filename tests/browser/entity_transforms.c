@@ -13,6 +13,7 @@ float Scr_GetFloat(unsigned int index) { return 0; }
 unsigned int Scr_GetConstStringIncludeNull(unsigned int index) { return 0; }
 void Scr_SetString(scr_string_t *out, unsigned int id) { *out = id; }
 scr_entref_t Scr_GetEntityRef(unsigned int index) { scr_entref_t ref = {0}; return ref; }
+void Scr_Error(const char *message) { abort(); }
 void Scr_ParamError(unsigned int index, const char *message) { assert(0); }
 void Scr_SetHudElemField(int entnum, int offset) { assert(0); }
 void Scr_SetClientField(gclient_t *c, int offset) { assert(0); }

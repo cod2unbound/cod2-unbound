@@ -44,6 +44,17 @@ public sealed partial record GameSettings
     public int RenderScale { get; init; } = 100;
     public bool SendCrashReports { get; init; }
     public bool SendCoD2xReports { get; init; }
+#if COD2_CODX_147
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? TranslationInstallId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ShareCoD2xTranslations => TranslationInstallId is { } id && id != Guid.Empty;
+
+    public GameSettings ShareTranslations(bool enabled) => this with
+    {
+        TranslationInstallId = enabled ? (ShareCoD2xTranslations ? TranslationInstallId : Guid.NewGuid()) : null
+    };
+#endif
     public UsageConsent UsageConsent { get; init; }
 
     public GameSettings WithUsageConsent(UsageConsent answer) =>

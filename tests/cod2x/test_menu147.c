@@ -234,10 +234,12 @@ void UI_DrawHandlePic(float x, float y, float w, float h, int ha, int va, const 
         pictureX[pictures++] = x;
 }
 void UI_DrawRect(float x, float y, float w, float h, int ha, int va, float s, const vec_t *c) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)s; (void)c; }
-static int ownTeamFill;
+static int ownTeamFill, resetMarks;
 void UI_FillRect(float x, float y, float w, float h, int ha, int va, const vec_t *c)
 {
     (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va;
+    if (x >= 100 && y >= 30 && x+w <= 110 && y+h <= 40 && w > 0 && h > 0)
+        ++resetMarks;
     if (c && c[0] == .25f && c[1] == .5f && c[2] == .75f)
         ++ownTeamFill;
 }
@@ -1451,11 +1453,23 @@ static void testControls(void)
 {
     extern void Menus_Close(displayContextDef_t *, menuDef_t *);
     reset();
+    /* An options row can bind its variable before its button style
+       supplies the type. The initial text type must not own that row. */
+    assert(load("menudef { name ordered "
+                "itemdef { name toggle dvar testRow type 1 } "
+                "itemdef { name input dvar testRow type 9 } "
+                "itemdef { name value dvar testRow } }"));
+    assert(Menus_OpenByName(dc, "ordered"));
+    assert(named("toggle")->type == 1 && named("toggle")->typeData.data == NULL);
+    assert(named("input")->dataType == 9 && Item_GetEditFieldDef(named("input"))->maxPaintChars == 256);
+    assert(Item_GetEditFieldDef(named("input"))->minVal == -1);
+    assert(Item_GetEditFieldDef(named("value"))->minVal == -1);
+    reset();
     const dvar_t *tint = Dvar_RegisterVec4("testTint", 1, 0, 0, 1, 0, 1, 0);
     assert(load(
         "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 "
         "itemdef { name box rect 30 30 50 20 0 0 visible 1 decoration ownerdraw 503 dvar testTint } "
-        "itemdef { name defaults rect 100 30 50 20 0 0 visible 1 decoration ownerdraw 505 dvar \"testTint[1]\" } } "
+        "itemdef { name defaults rect 100 30 10 10 0 0 visible 1 decoration ownerdraw 505 dvar \"testTint[1]\" } } "
         "menudef { name cod2x_color_picker rect 0 0 640 480 0 0 popup "
         "itemdef { name palette rect 100 100 140 100 0 0 visible 1 decoration ownerdraw 504 } }"));
     assert(Menus_OpenByName(dc, "main"));
@@ -1480,8 +1494,10 @@ static void testControls(void)
     Menus_Close(dc, popup);
     UI_Cod2xCancelColor();
     assert(tint->current.vector[0] == .5f && tint->current.vector[1] > .4f);
+    resetMarks = 0;
     paint();
-    clickAt(110, 35);
+    assert(resetMarks && !findDraw("R"));
+    clickAt(105, 35);
     assert(tint->current.vector[0] == .5f && tint->current.vector[1] == 0 && tint->current.vector[2] > .4f);
     puts("PASS colour box, popup, alpha, scoped cancellation and single-component reset");
 }

@@ -51,7 +51,8 @@ assert(!values['check-fullscreen'] || values['check-pointer-lock'], 'Fullscreen 
 assert(!values['check-vote-previews'] || values['check-pointer-lock'], 'Vote previews require --check-pointer-lock');
 assert(!values['check-wheel'] || values['check-pointer-lock'], 'Wheel check requires --check-pointer-lock');
 assert(['stock','cod2x'].includes(values.edition));
-const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
+const cod2xVersion = process.env.COD2_CODX_147 === '1' ? '1.4.7.1-test.3' : '1.4.6.8';
+const expectedVersion = values.edition === 'cod2x' ? cod2xVersion : '1.3';
 const site = new URL(values.site);
 if (values['check-sound-restart']) {
   assert(!checkHost && !Object.keys(values).some(key => key.startsWith('check-') && key !== 'check-sound-restart'),
