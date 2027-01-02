@@ -12,6 +12,9 @@
     const result = await runStage(db, files, request, {
       ...options, log: line => lines.push(line)
     });
+    // Removing the frame may fire events after the result has settled.
+    const abort = lines.find(line => line.startsWith('Aborted('));
+    expect(!abort, abort);
     expect(result.next === next, request + ' exited with ' + result.code);
     if (next) {
       expect(lines.some(line => /^Campaign WebGL (\d+)\/\1 linked, \d+ material stages, 0 failed$/.test(line)
@@ -20,6 +23,10 @@
     return lines.join('\n');
   }
   try {
+    // A soldier's first grenade can load its world model during a VM
+    // tick, before the player has picked up a grenade of that type.
+    const combat = await stage('test crossroads', 'done', {drive:600, seed:1});
+    expect(combat.includes('Drive end 600 outcome 0 blocked 0'), 'Crossroads drive stopped.');
     // A training recording alone must use the same fixed clock as an
     // explicit drive. Include the first variable-pitch footstep.
     const training = '344 0 0 .;';

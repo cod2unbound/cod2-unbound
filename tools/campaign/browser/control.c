@@ -3,6 +3,8 @@
 #include "progress.h"
 #include "window_menu.h"
 #include <emscripten.h>
+#include <emscripten/html5.h>
+#include <emscripten/threading.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -190,6 +192,10 @@ int SpBrowserClient(int check)
     if (request && Prepare(request,check))
         code = SpClient("/install","/run",check);
     const char *next = Next(code);
+    /* Removing the frame fires blur and visibilitychange in Firefox.
+       The page owns the listeners. Stop forwarding its events before
+       the client thread can exit. */
+    emscripten_sync_run_in_main_runtime_thread(EM_FUNC_SIG_V, emscripten_html5_remove_all_event_listeners);
     MAIN_THREAD_EM_ASM({ Module['finished']($0, $1 ? UTF8ToString($1) : null); },code,next);
     return next ? 0 : 1;
 }

@@ -16,7 +16,7 @@ set_target_properties(campaign_client PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMA
 target_sources(campaign_client PRIVATE "${dir}/browser/thread.c" "${dir}/progress.c")
 set_property(SOURCE "${dir}/scene.c" "${dir}/briefing.c" APPEND PROPERTY COMPILE_DEFINITIONS
   SpMissionStart=SpThreadStart SpMissionTick=SpThreadTick SpMissionFinish=SpThreadFinish)
-set_property(SOURCE "${dir}/rig.c" APPEND PROPERTY COMPILE_DEFINITIONS
+set_property(SOURCE "${dir}/rig.c" "${dir}/arms.c" APPEND PROPERTY COMPILE_DEFINITIONS
   CL_RegisterModel=SpThreadModel)
 target_sources(campaign_client PRIVATE "${dir}/browser/control.c" "${dir}/browser/present.c")
 target_link_options(campaign_client PRIVATE -Wl,--wrap=SDL_GL_SwapWindowDirect
