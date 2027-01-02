@@ -57,8 +57,7 @@ layout, original byte path or renderer/shader work changed.
 
 ## Evidence
 
-Private artifacts are under
-`/Users/stix/Library/Application Support/CoD2-native-current-readiness/WS120.noindex`.
+The supporting files are private.
 
 Red evidence before the feature: the initial no-op lifecycle fixture exited 1
 with `metrics: engine did not write a local match summary`. The strengthened
@@ -73,12 +72,12 @@ Verification commands (one compiler at a time, all under
 
 ```sh
 python3 tests/matches/run.py --verify-production \
-  --compile-commands '/Users/stix/Library/Application Support/CoD2-native-current-readiness/WS100.noindex/compile_commands-stock.engine.json' \
-  --output '/Users/stix/Library/Application Support/CoD2-native-current-readiness/WS120.noindex/stock-verified'
+  --compile-commands "$HOME/Library/Application Support/CoD2-native-current-readiness/WS100.noindex/compile_commands-stock.engine.json" \
+  --output "$HOME/Library/Application Support/CoD2-native-current-readiness/WS120.noindex/stock-verified"
 python3 tests/matches/run.py --verify-production \
-  --compile-commands '/Users/stix/Library/Application Support/CoD2-native-current-readiness/WS100.noindex/compile_commands-codx.engine.json' \
-  --output '/Users/stix/Library/Application Support/CoD2-native-current-readiness/WS120.noindex/codx-verified'
-COD2_MATCH_TEST_OUTPUT='/Users/stix/Library/Application Support/CoD2-native-current-readiness/WS120.noindex/launcher-final' \
+  --compile-commands "$HOME/Library/Application Support/CoD2-native-current-readiness/WS100.noindex/compile_commands-codx.engine.json" \
+  --output "$HOME/Library/Application Support/CoD2-native-current-readiness/WS120.noindex/codx-verified"
+COD2_MATCH_TEST_OUTPUT="$HOME/Library/Application Support/CoD2-native-current-readiness/WS120.noindex/launcher-final" \
   sh tests/launcher/match_summaries.sh
 ```
 

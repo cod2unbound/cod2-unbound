@@ -18,7 +18,7 @@ The arm64 Release `cod2_macos_ded` target compiled and linked with `taskpolicy -
 
 No new tests were written, and no CI or replays were run. The corrected error paths are compiled and reviewed but were not exercised. No entries remain unchecked. Integration and replay validation belong to the orchestrator.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-bg-weapons-load.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

@@ -30,7 +30,7 @@ The arm64 Release `cod2_macos_ded` target compiled and linked successfully with 
 
 No tests were added, and no full CI or replay was run. All corrections are compiled and reviewed, not exercised. Runtime verification is left to the parent integration task.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-script-compiler.noindex/`. The complete 200-ID private unit ledger is `script-compiler.ledger.json` in the orchestrator's units directory.
+The supporting records are private. The complete 200-ID private unit ledger is `script-compiler.ledger.json` in the orchestrator's units directory.
 
 ## Integrated batch verification
 

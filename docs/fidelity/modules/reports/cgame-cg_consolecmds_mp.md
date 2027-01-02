@@ -12,7 +12,7 @@ The score request timeout/reset, popup flag, voice-chat eligibility, shellshock 
 
 All four assigned client translation units compile with actual arm64 Release commands in stock and CoD2x configurations. The dedicated Release target builds. Ten legacy configurations report zero source mismatches; `git diff --check` passes. No new tests, replays or full CI were run. The corrections are compiled and reviewed, not exercised at runtime.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-interface.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

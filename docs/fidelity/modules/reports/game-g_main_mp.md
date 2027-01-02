@@ -161,4 +161,4 @@ Both 2,000-frame stock and CoD2x replays exactly match the preceding item-module
 
 The unchanged original-reference differences begin at velocity frame 102, origin 104, quantized state 116, pm_flags 652, viewangles 776 and pm_time 1803. Entity counts, pm_type, health, weapon and weaponstate match. The replay does not establish objective rendering or exercised voting/intermission branches; focused fixtures cover those contracts.
 
-One fresh local review identified the allocator callback return-type mismatch, corrected and validated within this same review. The completed review has no remaining findings; receipt: `/tmp/compound-engineering-501/ce-code-review/20261103-main-f0388e05/review.json`. Private evidence is in `/Users/stix/Library/Application Support/CoD2-native-decomp/g-main-20261103.noindex/`. Original parity remains open; no whole-project completion claim is made.
+One fresh local review identified the allocator callback return-type mismatch, corrected and validated within this same review. The completed review has no remaining findings. The supporting records are private. Original parity remains open; no whole-project completion claim is made.

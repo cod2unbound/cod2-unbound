@@ -10,7 +10,7 @@ That is insufficient to identify a Mac implementation or to prove that omitting 
 
 The arm64 dedicated build has no legacyhacks translation unit. No tests, full CI or replays were run for these unidentified entries.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-utils.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

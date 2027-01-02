@@ -68,7 +68,7 @@ Run from this worktree, substituting stock or CoD2x compile database:
 ```sh
 taskpolicy -b nice -n 19 python3 tests/lp64/renderer/run_imagefilter.py \
   --raster \
-  --compile-db /Users/stix/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
+  --compile-db ~/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
   --output "$HOME/Library/Application Support/CoD2-native-decomp/F2-postprocess-edge.noindex/green-stock"
 ```
 

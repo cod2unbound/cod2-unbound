@@ -10,7 +10,7 @@ The native loader intentionally marshals this ILP32 disk image into a real LP64 
 
 The arm64 Release object compiles. The existing font_disk ASan/UBSan fixture passes valid glyph/string relocation, invalid offsets/count and short reads. No new tests or cases were written.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-images.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 14 verification
 

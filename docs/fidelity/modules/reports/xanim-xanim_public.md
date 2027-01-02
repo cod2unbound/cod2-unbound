@@ -22,7 +22,7 @@ The parent completed the four reader comparisons after the model-loader audit id
 
 No code in this module or `universal/com_math.c` changed in this worktree. The animation core's arm64 Release dedicated-server build and existing animation and synchronized notification fixtures pass. The integrated shared DObj correction passed its arm64 Release build, legacy preprocessing and independent review; its numerical edge cases remain compiled and reviewed, not individually exercised. No new tests, full CI or replays were run.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-xanim-core.noindex/`. The unit ledger retains the exact evidence gaps and linked correction ownership.
+The supporting records are private. The unit ledger retains the exact evidence gaps and linked correction ownership.
 
 ## Integrated batch verification
 

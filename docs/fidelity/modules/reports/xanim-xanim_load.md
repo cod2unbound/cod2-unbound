@@ -12,7 +12,7 @@ The comparison also covered version 14, flags, loop-frame adjustment, frequency,
 
 The arm64 Release `cod2_macos_ded` target compiled at low priority with two jobs. Changes are compiled and reviewed, not exercised. No tests or replays were added or run. Preprocessed output with `COD2_X64` undefined is identical to the base source.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-xanim-model.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

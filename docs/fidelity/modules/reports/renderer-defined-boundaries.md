@@ -28,7 +28,7 @@ For ordinarily allocated clips (at most 254 file notes), Mac 0xba3cb–0xba415 a
 
 The arm64 Release `cod2_macos_ded` target built successfully with `taskpolicy -b nice -n 19` and two jobs. The existing notification fixture and all seven synchronized-notification cases pass unchanged under ASan/UBSan. No new tests, cases or assertions were added. All five inactive configurations retain identical preprocessed source, including actual line-number expansions; xanim.c contains no `__LINE__` use. `git diff --check` passed.
 
-No full CI, replay, malformed-storage execution or Windows comparison was run. Only xanim.c and this follow-up report changed in the worktree. Private exact-entry evidence and logs: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-defined-boundaries.noindex/`. The private eight-ID ledger is `defined-boundaries.ledger.json` in the orchestrator's units directory.
+No full CI, replay, malformed-storage execution or Windows comparison was run. Only xanim.c and this follow-up report changed in the worktree. The records and logs for individual entries are private. The private eight-ID ledger is `defined-boundaries.ledger.json` in the orchestrator's units directory.
 
 ## Integrated batch 19 verification
 

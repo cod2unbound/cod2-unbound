@@ -10,7 +10,7 @@ Updated 2026-11-04.
 
 An arm64 Release `cod2_macos_ded` build succeeded with two low-priority jobs. No new tests, full CI or replays were run, and voice was not exercised in a game. The legacy preprocessed source is byte-identical to the starting commit. No row remains unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-server-snapshot.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

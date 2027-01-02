@@ -24,7 +24,7 @@ Configured arm64 Release with `COD2_X64=ON` and built `cod2_macos_ded` successfu
 
 No tests were added or changed. Existing skeleton fixtures were inspected; their simple quaternion values do not distinguish these corrections. The changes are compiled and reviewed but not exercised. CI and replays are left to the orchestrator.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-xanim-dobj.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

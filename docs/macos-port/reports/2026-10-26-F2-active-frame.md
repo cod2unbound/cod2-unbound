@@ -76,7 +76,7 @@ Commands, run serially from this worktree (each runner under
 `taskpolicy -b nice -n 19`):
 
 ```sh
-reference=/Users/stix/.codex/worktrees/metal-u1-integration/cod2-native
+reference=~/.codex/worktrees/metal-u1-integration/cod2-native
 evidence="$HOME/Library/Application Support/CoD2-native-decomp/F2-active-frame.noindex"
 for mode in stock codx; do
     build=build-macos
@@ -193,7 +193,7 @@ Commands (from the assigned worktree, with one compiler slot):
 ```sh
 # Repeat with build-macos-codx and a distinct output directory.
 taskpolicy -b nice -n 19 python3 tests/camera/run_entity_animation.py \
-  --compile-commands /Users/stix/.codex/worktrees/metal-u1-integration/cod2-native/build-macos/compile_commands.engine.json \
+  --compile-commands ~/.codex/worktrees/metal-u1-integration/cod2-native/build-macos/compile_commands.engine.json \
   --output "$HOME/Library/Application Support/CoD2-native-decomp/F2-entity-animation.noindex/final-eight-stock"
 # Add --baseline c4e46fc for the intentional seven-red/one-green historical run.
 taskpolicy -b nice -n 19 python3 tools/abi/legacy.py --base c4e46fc

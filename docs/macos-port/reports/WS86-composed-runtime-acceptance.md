@@ -17,15 +17,12 @@ and receives no acceptance claim here.
 
 ## Frozen artifacts and evidence
 
-Worktree: `/Users/stix/.codex/worktrees/config-catalog/cod2-native`.
 
-Private runtime evidence (`E`):
-`/Users/stix/Library/Application Support/CoD2-native-current-readiness/ws86-composed-8f17eaf.noindex`.
+`E` denotes the private runtime evidence folder.
 
-Private input evidence (`I`):
-`/Users/stix/Library/Application Support/CoD2-native-ws42/WS86-composed-8f17eaf.noindex`.
+`I` denotes the private input evidence folder.
 
-The installed `/Users/stix/Games/CoD2` remains the read-only data source. Every
+The installed `~/Games/CoD2` remains the read-only data source. Every
 run has its own private writable home. No user keys/profiles, TCC permissions,
 global settings, future Config or Metal work, publication, or installed game data
 were changed. The runs held the shared `_agents/bench.lock` and proceeded
@@ -103,7 +100,7 @@ The initial three input commands pointed at `E/input.noindex`; all exited 2
 before game launch with the unchanged harness message:
 
 ```text
-run.py: error: Evidence must be under /Users/stix/Library/Application Support/CoD2-native-ws42
+run.py: error: Evidence must be under [private evidence folder]
 ```
 
 Those logs remain `E/input-live-stock.log`, `input-live-codx.log` and
@@ -116,7 +113,7 @@ launch at the desktop screenshot:
 
 ```text
 could not create image from display
-subprocess.CalledProcessError: Command '['screencapture', '-x', '-C', '/Users/stix/Library/Application Support/CoD2-native-current-readiness/ws86-composed-8f17eaf.noindex/focus-canonical-borderless-stock/desktop.png']' returned non-zero exit status 1.
+subprocess.CalledProcessError: Command '['screencapture', '-x', '-C', '<E>/focus-canonical-borderless-stock/desktop.png']' returned non-zero exit status 1.
 ```
 
 `E/focus-canonical-borderless-stock.log` retains the complete failure. The
@@ -144,9 +141,8 @@ identity. Both private identities were unregistered after their focus tests.
 
 Both private probes spawn the local British player with a Sten and enable two
 test clients through the existing private `ws43qa` dm/team override. The copied
-override comes from
-`/Users/stix/Library/Application Support/CoD2-native-ws43/live-mantle-fixed/home/ws43qa`;
-it is never installed in the licensed source or committed. `status`/telemetry
+override comes from the private `ws43qa` profile.
+It is never installed in the licensed source or committed. `status`/telemetry
 contains bot0 and bot1. The local player runs forward/right, then traverses
 three camera positions and four orbit angles per position, fires, reloads and
 leans. These gameplay commands use the existing console command path; the
@@ -168,8 +164,8 @@ recording or identified remote/bot full-body visual acceptance was performed.
 
 Directly reviewed clear outdoor third-person captures are:
 
-- Stock: `/Users/stix/Library/Application Support/CoD2-native-current-readiness/ws86-composed-8f17eaf.noindex/movement-stock/qa.noindex/movement-trace-spawned/home/ws43qa/screenshots/ws86-box-approach-0.jpg`.
-- CoD2x: `/Users/stix/Library/Application Support/CoD2-native-current-readiness/ws86-composed-8f17eaf.noindex/movement-codx/qa.noindex/movement-trace-spawned/home/ws43qa/screenshots/ws86-box-approach-0.jpg`.
+- Stock: `ws86-box-approach-0.jpg`.
+- CoD2x: `ws86-box-approach-0.jpg`.
 
 They show fragmentary helmet/weapon geometry near the lower edge/ground, without
 a complete local player's torso/legs. Stock box-approach 180 and ladder-court 90
@@ -180,8 +176,8 @@ XModel/DObj loading, skeletal evaluation or draw submission as the cause.
 
 The distinct first-person local viewmodel is visible after firing/reload:
 
-- Stock: `/Users/stix/Library/Application Support/CoD2-native-current-readiness/ws86-composed-8f17eaf.noindex/movement-stock/qa.noindex/movement-trace-spawned/home/ws43qa/screenshots/ws86-firstperson-after-reload.jpg`.
-- CoD2x: `/Users/stix/Library/Application Support/CoD2-native-current-readiness/ws86-composed-8f17eaf.noindex/movement-codx/qa.noindex/movement-trace-spawned/home/ws43qa/screenshots/ws86-firstperson-after-reload.jpg`.
+- Stock: `ws86-firstperson-after-reload.jpg`.
+- CoD2x: `ws86-firstperson-after-reload.jpg`.
 
 Both display local hands/weapon and ammo 32/188, following 32/192 in the earlier
 third-person capture. This is not evidence that the local third-person body or

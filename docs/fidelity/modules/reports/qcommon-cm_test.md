@@ -15,4 +15,4 @@ One independent review compared the partition checks, `CM_TestTempCapsulePositio
 Two differences are left in place because they need NaN inputs that the map data does not produce: the point trace skips
 a NaN `s` value where Mac accepts it, and some comparisons order NaN differently.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/g-bgame-20261104.noindex/`.
+The supporting records are private.

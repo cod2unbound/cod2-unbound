@@ -122,7 +122,7 @@ were read for behavior only; their code was not copied.
 
 ## Live tests and soak
 
-Owned data: `/Users/stix/Games/CoD2`, read separately from private server/client
+Owned data: `~/Games/CoD2`, read separately from private server/client
 homes. Final live tests used distinct reserved UDP ports. All processes were
 launched by this workstream; only those processes were stopped. The runner wraps
 each engine in `timeout -k 10`.
@@ -132,9 +132,9 @@ The synthetic LAN key is a test value, not the user's retail key.
 python3 tools/server/soak.py \
   --server build-macos/cod2_macos_ded \
   --client build-macos/cod2_macos --client build-macos-codx/cod2_macos \
-  --data /Users/stix/Games/CoD2 \
-  --shader-cache '/Users/stix/Library/Application Support/CoD2-native-ws15/shaders' \
-  --codx-iwd /Users/stix/Projects/cod2-native-refs/CoD2x/src/embedded/iw_CoD2x_01.iwd \
+  --data ~/Games/CoD2 \
+  --shader-cache "$HOME/Library/Application Support/CoD2-native-ws15/shaders" \
+  --codx-iwd ~/Projects/cod2-native-refs/CoD2x/src/embedded/iw_CoD2x_01.iwd \
   --output output/ws26/soak-active-final --port 29226 --duration 900 --test-key
 ```
 
@@ -308,11 +308,11 @@ output directories when repeating it:
 mkdir -p output/ws26/client-local-home
 env HOME="$PWD/output/ws26/client-local-home" \
   CFFIXED_USER_HOME="$PWD/output/ws26/client-local-home" \
-  COD2_SETUP_NONINTERACTIVE=1 COD2_SETUP_GAME_DIR=/Users/stix/Games/CoD2 \
+  COD2_SETUP_NONINTERACTIVE=1 COD2_SETUP_GAME_DIR=~/Games/CoD2 \
   COD2_SETUP_CD_KEY=000000000000000086D3 \
-  COD2_MAC_SHADER_CACHE='/Users/stix/Library/Application Support/CoD2-native-ws15/shaders' \
+  COD2_MAC_SHADER_CACHE="$HOME/Library/Application Support/CoD2-native-ws15/shaders" \
   timeout -k 10 200 python3 tools/parity/record.py \
-  --binary build-macos/cod2_macos --data /Users/stix/Games/CoD2 \
+  --binary build-macos/cod2_macos --data ~/Games/CoD2 \
   --output output/ws26/client-smoke-port-final --frames 100 --port 29230
 ```
 

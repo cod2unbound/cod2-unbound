@@ -40,10 +40,10 @@ From the unit checkout, with the canonical integration compile databases:
 
 ```sh
 taskpolicy -b nice -n 19 python3 tests/lp64/renderer/run_screenshot.py \
-  --compile-db /Users/stix/.codex/worktrees/metal-u1-integration/cod2-native/build-macos/compile_commands.engine.json \
+  --compile-db ~/.codex/worktrees/metal-u1-integration/cod2-native/build-macos/compile_commands.engine.json \
   --output "$HOME/Library/Application Support/CoD2-native-decomp/F2-screenshot.noindex/stock"
 taskpolicy -b nice -n 19 python3 tests/lp64/renderer/run_screenshot.py \
-  --compile-db /Users/stix/.codex/worktrees/metal-u1-integration/cod2-native/build-macos-codx/compile_commands.engine.json \
+  --compile-db ~/.codex/worktrees/metal-u1-integration/cod2-native/build-macos-codx/compile_commands.engine.json \
   --output "$HOME/Library/Application Support/CoD2-native-decomp/F2-screenshot.noindex/codx"
 python3 tests/fixes13/legacy.py --base ba01f3d
 git diff --check

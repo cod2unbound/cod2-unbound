@@ -18,7 +18,7 @@ The rolling byte XOR encoder/decoder, four-byte unencoded header, key sources, s
 
 An arm64 Release `cod2_macos_ded` build succeeded with two low-priority jobs. The non-dedicated profile branch also compiled to an object; it reads `cl_profileTextHeight` through the existing native dvar lookup rather than adding a shared global. Profiling changes are compiled and reviewed, not exercised. No new tests, full CI or replays were run; parent integration owns runtime validation.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-server-snapshot.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

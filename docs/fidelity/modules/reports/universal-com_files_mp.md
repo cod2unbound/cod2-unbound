@@ -22,7 +22,7 @@ The CoD2x stock-IWD classifier remains an intentional version policy. The Linux-
 
 The arm64 Release `cod2_macos_ded` target compiled at low priority with two jobs. Both changed files retain identical preprocessor output with `COD2_X64` undefined, and `git diff --check` passes. No tests were added and no runtime, CI or replay checks were run. Corrections are compiled and reviewed, not exercised.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-universal-files.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

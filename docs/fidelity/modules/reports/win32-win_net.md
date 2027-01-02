@@ -10,7 +10,7 @@ Updated 2026-11-05.
 
 Both native build graphs select this source and the Unix POSIX Winsock shims. The final arm64 Release `cod2_macos_ded` build passed at low priority with at most two jobs. The existing three system/network fixture variants passed, covering initialization, IP socket operation and disabling networking. The existing ASan/UBSan transport fixture passed after its ABI-only successful-send stub update. Modified-dvar reopen and SOCKS-enabled restart were compiled and reviewed, not exercised. No new tests, full CI or replays were run.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-platform-network.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

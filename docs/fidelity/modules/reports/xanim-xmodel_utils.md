@@ -10,7 +10,7 @@ The comparison checked signed bone/LOD counts, material-name fallback, inline ba
 
 The arm64 Release `cod2_macos_ded` target compiled at low priority with two jobs. No tests or replays were added or run. Utility paths were reviewed, not individually exercised.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-xanim-model.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

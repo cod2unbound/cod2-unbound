@@ -34,7 +34,7 @@ Configured arm64 Release and built `cod2_macos_ded` successfully with `taskpolic
 
 Five inactive native-port preprocessing configurations preserve the original legacy tokens. Neither changed C file uses `__LINE__`. Full CI and replays are left to integration.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-universal-text.noindex/`.
+The supporting records are private.
 
 ## Ownership correction
 

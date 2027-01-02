@@ -58,7 +58,7 @@ All seven earlier compiler/scanner/parser cases and 27 WS80 cases also pass:
 | CoD2x dedicated | `/tmp/ws84-green-codx-ded` | 38/38 |
 
 These runs use the actual engine databases under
-`/Users/stix/.codex/worktrees/config-catalog/cod2-native/build-macos` and
+`build-macos` and
 `build-macos-codx`, with source/include paths remapped to the owned tree.
 Fixture assertions are enabled with `-UNDEBUG`; the Release optimization
 and FP flags are retained. Build warnings are the inherited compiler
@@ -88,7 +88,7 @@ Reproduce the focused green cases from the owned tree:
 
 ```sh
 taskpolicy -b nice -n 19 python3 tests/lp64/script/compiler_checks.py \
-  --compile-db /Users/stix/.codex/worktrees/config-catalog/cod2-native/build-macos/compile_commands.engine.json \
+  --compile-db ~/.codex/worktrees/config-catalog/cod2-native/build-macos/compile_commands.engine.json \
   --target cod2_macos --output /tmp/ws84-review \
   builtin-method-odd builtin-method-aligned \
   builtin-function-odd builtin-function-aligned

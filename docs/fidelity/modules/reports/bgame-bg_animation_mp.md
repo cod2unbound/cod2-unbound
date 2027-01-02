@@ -24,7 +24,7 @@ The constant checker and call/string triage were run. A binary-data check matche
 
 Six Linux-only ledger identities remain unchecked: `BG_AnimScriptStateChange`, `BG_AnimationForString`, `BG_GetAnimScriptEvent`, `BG_GetAnimString`, `BG_IsMantleAnim` and `BG_PlayAnimName`. They have no native body or caller, no caller in the private Linux reconstruction, and no Mac text symbol; `BG_GetAnimScriptEvent` has only an absolute exception-metadata symbol. No matching Mac inline path was positively identified, so absence was not treated as equality or an intentional omission.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-bg-animation.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

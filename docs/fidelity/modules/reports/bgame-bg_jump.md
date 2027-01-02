@@ -18,4 +18,4 @@ One independent review compared the corrected functions, and spot-checked `Jump_
 the Mac disassembly and found no mismatches. It did not check `Jump_ReduceFriction`, `Jump_GetStepHeight` or
 `Jump_ClampVelocity`.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/g-bgame-20261104.noindex/`.
+The supporting records are private.

@@ -1,7 +1,7 @@
 # WS102 — Restore CoD2x per-profile config paths
 
-Date: 2026-10-09. Branch: `codex/cod2x-profile-paths`. Worktree:
-`/Users/stix/Projects/cod2-native-wt/cod2x-profile-paths`. Baseline: `048ff5e`.
+Date: 2026-10-09. Branch: `codex/cod2x-profile-paths`.
+Baseline: `048ff5e`.
 Release lineage remains `port/main` at `664f1a1`.
 
 **Prepared for a later Config Studio decision; do not compose this branch into

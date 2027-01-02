@@ -1,9 +1,7 @@
 # WS65 — Hosted CoD2x player broadcast policy
 
 2026-10-07. Implemented CR05 from WS56 on native base `380bf2b`, branch
-`codex/cod2x-player-broadcast`, isolated checkout
-`/Users/stix/.codex/worktrees/config-catalog/cod2-native` (historical directory
-name only). Independently read the clean pinned CoD2x reference
+`codex/cod2x-player-broadcast`. Independently read the clean pinned CoD2x reference
 `d8c54695a5239ac99d1dfe96212b809b1a54bfee`; no third-party implementation was
 copied. This bounded current-release unit does not start 0.3, Metal or Config
 work. Changes remain unstaged and uncommitted for the parent to integrate.
@@ -64,8 +62,7 @@ change is part of WS65. The fixture records this nuance explicitly.
 
 ## Verification receipt
 
-Private outputs are under
-`/Users/stix/Library/Application Support/CoD2-native-protocol/validation.noindex/ws65-broadcast/`.
+The supporting files are private.
 Compilation used `taskpolicy -b nice -n 19`. Engine flags come from the actual
 `{stock,codx}/compile_commands.engine.json` under the same validation root;
 source/include roots were remapped to this checkout and outputs kept private.

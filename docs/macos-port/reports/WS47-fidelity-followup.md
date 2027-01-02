@@ -20,8 +20,7 @@ commits, pushes or integration occurred here.
 
 The governing inputs were CONTRIBUTING, the complete macOS PLAN, the WS44 audit,
 and machine-local research `dvars/port-diffs.md` plus
-`grammar/{grammar,roundtrip}.md` under
-`/Users/stix/Projects/cod2-native-wt/_agents/research/`. Research claims were
+`grammar/{grammar,roundtrip}.md` in the private research folder. Research claims were
 checked against active source, actual Mac binary branches/table bytes and
 private CoD2x 1.4.6.8 source. The read-only Mac authority is
 `~/Projects/cod2-native-refs/macbin/cod2mp_mac_1.3_i386`, SHA-256

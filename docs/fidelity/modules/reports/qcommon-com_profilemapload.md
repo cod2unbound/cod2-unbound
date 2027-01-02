@@ -8,7 +8,7 @@ Updated 2026-11-04.
 
 The arm64 Release `cod2_macos_ded` target compiled with two low-priority jobs. No new tests, full CI or replays were run.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-map-support.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

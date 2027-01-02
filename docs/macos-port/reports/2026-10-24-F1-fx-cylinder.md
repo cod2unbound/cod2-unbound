@@ -14,8 +14,7 @@ Changed paths:
   of the cylinder-only valid-attachment motion expectation.
 - This report.
 
-Worktree: `/Users/stix/.codex/worktrees/faithful-fx-cylinder/cod2-native`, branch
-`decomp/f1-fx-cylinder`. Clean starting HEAD was verified as
+Branch `decomp/f1-fx-cylinder`. Clean starting HEAD was verified as
 `fa4d2899bb2b3a59dff73954ee25cc63cd2d92a7`. No commits were made.
 
 ## Original behavior reconciled
@@ -80,7 +79,7 @@ expectations), runner exit 1. No sanitizer failure was reported. Exact command:
 
 ```sh
 taskpolicy -b nice -n 19 python3 tests/platform/run_fx_primitives.py \
-  --compile-db /Users/stix/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
+  --compile-db ~/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
   --output "$HOME/Library/Application Support/CoD2-native-decomp/F1-fx-cylinder.noindex/red-stock" \
   > "$HOME/Library/Application Support/CoD2-native-decomp/F1-fx-cylinder.noindex/red-stock.log" 2>&1
 ```
@@ -91,11 +90,11 @@ fixture rather than substituting a copied implementation.
 
 ```sh
 taskpolicy -b nice -n 19 python3 tests/platform/run_fx_primitives.py \
-  --compile-db /Users/stix/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
+  --compile-db ~/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
   --output "$HOME/Library/Application Support/CoD2-native-decomp/F1-fx-cylinder.noindex/green-stock" \
   > "$HOME/Library/Application Support/CoD2-native-decomp/F1-fx-cylinder.noindex/green-stock.log" 2>&1
 taskpolicy -b nice -n 19 python3 tests/platform/run_fx_primitives.py \
-  --compile-db /Users/stix/Projects/cod2-native-wt/decomp-f1-script/build-macos-codx/compile_commands.engine.json \
+  --compile-db ~/Projects/cod2-native-wt/decomp-f1-script/build-macos-codx/compile_commands.engine.json \
   --output "$HOME/Library/Application Support/CoD2-native-decomp/F1-fx-cylinder.noindex/green-codx" \
   > "$HOME/Library/Application Support/CoD2-native-decomp/F1-fx-cylinder.noindex/green-codx.log" 2>&1
 git diff --check

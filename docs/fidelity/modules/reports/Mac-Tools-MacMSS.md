@@ -170,7 +170,7 @@ No original-backend PCM/acoustic, surround, elevation, Doppler, codec-quality or
 latency equivalence is claimed. Those quality limits are distinct from the four
 unresolved stream-time contracts described above.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-mac-audio.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 13 verification
 

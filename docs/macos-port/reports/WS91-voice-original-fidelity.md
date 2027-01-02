@@ -148,8 +148,7 @@ inputs/state before proposing any coefficient or mode-table change. The
 smaller enhancement-off numerical differences also remain unlocalized.
 
 Private traces, direct-call observations, red/green reports and diagnostic
-scripts are in
-`/Users/stix/Projects/cod2-native-wt/_agents/research/voice/evidence.noindex/ws91`.
+scripts are kept privately.
 The final receipts are `final-stock-original.json`,
 `final-stock-sanitized.json` and `final-codx-sanitized.json`; `red-stock.json`
 retains the pre-repair failures. `contracts_provenance.py` reads only the pinned

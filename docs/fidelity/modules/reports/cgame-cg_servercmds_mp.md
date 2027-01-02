@@ -20,7 +20,7 @@ The established CoD2x client-dvar hook remains before the ordinary three special
 
 The arm64 Release dedicated target built at low priority with two jobs. The actual client translation unit compiled separately with its generated production flags. All seven existing server-command sanitizer cases passed, including reverb rounding, room selection, offhand validation and command sequencing. No fixture changes or new tests were needed. Score parsing, vote substitution and invalid fade endpoints were compiled and reviewed but were not exercised by those cases. No full CI or replay ran.
 
-The five legacy preprocessing configurations are unchanged. Neither changed source uses `__LINE__`. Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-protocol.noindex/`.
+The five legacy preprocessing configurations are unchanged. Neither changed source uses `__LINE__`. The supporting records are private.
 
 ## Integrated batch verification
 

@@ -10,7 +10,7 @@ The remaining file-list iteration, 8191-byte size limit, arena cap, map names, l
 
 The arm64 Release dedicated target built successfully. The actual production client `ui_gameinfo_mp.c` translation unit also compiled under the configured flags; it reported three existing size-to-int conversion warnings. The corrections are compiled and reviewed, but were not exercised in the UI. No tests or replays were added or run. All five inactive configurations from the existing guard checker preserve the baseline bodies; neither changed file contains `__LINE__`.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-ui-support.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

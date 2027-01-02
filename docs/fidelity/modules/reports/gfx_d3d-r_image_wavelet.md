@@ -10,7 +10,7 @@ A static binary-data comparison verified all 4,096 entries in each alpha, red-gr
 
 The arm64 Release object compiles. The existing image-loader fixture substitutes this codec, so the actual decompressor was not run in this unit. Lookahead padding and native byte-order decisions are reported in r_image_load_obj. No new tests were written.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-images.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 14 verification
 

@@ -10,7 +10,7 @@ Updated 2026-11-04.
 
 The symbol table, binary strings and native/reference caller searches were inspected. All six rows record deliberate omission rather than a compared Mac implementation. No code changed in this module.
 
-The arm64 Release `cod2_macos_ded` target compiled and linked with `COD2_X64=ON`, using `taskpolicy -b nice -n 19` and two jobs. No new tests, full CI or replays were run. Runtime paths were not exercised. Private disassembly, constant checks and the build log are in `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cm-world.noindex/`.
+The arm64 Release `cod2_macos_ded` target compiled and linked with `COD2_X64=ON`, using `taskpolicy -b nice -n 19` and two jobs. No new tests, full CI or replays were run. Runtime paths were not exercised. The disassembly, constant checks and build log are private.
 
 ## Integrated batch verification
 

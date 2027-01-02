@@ -94,7 +94,7 @@ Reproduce the requested source export, then the CLI checks:
 ```sh
 E="$HOME/Library/Application Support/CoD2-native-current-readiness/WS98.noindex"
 mkdir -p "$E/integration"
-git -C /Users/stix/Projects/cod2-native archive 048ff5e | tar -x -C "$E/integration"
+git -C ~/Projects/cod2-native archive 048ff5e | tar -x -C "$E/integration"
 
 taskpolicy -b nice -n 19 python3 -m unittest discover -s tools/catalog -v
 sh tests/launcher/config_catalog.sh

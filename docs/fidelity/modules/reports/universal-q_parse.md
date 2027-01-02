@@ -28,7 +28,7 @@ Their Linux definitions were read, and native consumers/implementations and Mac 
 
 The arm64 Release dedicated-server build passed at low priority with two jobs. All five existing ASan/UBSan parser cases passed: long tokens, token positions, high bytes, exponents and terminal exponents. The changed escape-followed-by-LF branch and session-overflow diagnostic were compiled and reviewed, not exercised. No new tests were written. Five inactive native-port preprocessing configurations preserve legacy tokens; the source uses no `__LINE__`. Integration owns full CI and replays.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-universal-text.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

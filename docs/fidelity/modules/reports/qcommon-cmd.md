@@ -14,7 +14,7 @@ Three identities remain unchecked: `Cmd_ArgsBuffer`, `Cmd_Echo_f`, and `Cmd_Empt
 
 The assigned call/string triage and constant checks ran, followed by manual comparison of the identified functions and inline ranges. The existing tokenizer fixture passed with ASan/UBSan, reporting zero failures. The arm64 Release `cod2_macos_ded` target compiled with two low-priority jobs. No new tests, full CI, game execution or replays ran. This does not establish an identity for the three remaining unchecked rows or reconcile external filesystem and game-command implementations.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-cmd.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

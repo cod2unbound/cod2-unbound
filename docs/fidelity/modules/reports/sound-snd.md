@@ -84,7 +84,7 @@ output was run. There are no unchecked identities in this module. The prior
 31 synthetic Linux null identities belong to `client/snd_null` and remain
 unresolved in their established ledger; this work does not infer their mapping.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-sound-runtime.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

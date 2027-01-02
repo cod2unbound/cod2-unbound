@@ -26,7 +26,7 @@ The arm64 Release dedicated target built at low priority with two jobs. It exclu
 
 Five inactive legacy preprocessing configurations match the baseline, and `unifdef -UCOD2_X64` output is byte-for-byte identical. This file has no `__LINE__` uses. No new tests, full CI, replays, client link or game session were run. The audio, screen-blend, camera and unordered-input corrections are compiled and reviewed but not exercised. Ordinary bounded engine clock/duration values and the stable client-global lifetime are assumed, as in the existing native callers. Nothing remains unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-shellshock.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

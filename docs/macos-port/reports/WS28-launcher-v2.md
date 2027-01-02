@@ -1,7 +1,7 @@
 # WS28 — launcher v2 and icon G
 
-Branch: `port/launcher-v2`. Base: `port/launcher` at `4d56e0b`. Worktree:
-`/Users/stix/Projects/cod2-native-wt/launcher-v2`. Verified on the PLAN host
+Branch: `port/launcher-v2`. Base: `port/launcher` at `4d56e0b`.
+Verified on the PLAN host
 (Apple M6, macOS 27.0.1, Xcode 27.0, Swift 6.4, macOS 27.0 SDK) with existing tools only.
 
 ## Result

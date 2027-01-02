@@ -12,7 +12,7 @@ Team zero now takes the Mac enemy-only path at 0x18f28e–0x18f29c. The compass 
 
 The actual arm64 Release client translation unit compiled with stock and CoD2x flags. The dedicated target also linked, but excludes cgame. These compass paths were compiled and reviewed, not exercised; live icon/fade rendering remains an integration check. No new tests, full CI or replays were run. All five inactive source configurations match the baseline, and this source has no `__LINE__` expansions.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-view.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

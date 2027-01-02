@@ -14,7 +14,7 @@ A follow-up review checked the unusual retry gates. Mac CreateDevice at 0xcbfb6 
 
 Verification: r_init.c and rb_state.c compiled as actual arm64 Release objects with the local engine compilation commands. An isolated cod2_macos_ded Release target built successfully from the committed typed-data snapshot, with at most two low-priority jobs; that target excludes renderer files, so the separate object compilation provides renderer coverage. Existing gamma_mapping, texture_stage_enums and viewport_constants fixtures passed with ASan/UBSan. They cover neighboring behavior and do not exercise these capability/registration corrections. Fifteen COD2_X64-off source-body comparisons passed. The three edited code/header files contain no __LINE__ or COD2_ASSERT_FIELD expansions. No new tests, fixture changes, full CI or replays were run. Corrections are compiled and reviewed, not runtime exercised. Nothing remains unchecked in this four-row assignment.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-renderer-caps.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 19 verification
 

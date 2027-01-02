@@ -41,7 +41,7 @@ body fragments. Those observations narrowed the investigation but did not alone
 identify a skeleton or upload defect.
 
 The private owned Mac 1.3 reference is
-`/Users/stix/Projects/cod2-native-refs/macbin/cod2mp_mac_1.3_i386`.
+`cod2mp_mac_1.3_i386`.
 Raw `otool -tv` disassembly establishes two coordinated behaviors:
 
 - In `DObjCalcSkel`, `0x75fe1`–`0x7602c` adds the child model's bind translation
@@ -138,9 +138,7 @@ No Linux i386 byte-identical binary comparison was performed by this workstream.
 ## Private live reproduction and viewed captures
 
 All licensed inputs, extracted disassembly, QA copies, generated sources,
-executables, screenshots and logs remain outside git under:
-
-`/Users/stix/Library/Application Support/CoD2-native-current-readiness/ws88-player-render.noindex`
+executables, screenshots and logs remain in a private folder.
 
 The read-only installed data root is `~/Games/CoD2`. `build_overlay.py` compiles
 only the two owned translation units, relinks a private executable against the
@@ -149,7 +147,7 @@ stable composed object set, and records source/executable hashes in its
 trace is injected only into these generated sources.
 
 `run_live_locked.py` acquires
-`/Users/stix/Projects/cod2-native-wt/_agents/bench.lock` by exclusive file creation
+`bench.lock` by exclusive file creation
 and removes it only when the recorded PID is its own. Every recorded run
 exited zero, released the lock, and recorded no remaining `cod2_macos` process.
 The shared object and GUI slots were released to the integration owner after
@@ -172,7 +170,7 @@ with/without `+speed`. The separate JPEGs are 0.3 seconds apart.
 Private replay commands, run sequentially while holding the shared slot:
 
 ```sh
-evidence_root='/Users/stix/Library/Application Support/CoD2-native-current-readiness/ws88-player-render.noindex'
+evidence_root="$HOME/Library/Application Support/CoD2-native-current-readiness/ws88-player-render.noindex"
 python3 "$evidence_root/build_overlay.py" --mode stock --label <fresh-baseline-overlay> --baseline
 python3 "$evidence_root/build_overlay.py" --mode stock --label <fresh-fixed-overlay>
 python3 "$evidence_root/build_overlay.py" --mode codx --label <fresh-fixed-codx-overlay>
