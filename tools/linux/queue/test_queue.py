@@ -2,9 +2,10 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from read_queue import analyse, verify_driver
-from run import settings
+from run import run, settings
 
 
 def rows():
@@ -24,6 +25,18 @@ class QueueTest(unittest.TestCase):
             self.assertEqual(command[-2:], ['+devmap', 'mp_toujane'])
             # Original counts the text before the first plus as line one.
             self.assertLessEqual(1 + ' '.join(command).count('+'), 32)
+
+    def test_client_services_stay_on_loopback(self):
+        # Stop at the launch boundary. No installed game or Linux session is needed.
+        with tempfile.TemporaryDirectory() as folder, patch('run.offline'), \
+                patch('run.subprocess.Popen', side_effect=OSError('mock launch')) as launch:
+            with self.assertRaisesRegex(OSError, 'mock launch'):
+                run(Path(folder) / 'trial', Path('/game'), 'wayland', 0, 0, False, False)
+            launch.assert_called_once()
+            env = launch.call_args.kwargs['env']
+            self.assertEqual(env['COD2X_TEST_SERVICE_URL'], 'http://127.0.0.1:9')
+            self.assertEqual(env['COD2X_TEST_UPDATER_ADDRESS'], '127.0.0.1:9')
+            self.assertEqual(env['COD2X_TEST_UPDATER_URL'], 'http://127.0.0.1:9/api/updater/check')
 
     def test_intervals(self):
         r = analyse(list(rows()), 1000, 59, False, 'wayland')
