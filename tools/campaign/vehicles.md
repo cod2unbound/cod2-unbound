@@ -116,6 +116,9 @@ A passenger truck can be parked below a raised route marker. When the
 script attaches it, the four wheel tags sample the road before the script
 seats the player. Amphibious vehicles follow the waterline. Trucks
 starting at route height keep their scripted approach.
+When a passenger tank or truck is directly below its first node,
+boarding uses the parked height. Travel starts at the node so the
+height difference does not shorten the gap to the next vehicle.
 The axle and side midpoints give the slope. The front left contact sets
 the height, raised as needed to keep the other wheels within the
 vehicle's suspensionTravel. The truck keeps its heading. This lets

@@ -75,6 +75,43 @@ class VehicleCheckpoints(unittest.TestCase):
         }
         ''', 'e..e...', 1)
 
+    def test_passenger_column_starts_together(self):
+        # The path script places both vehicles on the first marker.
+        # The crew boards lower down while the vehicles are still parked.
+        rows = [dict(classname='script_vehicle', targetname='front', origin='10 0 38',
+                     vehicletype='demo', script_vehicleride=1),
+                dict(classname='script_vehicle', targetname='back', origin='-90 0 10',
+                     vehicletype='demo'),
+                dict(classname='info_vehicle_node', targetname='a', target='c', origin='10 0 100'),
+                dict(classname='info_vehicle_node', targetname='b', target='c', origin='-90 0 100'),
+                dict(classname='info_vehicle_node', targetname='c', origin='310 0 100')]
+        script = b"""
+        main() {
+            front = getent("front","targetname");
+            back = getent("back","targetname");
+            a = getvehiclenode("a","targetname");
+            b = getvehiclenode("b","targetname");
+            front.origin = a.origin;
+            back.origin = b.origin;
+            front attachpath(a);
+            back attachpath(b);
+            wait .1;
+            if (front.origin != (10,0,38)) bad_boarding_height();
+            front setspeed(10,0);
+            back setspeed(10,0);
+            front startpath();
+            back startpath();
+            wait .2;
+            if (distance(front.origin,back.origin) > 100.01 ||
+                distance(front.origin,back.origin) < 99.99) lost_spacing();
+            changelevel("next",false);
+        }
+        """
+        for kind in ('tank', '4_wheel'):
+            with self.subTest(kind=kind):
+                extra = f'vehicle demo {kind} 10 0 90 0 0 0 0 0 -\n'.encode()
+                self.resume(rows, script, '.'*10, 1, extra)
+
     def test_passenger_turn_fraction(self):
         rows = [dict(classname='script_origin', targetname='anchor', angles='0 350 0')]
         self.resume(rows, b'''
