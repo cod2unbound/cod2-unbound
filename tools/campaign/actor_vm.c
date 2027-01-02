@@ -131,7 +131,7 @@ static const char *const fields[] = {
 };
 static const char *const unsupported[] = {
     "baseaccuracy", "accuracy", "grenadeawareness", "pathenemyfightdist",
-    "pathenemylookahead", "keepclaimednodeingoal", "followmin", "followmax", "allowdeath",
+    "pathenemylookahead", "keepclaimednodeingoal", "allowdeath",
     "lastenemysightpos", "currentgoal", "grenadeweapon", "grenadeammo", "weapon",
     "accuracystationarymod", "combattime", "damageweapon", "damagelocation", "damagedir",
     "damageyaw", "favoriteenemy", "followmode", "goalheight", "grenade", "holdfire",
@@ -143,6 +143,8 @@ void ActorVMBind(void)
     if (!vm.collision) return;
     for (unsigned i = 0; fields[i]; i++)
         MissionField("actor", fields[i]);
+    MissionField("int","followmin");
+    MissionField("int","followmax");
     if (vm.scripted) return;
     for (unsigned i = 0; unsupported[i]; i++)
         MissionField("actor", unsupported[i]);
@@ -508,6 +510,14 @@ int ActorVMField(SpId id, const char *name, int set)
 {
     if (!vm.collision)
         return 0;
+    if (!strcmp(name,"followmin") || !strcmp(name,"followmax")) {
+        /* Writes use the regular integer entity field, including save
+           and restore. Supply the actor defaults on a missing read. */
+        SpSoldier *a = !set && vm.squad.nav ? ActorFor(&vm.squad,id) : NULL;
+        if (!a || !id.slot) return 0;
+        Scr_AddInt(CallsFollowLimit(&vm.squad,a,!strcmp(name,"followmax")));
+        return 1;
+    }
     unsigned i = 0;
     while (fields[i] && strcmp(fields[i], name)) i++;
     if (!fields[i]) {
@@ -1084,6 +1094,18 @@ static void Goal(scr_entref_t ref, int order)
         Failure("actor-goal", ref.entnum);
     }
 }
+void ActorVMChainTouch(SpId target)
+{
+    if (!vm.squad.nav) return;
+    SpSoldier *player = ActorFor(&vm.squad,Host()->entities[0].pose.id);
+    for (SpBody *b = SpBodyFor(vm.graph.world,target); player && b;
+         b = SpBodyFor(vm.graph.world,b->nextTarget)) {
+        if (NodeIndex(b->id) < 0) continue;
+        player->friendlyChain = b->id;
+        break;
+    }
+}
+
 static void FriendlyChain(scr_entref_t ref)
 {
     SpSoldier *player = ActorFor(&vm.squad, Entity(ref)->pose.id);
@@ -1114,9 +1136,12 @@ static void InGoal(scr_entref_t ref)
     if (Scr_GetNumParam()) Scr_GetVector(0, point);
     else memcpy(point, Entity(ref)->pose.origin, sizeof(point));
     SpEntity *e = SpResolve(Host(), a->follow);
-    const float *to = a->order == ACT_POSITION ? a->position : e ? e->pose.origin :
+    int mark = a->order == ACT_FOLLOW ? NodeIndex(a->friendlyChain) : -1;
+    const float *to = a->order == ACT_POSITION ? a->position :
+                      mark >= 0 ? vm.graph.nodes[mark].pos : e ? e->pose.origin :
                       a->goal >= 0 ? vm.graph.nodes[a->goal].pos : NULL;
-    Scr_AddBool(to && NavDistance2(point, to) <= a->radius*a->radius &&
+    float radius = mark >= 0 ? CallsFollowRadius(&vm.squad,a) : a->radius;
+    Scr_AddBool(to && NavDistance2(point, to) <= radius*radius &&
                 (!a->volume.generation || MissionInVolume(a->volume,point)));
 }
 static void BestCover(scr_entref_t ref)
@@ -1276,7 +1301,9 @@ static void MotionAngle(scr_entref_t ref)
         else if (a->order == ACT_POSITION) dest = a->position;
         else if (a->order == ACT_FOLLOW) {
             SpEntity *leader = SpResolve(Host(),a->follow);
-            if (leader) dest = leader->pose.origin;
+            int mark = NodeIndex(a->friendlyChain);
+            if (mark >= 0) dest = vm.graph.nodes[mark].pos;
+            else if (leader) dest = leader->pose.origin;
         } else if (a->goal >= 0) dest = vm.graph.nodes[a->goal].pos;
     }
     float dx = dest ? dest[0]-pose->origin[0] : 0;

@@ -10,13 +10,15 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class TestActors(unittest.TestCase):
-    def run_script(self, body, stop, clips=b'', extra=(), play_errors=False, protect=False, labels=False, **scripts):
+    def run_script(self, body, stop, clips=b'', extra=(), play_errors=False, protect=False, labels=False, chain=False, **scripts):
         records = [
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {'targetname': 'near'}),
             ('node_cover_crouch', '60 0 0', {'targetname': 'safe', 'radius': '18'}),
             ('actor_axis_demo', '0 0 0', {'spawnflags': '1', 'count': '1', 'targetname': 'wave'}),
         ]
+        if chain:
+            records[1][2]['target'] = 'safe'
         records.extend(extra)
         data = bytearray()
         for cls, origin, extra in records:
@@ -342,6 +344,40 @@ class TestActors(unittest.TestCase):
         }
         ''', b'function complete', b'clip rest 4 20 1 60 0 0 0 60 0 0 0\n',
                         [('actor_axis_demo', '60 0 0', {'spawnflags': '1', 'count': '1'})])
+
+    def test_follow_positions(self):
+        for trigger in (False, True):
+            with self.subTest(trigger=trigger):
+                start = b'level.player setfriendlychain(getnode("near","targetname"));'
+                areas = []
+                if trigger:
+                    start = b'wait .15;'
+                    areas.append(('trigger_friendlychain', '0 300 0',
+                                  dict(radius='24', height='70', target='near')))
+                self.run_script(b"""
+                main() {
+                    sp = getspawnerarray();
+                    sp[0] setspawnerteam("allies");
+                    a = sp[0] dospawn();
+                    a.pacifist = true;
+                    if (a.followmin != -5 || a.followmax != -1) bad_defaults();
+                    a.followmin = 1;
+                    a.followmax = 1;
+                    if (a.followmin != 1 || a.followmax != 1) bad_bounds();
+                    """ + start + b"""
+                    a setgoalentity(level.player);
+                    a waittill("goal");
+                    n = getnode("safe","targetname");
+                    if (a.covernode != n || !(a isingoal())) bad_chain();
+                    if (a isingoal(level.player.origin)) wrong_destination();
+                    if (a getstance() != "crouch") wrong_stance();
+                    level.player setfriendlychain(undefined);
+                    wait .15;
+                    if (isdefined(a.covernode)) leaked_claim();
+                    complete();
+                }
+                """, b'function complete', extra=areas, chain=True)
+
 
     def test_spawn_cover_and_goal_notify(self):
         self.run_script(b'''
