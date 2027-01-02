@@ -12,6 +12,9 @@
     const result = await runStage(db, files, request, {
       ...options, log: line => lines.push(line)
     });
+    // Removing the frame may fire events after the result has settled.
+    const abort = lines.find(line => line.startsWith('Aborted('));
+    expect(!abort, abort);
     expect(result.next === next, request + ' exited with ' + result.code);
     if (next) {
       expect(lines.some(line => /^Campaign WebGL (\d+)\/\1 linked, \d+ material stages, 0 failed$/.test(line)
