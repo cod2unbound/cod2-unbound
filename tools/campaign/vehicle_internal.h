@@ -13,6 +13,7 @@ typedef struct {
     float collisionDamage, collisionSpeed;
     char sound[6][64];
     unsigned protection;
+    float suspensionTravel;
 } VehicleDef;
 
 typedef struct {

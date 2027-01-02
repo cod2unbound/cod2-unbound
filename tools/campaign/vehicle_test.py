@@ -72,13 +72,14 @@ class Vehicles(unittest.TestCase):
                 wait 1;
             }
         """})
-        impact = b'impact demo 80 20\n'
+        impact = b'impact demo 80 20\nsuspension demo 7\n'
         for case in ('miss','side','front','wall','prone','hidden','ghost','passenger'):
             with self.subTest(case=case):
                 result = subprocess.run([BUILD/'campaign_vehicle_clip_test',case],
                                         input=base+impact+script,capture_output=True,timeout=10)
                 self.assertEqual(result.returncode,0,(result.stdout,result.stderr))
-        for bad in (b'impact demo -1 20\n',b'impact demo 80 nan\n',b'impact other 80 20\n'):
+        for bad in (b'impact demo -1 20\n',b'impact demo 80 nan\n',b'impact other 80 20\n',
+                    b'suspension demo -1\n',b'suspension demo nan\n',b'suspension other 7\n'):
             result = subprocess.run([BUILD/'campaign_script','maps/demo'],input=base+bad+script,
                                     capture_output=True,timeout=10)
             self.assertNotEqual(result.returncode,0)

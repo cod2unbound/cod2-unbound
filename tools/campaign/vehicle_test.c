@@ -1035,8 +1035,69 @@ static void Crossing(void)
     SpEnd(&h);
 }
 
+static SpRayHit RoadContact(SpWorld *w, const float *from, const float *to, SpId ignore, int mask)
+{
+    assert(mask == 0x211 && ignore.slot == 1 && fabsf(from[2]-to[2]-320) < .001f);
+    if (obstruction == 1 && from[0] < 0) return (SpRayHit){.fraction=1};
+    float z = 20 + .1f*from[0] - .05f*from[1];
+    if (obstruction == 2 && from[0]*from[1] < 0) z += 8;
+    return (SpRayHit){.fraction=(from[2]-z)/320};
+}
+
+static void ParkedTruck(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"truck\" \"vehicletype\" \"vehicle\" \"origin\" \"0 0 42\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"start\" \"origin\" \"0 0 150\"}";
+    const VehicleDef def = {.kind="4_wheel",.name="vehicle",.suspensionTravel=3};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,&def,1));
+    const SpPair tags[] = {{"truck","tag_wheel_front_left"},{"truck","tag_wheel_front_right"},
+                           {"truck","tag_wheel_back_left"},{"truck","tag_wheel_back_right"}};
+    const float poses[4][4][3] = {{[3]={60,32,0}},{[3]={60,-32,0}},
+                                  {[3]={-60,32,0}},{[3]={-60,-32,0}}};
+    f.tags = tags;
+    f.poses = poses;
+    f.tagCount = 4;
+    f.masked = RoadContact;
+    SpPose *pose = &h.entities[1].pose;
+    SpId node = h.entities[2].pose.id;
+    Vehicle *v = FleetFind(&f,pose->id);
+    assert(v);
+    SpBody *b = w.bodies+1;
+    b->deck = 1;
+    b->solid = 1;
+    b->contents = 0x800000;
+    v->hull = 0;
+    assert(RouteAttach(&f,v,node) && b->deck && pose->origin[2] == 42);
+    v->hull = 1;
+    v->wakeHeight = 32;
+    assert(RouteAttach(&f,v,node) && b->deck && pose->origin[2] == 42);
+    v->wakeHeight = 0;
+    h.entities[2].pose.origin[2] = 42;
+    assert(RouteAttach(&f,v,node) && b->deck && pose->origin[2] == 42);
+    h.entities[2].pose.origin[2] = 150;
+    obstruction = 1;
+    assert(RouteAttach(&f,v,node) && b->deck && pose->origin[2] == 42);
+    obstruction = 0;
+    assert(RouteAttach(&f,v,node) && !b->deck && fabsf(pose->origin[2]-20) < .001f);
+    assert(fabsf(pose->angles[0]+5.71f) < .02f && fabsf(pose->angles[2]+2.86f) < .02f);
+    assert(!pose->angles[1] && !v->distance && h.entities[2].pose.origin[2] == 150);
+    b->deck = 1;
+    pose->angles[0] = pose->angles[2] = 0;
+    obstruction = 2;
+    assert(RouteAttach(&f,v,node) && !b->deck && fabsf(pose->origin[2]-25) < .001f);
+    obstruction = 0;
+    SpEnd(&h);
+}
+
 int main(void)
 {
+    ParkedTruck();
     SpPose a[32], b[32];
     RaisedMarker();
     Crossing();
