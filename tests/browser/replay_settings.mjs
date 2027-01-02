@@ -109,10 +109,12 @@ async function checkReplay(t, browser) {
         closed++;
       }
       if (method === (firefox ? "script.addPreloadScript" : "Page.addScriptToEvaluateOnNewDocument")) {
-        const window = {}, Module = fakeModule();
+        const window = {}, Module = early ? {noInitialRun: true} : fakeModule();
         const source = firefox ? "(" + params.functionDeclaration + ")()" : params.source;
         runInNewContext(source, { window, Module, atob });
         window.Module = Module;
+        // The game page publishes Module before it installs its callbacks.
+        if (early) Object.assign(Module, fakeModule());
         Module.onRuntimeInitialized();
       }
       if (method === (firefox ? "browsingContext.navigate" : "Page.navigate")) {
