@@ -22,8 +22,8 @@ static struct {
     int result;
 } vm = {.mutex = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER};
 
-/* During checkpoint replay there are no intervening draws. A bullet
-   trace can be the first user of a model, including its textures.
+/* A grenade throw or a bullet trace during checkpoint replay can
+   be the first user of a model, including its textures.
    The VM holds the dispatch mutex throughout a tick. Lend the client
    the name until registration returns on the thread that owns GL. */
 struct XModel *SpThreadModel(const char *name)

@@ -20,6 +20,10 @@
     return lines.join('\n');
   }
   try {
+    // A soldier's first grenade can load its world model during a VM
+    // tick, before the player has picked up a grenade of that type.
+    const combat = await stage('test crossroads', 'done', {drive:600, seed:1});
+    expect(combat.includes('Drive end 600 outcome 0 blocked 0'), 'Crossroads drive stopped.');
     // A training recording alone must use the same fixed clock as an
     // explicit drive. Include the first variable-pitch footstep.
     const training = '344 0 0 .;';
