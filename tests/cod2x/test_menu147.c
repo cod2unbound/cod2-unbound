@@ -1297,6 +1297,9 @@ static void testPanels(void)
     puts("PASS name preview, localized help, text wrapping and scrolling");
 }
 
+static uiInfo_t bindInfo;
+uiInfo_t *uiInfo = &bindInfo;
+
 static void testCustomBinds(void)
 {
     extern void Menus_Close(displayContextDef_t *, menuDef_t *);
@@ -1307,11 +1310,21 @@ static void testCustomBinds(void)
     assert(!strcmp(echo, "0; ? ****"));
     memset(bindings, 0, sizeof(bindings));
     assert(load(
+        "menudef { name options_controls_move itemdef { text Move } "
+        "itemdef { type 14 dvar \"+testMove\" } } "
+        "menudef { name other itemdef { type 14 dvar \"+talk\" } } "
         "menudef { name options_controls_custom fullscreen 1 rect 0 0 640 480 0 0 } "
         "menudef { name cod2x_binds_edit rect 0 0 640 480 0 0 popup "
         "itemdef { name hint rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 411 } } "
         "menudef { name cod2x_binds_confirm rect 0 0 640 480 0 0 popup "
         "itemdef { name question rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 412 } }"));
+    bindInfo.uiDC = *dc;
+    Key_SetBinding('z', "+talk");
+    Key_SetBinding('m', "+TESTMOVE");
+    assert(UI_Cod2xBindCount() == 1 && !strcmp(UI_Cod2xBindCell(0, 2), "+talk"));
+    Key_SetBinding('z', "");
+    Key_SetBinding('m', "");
+    assert(!UI_Cod2xBindCount());
     assert(Menus_OpenByName(dc, "options_controls_custom"));
     menuDef_t *base = Menu_GetFocused(dc);
     UI_Cod2xBindCommand(dc, "add", "");
