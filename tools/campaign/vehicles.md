@@ -103,6 +103,17 @@ A crew can request fire in response to a firing notification. Repeating
 the request while publishing that same shot does not queue another
 round for the next target. An order on a later tick still works.
 
+A passenger truck can be parked below a raised route marker. When the
+script attaches it, the four wheel tags sample the road before the script
+seats the player. Amphibious vehicles follow the waterline. Trucks
+starting at route height keep their scripted approach.
+The axle and side midpoints give the slope. The front left contact sets
+the height, raised as needed to keep the other wheels within the
+vehicle's suspensionTravel. The truck keeps its heading. This lets
+the player stand on the collision floor below the seat tag in Moscow.
+Without a solid hull or four ground contacts the passenger tags still
+supply the walkable deck.
+
 Route markers can sit above the road. A downward trace places moving
 trucks and tracked vehicles on the road and applies the same height
 offset to the riders. On ordinary links the four wheel contacts also

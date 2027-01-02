@@ -7,7 +7,7 @@ namespace CoD2Unbound.Linux;
 internal enum LinuxDialogKind { Folder, Open, Save, ShowFolder, ShowInFolder }
 
 internal sealed record LinuxDialogRequest(LinuxDialogKind Kind, string Parent, string Title,
-    ImmutableArray<string> Extensions, string? Name = null, string? Path = null)
+    ImmutableArray<string> Extensions, string? Name = null, string? Path = null, bool Writable = false)
 {
     public override string ToString() => Kind.ToString();
 }
@@ -18,6 +18,9 @@ internal sealed class LinuxFileDialogs(string parentWindow = "",
 {
     internal Task<string?> PickFolderAsync(string title, CancellationToken token = default) =>
         ChooseAsync(new(LinuxDialogKind.Folder, parentWindow, title, []), token);
+
+    internal Task<string?> PickWritableFolderAsync(string title, CancellationToken token = default) =>
+        ChooseAsync(new(LinuxDialogKind.Folder, parentWindow, title, [], Writable: true), token);
 
     internal Task<string?> OpenFileAsync(string title, ImmutableArray<string> extensions, CancellationToken token = default) =>
         ChooseAsync(new(LinuxDialogKind.Open, parentWindow, title, extensions), token);
@@ -259,6 +262,8 @@ internal sealed class LinuxFileDialogs(string parentWindow = "",
             var options = new List<nint> { Option("handle_token", Text(handle)) };
             if (dialog.Kind == LinuxDialogKind.Folder)
                 options.Add(Option("directory", g_variant_new_boolean(1)));
+            if (dialog.Writable)
+                options.Add(Option("writable", g_variant_new_boolean(1)));
             if (dialog.Name is not null)
                 options.Add(Option("current_name", Text(dialog.Name)));
             if (!dialog.Extensions.IsDefaultOrEmpty)

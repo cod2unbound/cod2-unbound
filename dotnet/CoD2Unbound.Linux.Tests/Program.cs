@@ -41,6 +41,7 @@ await SettingsFolderCases.RunAsync();
 Cod2xFileCases.Run((home, game) => new LinuxCod2xStorage(home, game));
 GameProcessCases.Run();
 await SetupCases.RunAsync();
+DiscCases.Run();
 await HostingFilesCases.RunAsync();
 ConfigCases.Run();
 ActivationCases.Run();
