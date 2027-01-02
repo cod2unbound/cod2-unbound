@@ -23,6 +23,9 @@ static FontHandle drawnFont;
 static char drawnText[64];
 static dvar_t gameRevision, cheatsEnabled;
 static dvar_t radarAllies = { .type = 7 }, radarAxis = { .type = 7 };
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static dvar_t customColors, customAxis, customAllies;
+#endif
 static int radarTeamColors;
 static WeaponDef heldWeapons[3];
 static dvar_t image;
@@ -41,6 +44,11 @@ const dvar_t *Dvar_FindVar(const char *name)
 {
     if (!strcmp(name, "g_cod2x")) return &gameRevision;
     if (!strcmp(name, "sv_cheats")) return &cheatsEnabled;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!strcmp(name, "cg_teamColorCustom")) return &customColors;
+    if (!strcmp(name, "cg_teamColorAxis")) return &customAxis;
+    if (!strcmp(name, "cg_teamColorAllies")) return &customAllies;
+#endif
     if (radarTeamColors && !strcmp(name, "g_TeamColor_Allies")) return &radarAllies;
     if (radarTeamColors && !strcmp(name, "g_TeamColor_Axis")) return &radarAxis;
     for (int i = 0; i < spectatorDvarCount; ++i)
@@ -98,6 +106,11 @@ int R_AddCmdCod2xHead(int operation, const float *point)
 { assert(operation == 0 || point); ++headCommands; return 1; }
 FontHandle UI_GetFontHandle(int type, float scale) { (void)type; (void)scale; return NULL; }
 void Dvar_GetUnpackedColor(const dvar_t *var, vec_t *out) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (var == &customAxis) out[0] = .45f;
+    if (var == &customAllies) out[0] = .75f;
+    if (var == teamColor[0]) out[0] = .95f;
+#endif
     if (var == &radarAllies) { out[0]=.2f; out[1]=.3f; out[2]=.4f; out[3]=.5f; }
     if (var == &radarAxis) { out[0]=.6f; out[1]=.7f; out[2]=.8f; out[3]=.9f; }
 }
@@ -471,6 +484,21 @@ static void spectator_states(void)
 #if defined(COD2_CODX_147) && COD2_CODX_147
     demoPlaying = 0; gameRevision.current.integer = 7; CG_Cod2xSpectatorFrame();
     assert(viewer == VIEW_SPEC && !matchActive->current.enabled);
+    radarTeamColors = 1;
+    customAxis.current.string = "0.45 0 0";
+    customAllies.current.string = "0.75 0 0";
+    CG_Cod2xSpectatorFrame();
+    assert(settings.color[1][0] == .6f && settings.color[2][0] == .2f);
+    customColors.current.enabled = 1;
+    CG_Cod2xSpectatorFrame();
+    assert(settings.color[1][0] == .45f && settings.color[2][0] == .75f);
+    ((dvar_t *)teamColor[0])->current.string = "0.95 0 0";
+    customAllies.current.string = "";
+    CG_Cod2xSpectatorFrame();
+    assert(settings.color[1][0] == .95f && settings.color[2][0] == .2f);
+    ((dvar_t *)teamColor[0])->current.string = "";
+    customColors.current.enabled = radarTeamColors = 0;
+    puts("PASS X-ray colour override, personal team colours and server fallback");
 #endif
     cg->refdef.width = 640; cg->refdef.height = 480; cg->refdef.fov_x = 90; cg->refdef.fov_y = 60;
     cg->refdef.viewaxis[0][0] = cg->refdef.viewaxis[1][1] = cg->refdef.viewaxis[2][2] = 1;
