@@ -3,14 +3,44 @@ interface SizePage {
   signal(): AbortSignal
 }
 
+// Browser bars change the layout viewport. A keyboard can also shrink
+// and pan just the visible area. Follow both immediately, but only ask
+// the game for new render targets once the layout has settled.
+function watchTouchViewport(canvas: HTMLCanvasElement, signal: AbortSignal, refit: () => void) {
+  const view = window.visualViewport
+  let width = window.innerWidth,
+    height = window.innerHeight,
+    timer: ReturnType<typeof setTimeout> | undefined
+  function update() {
+    canvas.style.setProperty("--visible-width", String(view?.width ?? window.innerWidth) + "px")
+    canvas.style.setProperty("--visible-height", String(view?.height ?? window.innerHeight) + "px")
+    canvas.style.setProperty("--visible-left", String(view?.offsetLeft ?? 0) + "px")
+    canvas.style.setProperty("--visible-top", String(view?.offsetTop ?? 0) + "px")
+    if (width !== window.innerWidth || height !== window.innerHeight) {
+      width = window.innerWidth
+      height = window.innerHeight
+      clearTimeout(timer)
+      timer = setTimeout(refit, 200)
+    }
+  }
+  window.addEventListener("resize", update, { capture: true, signal })
+  view?.addEventListener("resize", update, { signal })
+  view?.addEventListener("scroll", update, { signal })
+  signal.addEventListener("abort", () => clearTimeout(timer), { once: true })
+  update()
+}
+
 export function canvasSize(canvas: HTMLCanvasElement, page: SizePage) {
   let publishCanvasSize: (() => void) | undefined
-  function watchCanvasSize() {
+  function watchCanvasSize(refit?: () => void) {
     const publish = page.publish()
     if (!publish || typeof ResizeObserver !== "function") {
       return
     }
     const signal = page.signal()
+    if (refit) {
+      watchTouchViewport(canvas, signal, refit)
+    }
     publishCanvasSize = () => {
       const rect = canvas.getBoundingClientRect()
       publish(rect.width, rect.height)
@@ -32,8 +62,11 @@ export function canvasSize(canvas: HTMLCanvasElement, page: SizePage) {
   }
   function fitCanvas(width: number, height: number) {
     const aspect = width / Math.max(1, height)
+    // Keep the original viewport lengths on desktop. Firefox rounds a
+    // multiplication of 100vh differently by one layout unit.
     canvas.style.setProperty("--canvas-width", String(100 * aspect) + "vh")
     canvas.style.setProperty("--canvas-height", String(100 / aspect) + "vw")
+    canvas.style.setProperty("--canvas-aspect", String(aspect))
     publishCanvasSize?.()
   }
   return { watchCanvasSize, fitCanvas }

@@ -1363,12 +1363,37 @@ var GameStart = (function(exports) {
 		disable(false);
 	}
 	// src/game/display.ts
+	function watchTouchViewport(canvas, signal, refit) {
+		const view = window.visualViewport;
+		let width = window.innerWidth, height = window.innerHeight, timer;
+		function update() {
+			canvas.style.setProperty("--visible-width", String(view?.width ?? window.innerWidth) + "px");
+			canvas.style.setProperty("--visible-height", String(view?.height ?? window.innerHeight) + "px");
+			canvas.style.setProperty("--visible-left", String(view?.offsetLeft ?? 0) + "px");
+			canvas.style.setProperty("--visible-top", String(view?.offsetTop ?? 0) + "px");
+			if (width !== window.innerWidth || height !== window.innerHeight) {
+				width = window.innerWidth;
+				height = window.innerHeight;
+				clearTimeout(timer);
+				timer = setTimeout(refit, 200);
+			}
+		}
+		window.addEventListener("resize", update, {
+			capture: true,
+			signal
+		});
+		view?.addEventListener("resize", update, { signal });
+		view?.addEventListener("scroll", update, { signal });
+		signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+		update();
+	}
 	function canvasSize(canvas, page) {
 		let publishCanvasSize;
-		function watchCanvasSize() {
+		function watchCanvasSize(refit) {
 			const publish = page.publish();
 			if (!publish || typeof ResizeObserver !== "function") return;
 			const signal = page.signal();
+			if (refit) watchTouchViewport(canvas, signal, refit);
 			publishCanvasSize = () => {
 				const rect = canvas.getBoundingClientRect();
 				publish(rect.width, rect.height);
@@ -1393,6 +1418,7 @@ var GameStart = (function(exports) {
 			const aspect = width / Math.max(1, height);
 			canvas.style.setProperty("--canvas-width", String(100 * aspect) + "vh");
 			canvas.style.setProperty("--canvas-height", String(100 / aspect) + "vw");
+			canvas.style.setProperty("--canvas-aspect", String(aspect));
 			publishCanvasSize?.();
 		}
 		return {
@@ -2349,7 +2375,9 @@ var GameStart = (function(exports) {
 			overlay,
 			showLoading,
 			inputEvents,
-			watchCanvasSize,
+			watchCanvasSize() {
+				watchCanvasSize(touchCapture ? () => window.Module._cod2_web_fit_display() : void 0);
+			},
 			GameEdition: edition,
 			GameBrand: brand,
 			cod2StartCard: startCard,

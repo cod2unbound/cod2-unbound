@@ -291,7 +291,9 @@ export function initialize(
     overlay,
     showLoading,
     inputEvents,
-    watchCanvasSize,
+    watchCanvasSize() {
+      watchCanvasSize(touchCapture ? () => window.Module._cod2_web_fit_display() : undefined)
+    },
     GameEdition: edition,
     GameBrand: brand,
     cod2StartCard: startCard,
