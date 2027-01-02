@@ -239,7 +239,7 @@ static void Open(Panel *p, int screen)
         break;
     case DETAIL:
         p->title = "Battle detail";
-        Row(p,"How many distant soldiers, fires and how much smoke you see.",0,-1);
+        Row(p,"How many distant soldiers you see, and how much fire and smoke.",0,-1);
         Row(p,"Reduced can help if the game stutters.",0,-1);
         Row(p,"It starts with the next mission.",0,-1);
         Value(p,"Full",0,SpReducedDetail() ? NULL : "Current");
