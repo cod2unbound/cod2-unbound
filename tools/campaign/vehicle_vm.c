@@ -476,8 +476,14 @@ static void PlayerLink(scr_entref_t ref, int absolute)
 {
     SpId child = Id(ref), parent = Id(Scr_GetEntityRef(0));
     const char *tag = Scr_GetNumParam() > 1 && Scr_GetType(1) ? Scr_GetString(1) : NULL;
+    float turn = absolute ? 1 : 0;
+    if (!absolute && Scr_GetNumParam() > 2 && Scr_GetType(2)) {
+        turn = Scr_GetFloat(2);
+        if (!(turn >= 0 && turn <= 1)) Failure("vehicle-turn-fraction",2);
+    }
     if (child.slot || !Ride(&fleet,child,parent,tag,1,absolute))
         Stop("method playerlink-missing-seat");
+    fleet.riders[0]->turnFraction = turn;
 }
 
 static void Delta(scr_entref_t ref) { PlayerLink(ref,0); }

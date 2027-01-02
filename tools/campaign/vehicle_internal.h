@@ -40,7 +40,7 @@ typedef struct {
 
 typedef struct {
     SpId id, parent;
-    float local[3], angle[3], yaw;
+    float local[3], angle[3], yaw, turnFraction;
     int absolute;
     char tag[128];
 } Rider;

@@ -302,6 +302,17 @@ static void RaisedMarker(void)
     SpEnd(&h);
 }
 
+static int seatX;
+static int SeatPose(const SpCastMember *a, const char *tag, float (*pose)[3])
+{
+    if (!seatX || strcmp(tag,"tag_player")) return 0;
+    for (int i = 0; i < 3; ++i) pose[i][i] = 1;
+    pose[3][0] = seatX;
+    pose[3][1] = -3;
+    pose[3][2] = 6;
+    return 1;
+}
+
 static void Seats(void)
 {
     SpHost h = {0};
@@ -357,6 +368,22 @@ static void Seats(void)
     h.state.eye[2] = h.state.player.feet[2]+40;
     RidersStep(&f);
     assert(h.state.eye[2] == h.state.player.feet[2]+40);
+    /* The truck's active animation moves the passenger seat away
+       from its bind position, including on the first frame. */
+    SpCastMember truck = {.id=v->id,.body="test",.motion.animation="ride"};
+    SpCastMember *cast[8] = {[1]=&truck};
+    SpMission live = {.world=&w,.actors=cast,.propTag=SeatPose};
+    f.mission = &live;
+    seatX = 25;
+    assert(Ride(&f,player,v->id,"tag_player",1,0));
+    assert(h.entities[0].pose.origin[0] == 103 && h.entities[0].pose.origin[1] == 25);
+    seatX = 21;
+    RidersStep(&f);
+    assert(h.entities[0].pose.origin[1] == 21 && h.entities[0].pose.origin[2] == 6);
+    seatX = 0;
+    RidersStep(&f);
+    assert(h.entities[0].pose.origin[1] == 10);
+    f.mission = NULL;
     assert(LeaveRide(&f,player,0) && !PassengerSeat(&f));
     assert(Ride(&f,one,v->id,"tag_turret",0,0));
     assert(Ride(&f,two,v->id,"tag_turret",0,0));
