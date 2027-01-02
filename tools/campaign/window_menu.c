@@ -20,7 +20,7 @@ enum { RESUME, NEW_GAME, LIST, CREDITS, QUIT, BACK_TO_GAME, RESTART, YES, NO,
        SKILL, CHAPTER = SKILL + 4, LABELS = CHAPTER + 10 };
 enum { HOME, CHAPTERS, LEVELS, DIFFICULTY, CONFIRM_RESUME, PAUSE, CONFIRM_RESTART, FAILED, CONFIRM_CHANGE,
        OPTIONS, CONTROLS, CAPTURE_KEY, SWAP_KEYS, RESET_KEYS, LOAD_LIST, SAVE_LIST,
-       CONFIRM_LOAD, CONFIRM_SAVE, SAVE_RESULT, LOAD_ERROR, CONFIRM_MISSION };
+       CONFIRM_LOAD, CONFIRM_SAVE, SAVE_RESULT, LOAD_ERROR, CONFIRM_MISSION, DETAIL, DETAIL_CHANGED };
 enum { BACK = -1, RETURN_TO_MENU = -2, RETRY = -3, CHANGE = -4, EDIT_OPTIONS = -5,
        EDIT_KEYS = -6, MORE_KEYS = -7, DEFAULT_KEYS = -8, PICK_SAVE = -9, PICK_LOAD = -10 };
 typedef struct {
@@ -229,11 +229,30 @@ static void Open(Panel *p, int screen)
         Value(p,"MENU_MOUSE_SENSITIVITY",SP_SENSITIVITY,SpOptionText(SP_SENSITIVITY));
         Value(p,"MENU_INVERT_MOUSE",SP_INVERT,SpOptionText(SP_INVERT));
         Value(p,"MENU_SUBTITLES",SP_SUBTITLES,SpOptionText(SP_SUBTITLES));
+        Row(p,"Battle detail",SP_BATTLE_DETAIL,SpBattleTable() ? 1 : -1);
+        p->values[p->count-1] = SpOptionText(SP_BATTLE_DETAIL);
         Value(p,"MENU_MASTER_VOLUME",SP_VOLUME,SpOptionText(SP_VOLUME));
         Row(p,"Controller",0,-1);
         p->values[p->count-1] = "MENU_OFF";
         Row(p,"MENU_SET_DEFAULT_CONTROLS",DEFAULT_KEYS,1);
         Row(p,"MENU_BACK",BACK,1);
+        break;
+    case DETAIL:
+        p->title = "Battle detail";
+        Row(p,"How many distant soldiers, fires and how much smoke you see.",0,-1);
+        Row(p,"Reduced can help if the game stutters.",0,-1);
+        Row(p,"It starts with the next mission.",0,-1);
+        Value(p,"Full",0,SpReducedDetail() ? NULL : "Current");
+        Value(p,"Reduced",1,SpReducedDetail() ? "Current" : NULL);
+        Row(p,"MENU_BACK",BACK,1);
+        p->cursor = 3+SpReducedDetail();
+        break;
+    case DETAIL_CHANGED:
+        p->title = SpReducedDetail() ? "Battle detail: Reduced" : "Battle detail: Full";
+        Row(p,"Your next mission starts with it.",0,-1);
+        Row(p,"To use it in this one, restart the mission from the beginning.",0,-1);
+        Row(p,"Keep playing",BACK_TO_GAME,1);
+        Row(p,"Restart mission",RESTART,1);
         break;
     case CONTROLS: {
         static const int first[] = {SP_KEY_FORWARD,SP_KEY_ATTACK,SP_KEY_USE,SP_KEY_CONTROLS};
@@ -309,7 +328,7 @@ enum { MORE = -3 };
 static void Keep(Panel *p)
 {
     const char *home = SpPathEnv("COD2_CAMPAIGN_PROFILE");
-    p->saved = menu.running && menu.running->progress.size == SP_PROGRESS_BYTES &&
+    p->saved = menu.running && SpProfileProgress(&menu.running->progress) &&
                menu.running->progress.data[SP_CURRENT_SKILL] < 4 &&
                SpKeepCheckpoint(home,p->slot,menu.running) == SP_OK;
     if (p->saved)
@@ -340,7 +359,7 @@ static int Select(Panel *p, int action)
         if (p->screen == PAUSE) return SP_MENU_RESUME;
         if (p->screen == FAILED) return SP_MENU_RETURN;
         Open(p,p->screen == CONFIRM_LOAD ? LOAD_LIST : p->screen == CONFIRM_SAVE ? SAVE_LIST :
-             p->screen == CONTROLS || p->screen == RESET_KEYS ? OPTIONS :
+             p->screen == CONTROLS || p->screen == RESET_KEYS || p->screen == DETAIL ? OPTIONS :
              p->screen == CAPTURE_KEY || p->screen == SWAP_KEYS ? CONTROLS :
              p->screen == LEVELS ? CHAPTERS :
              p->screen == DIFFICULTY && p->chosen >= 0 ? LEVELS : p->root);
@@ -383,11 +402,21 @@ static int Select(Panel *p, int action)
         if (action == EDIT_KEYS) {
             p->bank = 0;
             Open(p,CONTROLS);
-        } else if (action == DEFAULT_KEYS) Open(p,RESET_KEYS);
+        } else if (action == SP_BATTLE_DETAIL) Open(p,DETAIL);
+        else if (action == DEFAULT_KEYS) Open(p,RESET_KEYS);
         else {
             SpChangeOption(action,1);
             p->values[p->cursor] = SpOptionText(action);
         }
+        break;
+    case DETAIL:
+        if (action != SpReducedDetail()) SpChangeOption(SP_BATTLE_DETAIL,1);
+        Open(p,p->root == PAUSE && menu.running &&
+             !!SpSavedDetail(&menu.running->progress) != SpReducedDetail() ? DETAIL_CHANGED : OPTIONS);
+        break;
+    case DETAIL_CHANGED:
+        if (action == BACK_TO_GAME) return SP_MENU_RESUME;
+        Open(p,CONFIRM_RESTART);
         break;
     case CONTROLS:
         if (action == MORE_KEYS) {
@@ -485,6 +514,7 @@ static int Event(Panel *p, const SDL_Event *e)
     if (p->screen == OPTIONS && p->action[p->cursor] >= 0 &&
         (key == SDLK_LEFT || key == SDLK_RIGHT)) {
         int option = p->action[p->cursor];
+        if (option == SP_BATTLE_DETAIL) return Select(p,option);
         if (!e->key.repeat || option == SP_SENSITIVITY || option == SP_VOLUME) {
             SpChangeOption(option,key == SDLK_RIGHT ? 1 : -1);
             p->values[p->cursor] = SpOptionText(option);
@@ -638,6 +668,8 @@ static int CheckPause(Panel *p, unsigned frame)
         if (SpPathEnv("COD2_CAMPAIGN_READ_SLOT")) {
             if (frame == 5) {
                 Uint8 held[SP_KEY_STATE] = {[SDL_SCANCODE_UP]=1};
+                if (SpBattleTable() && (!SpReducedDetail() || SpSavedDetail(&menu.running->progress)))
+                    return SP_MENU_ERROR;
                 if (!SpControlDown(held,SP_KEY_FORWARD) || strcmp(SpBinding("+forward"),"UP") ||
                     ChooseRow(p,PICK_LOAD) != MORE || p->screen != LOAD_LIST)
                     return SP_MENU_ERROR;
@@ -654,12 +686,23 @@ static int CheckPause(Panel *p, unsigned frame)
                 return SP_MENU_ERROR;
             if (frame == 25 && (ChooseRow(p,BACK) != MORE || ChooseRow(p,EDIT_OPTIONS) != MORE ||
                                 ChooseRow(p,SP_SUBTITLES) != MORE)) return SP_MENU_ERROR;
-            if (frame == 35) {
+            if (frame == 30 && SpBattleTable() &&
+                (SpReducedDetail() || ChooseRow(p,SP_BATTLE_DETAIL) != MORE || p->screen != DETAIL ||
+                 p->action[p->cursor] != 0)) return SP_MENU_ERROR;
+            if (frame == 36 && SpBattleTable() &&
+                (ChooseRow(p,1) != MORE || !SpReducedDetail() || p->screen != DETAIL_CHANGED ||
+                 p->action[p->cursor] != BACK_TO_GAME || SpSavedDetail(&menu.running->progress)))
+                return SP_MENU_ERROR;
+            if (frame == 45) {
+                if (SpBattleTable() &&
+                    (ChooseRow(p,RESTART) != MORE || p->screen != CONFIRM_RESTART ||
+                     p->action[p->cursor] != NO || ChooseRow(p,NO) != MORE ||
+                     ChooseRow(p,EDIT_OPTIONS) != MORE)) return SP_MENU_ERROR;
                 SDL_Event key = {.key = {.type = SDL_KEYDOWN,.keysym.scancode = SDL_SCANCODE_UP}};
                 if (ChooseRow(p,EDIT_KEYS) != MORE || ChooseRow(p,SP_KEY_FORWARD) != MORE ||
                     Event(p,&key) != MORE || p->screen != CONTROLS) return SP_MENU_ERROR;
             }
-            if (frame < 45 || R_HasPendingScreenshot()) return MORE;
+            if (frame < 55 || R_HasPendingScreenshot()) return MORE;
             if (ChooseRow(p,BACK) != MORE || ChooseRow(p,BACK) != MORE) return SP_MENU_ERROR;
         }
     } else if (frame < 2) return MORE;

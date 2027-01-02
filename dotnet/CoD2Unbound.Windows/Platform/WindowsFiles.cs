@@ -161,9 +161,7 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
         {
             if (handle.IsInvalid)
                 throw FileError(Marshal.GetLastPInvokeError());
-            if (!GetFileInformationByHandleEx(handle, 9, out var info, 8))
-                throw FileError(Marshal.GetLastPInvokeError());
-            if ((info.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+            if ((File.GetAttributes(handle) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
                 throw new IOException("The launcher lock is not a regular file.");
             return new FileStream(handle, FileAccess.ReadWrite);
         }
@@ -197,7 +195,6 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
         const uint openExisting = 3;
         const uint openReparsePoint = 0x00200000;
         const uint backupSemantics = 0x02000000;
-        const int fileAttributeTagInfo = 9;
 
         var file = CreateFile(@"\\?\" + path, directory ? readAttributes : genericRead,
             directory ? FileShare.ReadWrite : share,
@@ -206,10 +203,11 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
         {
             if (file.IsInvalid)
                 throw FileError(Marshal.GetLastPInvokeError());
-            if (!GetFileInformationByHandleEx(file, fileAttributeTagInfo, out var info, 8))
-                throw FileError(Marshal.GetLastPInvokeError());
-            if (info.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
-                info.Attributes.HasFlag(FileAttributes.Directory) != directory)
+            // CDFS rejects FileAttributeTagInfo with ERROR_INVALID_PARAMETER.
+            // Check the attributes on this same handle without requesting a tag.
+            var attributes = File.GetAttributes(file);
+            if (attributes.HasFlag(FileAttributes.ReparsePoint) ||
+                attributes.HasFlag(FileAttributes.Directory) != directory)
                 throw new IOException("The selected path contains a link or an unexpected file type.");
             return file;
         }
@@ -228,23 +226,12 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
         _ => new IOException("Windows could not open a file in the selected folder.", unchecked((int)0x80070000) | error)
     };
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct AttributeTagInfo
-    {
-        internal FileAttributes Attributes;
-        internal uint ReparseTag;
-    }
-
     [DllImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern uint GetFinalPathNameByHandle(SafeFileHandle file, [Out] char[] path, uint length, uint flags);
 
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern SafeFileHandle CreateFile(string path, uint access, FileShare share, nint security,
         uint disposition, uint flags, nint template);
-
-    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int kind, out AttributeTagInfo info, uint size);
 }
 
 internal sealed class WindowsSettingsFolder(string root, bool allowNestedWrites = false) : ISettingsFolder

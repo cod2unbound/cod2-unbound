@@ -42,11 +42,11 @@ SpResult SpFinishCheckpoint(const char *home, SpSave *save,
         skill = save->stagedSkill;
     }
     SpResult r = state.failed ? SP_IO : SpCheckInputs(&candidate);
-    unsigned char profile[SP_PROGRESS_BYTES];
-    if (r == SP_OK && save->progress.size == SP_PROGRESS_BYTES) {
+    unsigned char profile[SP_PROGRESS_MAX];
+    if (r == SP_OK && SpProfileProgress(&save->progress)) {
         if (skill > 3)
             r = SP_DAMAGED;
-        memcpy(profile, save->progress.data, sizeof(profile));
+        memcpy(profile, save->progress.data, save->progress.size);
         profile[SP_CURRENT_SKILL] = skill;
         candidate.progress.data = profile;
     }
@@ -78,7 +78,7 @@ SpResult SpVerifyCheckpoint(const SpSave *save, const SpMission *mission, const 
     int match = !state.failed && state.size == save->state.size &&
                 !memcmp(state.data, save->state.data, state.size);
     SpClear(&state);
-    if (save->progress.size == SP_PROGRESS_BYTES &&
+    if (SpProfileProgress(&save->progress) &&
         save->progress.data[SP_CURRENT_SKILL] != mission->display.skill)
         return SP_DIVERGED;
     if (!match)

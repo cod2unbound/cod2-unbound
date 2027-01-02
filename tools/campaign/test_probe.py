@@ -380,6 +380,27 @@ seta sensitivity "3"; quit
             self.assertEqual(play.window_options(profile), local)
             self.assertEqual(list(profile.iterdir()), [profile/'options'])
 
+    def test_battle_detail_is_profile_local(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile, stage = (Path(tmp)/name for name in ('profile', 'stage'))
+            profile.mkdir()
+            stage.mkdir()
+            keys = ' '.join(map(str, range(4, 24)))
+            fields = f'2 2.5 0.022 0.75 1 {keys}'
+            for value in ('0', '1'):
+                (stage/'options').write_text(f'{fields} {value}\n')
+                saved = play.window_options(profile, stage)
+                self.assertEqual(saved['COD2_CAMPAIGN_REDUCED'], value)
+                self.assertEqual(saved['COD2_CAMPAIGN_KEYS'], keys)
+                self.assertEqual(play.window_options(profile), saved)
+                self.assertEqual(play.window_options(stage/'other'), {})
+            for invalid in (fields, fields+' 2', fields+' 01', fields+' 1 1',
+                            fields.replace('2 ', '1 ', 1)+' 1'):
+                (stage/'options').write_text(invalid)
+                with self.assertRaises(ValueError):
+                    play.window_options(profile, stage)
+                self.assertEqual(play.window_options(profile), saved)
+
     def test_window_options_reject_bad_records(self):
         with tempfile.TemporaryDirectory() as tmp:
             profile = Path(tmp)/'profile'

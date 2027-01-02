@@ -5,8 +5,51 @@ import zlib
 /// Read only selected media. A cabinet path never becomes an output path. The destination
 /// appears as a game folder only after all the archives have passed their own checksums.
 struct DiscInstall: Sendable {
+    /// One chosen file. A copy for a CD swap has no name on disk. Closing the
+    /// last handle (including on Cancel or exit) releases it.
+    private struct Input: Sendable {
+        let url: URL
+        let size: Int
+        var saved: FileHandle?
+
+        func open() throws -> FileHandle {
+            guard let saved else { return try DiscInstall.open(url) }
+            // Setup serializes selection and installation. Each reader starts at zero.
+            let fd = fcntl(saved.fileDescriptor, F_DUPFD_CLOEXEC, 0)
+            guard fd >= 0 else { throw invalid }
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            try handle.seek(toOffset: 0)
+            return handle
+        }
+
+        func keep(in folder: URL) throws -> Input {
+            let path = folder.appendingPathComponent(UUID().uuidString).path
+            let fd = Darwin.open(path, O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0o600)
+            guard fd >= 0 else { throw LauncherError(message: "Setup couldn’t save a temporary copy of this disc.") }
+            let output = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            guard unlink(path) == 0 else { throw invalid }
+            let input = try open()
+            defer { try? input.close() }
+            var left = size
+            while left > 0 {
+                try Task.checkCancellation()
+                guard let chunk = try input.read(upToCount: min(left, 256 << 10)), !chunk.isEmpty else { throw invalid }
+                try output.write(contentsOf: chunk)
+                left -= chunk.count
+            }
+            return Input(url: url, size: size, saved: output)
+        }
+    }
+
+    private struct Volume: Sendable {
+        let root: URL?
+        let files: [Input]
+    }
+    private var volumes: [Volume] = []
+    private(set) var canEject = false
+    private(set) var needsVolume = false
     private struct Part: Sendable {
-        let file: URL
+        let file: Input
         let offset, bytes: Int
     }
     private struct Archive: Sendable {
@@ -36,27 +79,84 @@ struct DiscInstall: Sendable {
         return handle
     }
 
-    init(_ sources: [URL]) throws {
-        var cabinets: [Int: URL] = [:], headers: [URL] = []
-        guard sources.count <= 32 else { throw Self.invalid }
-        for source in Set(sources) {
+    private static func isDisc(_ root: URL) -> Bool {
+        guard let values = try? root.resourceValues(forKeys: [.volumeIsLocalKey, .volumeIsReadOnlyKey, .volumeIsEjectableKey]) else { return false }
+        return values.volumeIsLocal == true && values.volumeIsReadOnly == true && values.volumeIsEjectable == true
+    }
+
+    private static func cabinet(_ lower: String) -> Int? {
+        guard lower.hasPrefix("data"), lower.hasSuffix(".cab"),
+              let number = Int(lower.dropFirst(4).dropLast(4)), (1...99).contains(number) else { return nil }
+        return number
+    }
+
+    private static func scan(_ root: URL) throws -> Volume {
+        var entries: [Input] = []
+        for path in ["", "main", "Data", "Data/main", "Setup", "Setup/Data", "Setup/Data/main"] {
+            let folder = path.isEmpty ? root : root.appendingPathComponent(path)
+            guard folder.resolvingSymlinksInPath().path == folder.path,
+                  let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { continue }
+            for name in names {
+                let lower = name.lowercased()
+                guard GameFilesCheck.isGameArchive(lower) || lower == "data1.hdr" || cabinet(lower) != nil else { continue }
+                let url = folder.appendingPathComponent(name)
+                entries.append(Input(url: url, size: try regular(url)))
+            }
+        }
+        return Volume(root: root, files: entries)
+    }
+
+    init(_ sources: [URL], after previous: DiscInstall? = nil,
+         removable: (URL) -> Bool = DiscInstall.isDisc, available: Int64? = nil) throws {
+        let prior = previous?.volumes ?? []
+        guard sources.count + prior.count <= 32 else { throw Self.invalid }
+        var all = try prior.map { volume in
+            if let root = volume.root { return try Self.scan(root) }
+            return volume
+        }
+        var seen = Set(all.compactMap(\.root))
+        var keep: [Int] = []
+        for source in sources {
             let root = source.standardizedFileURL
-            for path in ["", "main", "Data", "Data/main", "Setup", "Setup/Data", "Setup/Data/main"] {
-                let folder = path.isEmpty ? root : root.appendingPathComponent(path)
-                guard folder.resolvingSymlinksInPath().path == folder.path,
-                      let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { continue }
-                for name in names {
-                    let file = folder.appendingPathComponent(name), lower = name.lowercased()
-                    if GameFilesCheck.isGameArchive(lower) {
-                        let size = try Self.regular(file)
-                        try add(lower, Archive(parts: [Part(file: file, offset: 0, bytes: size)], size: size, compressed: false))
-                    } else if lower == "data1.hdr" {
-                        headers.append(file)
-                    } else if lower.hasPrefix("data"), lower.hasSuffix(".cab"),
-                              let number = Int(lower.dropFirst(4).dropLast(4)), (1...99).contains(number) {
-                        guard cabinets.updateValue(file, forKey: number) == nil else { throw Self.invalid }
-                    }
-                }
+            guard seen.insert(root).inserted else { continue }
+            if removable(root) { keep.append(all.count) }
+            let volume = try Self.scan(root)
+            guard !volume.files.isEmpty else { throw LauncherError(message: "Choose a disc or folder with game files.") }
+            all.append(volume)
+        }
+        self = try DiscInstall(volumes: all)
+        // Complete DVDs install directly. Only an incomplete removable set
+        // needs a private copy before the player puts in the next disc.
+        guard !missing.isEmpty, !keep.isEmpty else { return }
+        let folder = FileManager.default.temporaryDirectory
+        let free = try available ?? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity.map(Int64.init) ?? 0
+        var total: Int64 = 0, needed: Int64 = 0
+        for (index, volume) in all.enumerated() where volume.root == nil || keep.contains(index) {
+            for file in volume.files {
+                total += Int64(file.size)
+                if volume.root != nil { needed += Int64(file.size) }
+                guard total <= 16 << 30 else { throw Self.invalid }
+            }
+        }
+        guard free >= needed + 1_048_576 else { throw LauncherError(message: "Make more room on this Mac to copy the disc, then try again.") }
+        for index in keep {
+            all[index] = Volume(root: nil, files: try all[index].files.map { try $0.keep(in: folder) })
+        }
+        self = try DiscInstall(volumes: all)
+        canEject = true
+    }
+
+    private init(volumes: [Volume]) throws {
+        self.volumes = volumes
+        var cabinets: [Int: Input] = [:], headers: [Input] = []
+        for file in volumes.flatMap(\.files) {
+            let lower = file.url.lastPathComponent.lowercased()
+            if GameFilesCheck.isGameArchive(lower) {
+                try add(lower, Archive(parts: [Part(file: file, offset: 0, bytes: file.size)], size: file.size, compressed: false))
+            } else if lower == "data1.hdr" {
+                headers.append(file)
+            } else if let number = Self.cabinet(lower) {
+                guard cabinets.updateValue(file, forKey: number) == nil else { throw Self.invalid }
             }
         }
         guard headers.count <= 1 else { throw Self.invalid }
@@ -72,9 +172,9 @@ struct DiscInstall: Sendable {
 
     /// InstallShield 6 and later, narrow names, 87-byte file descriptors. Separate header
     /// and numbered volumes. Reject links and protected entries instead of running Setup.
-    private mutating func readHeader(_ file: URL, _ volumes: [Int: URL]) throws {
-        guard try Self.regular(file) <= 32 << 20 else { throw Self.invalid }
-        let header = try Self.open(file)
+    private mutating func readHeader(_ file: Input, _ volumes: [Int: Input]) throws {
+        guard file.size <= 32 << 20 else { throw Self.invalid }
+        let header = try file.open()
         defer { try? header.close() }
         let data = try header.read(upToCount: 32 << 20) ?? Data()
         guard try data.discInt(0) == 0x28635349 else { throw Self.invalid }
@@ -95,7 +195,7 @@ struct DiscInstall: Sendable {
             guard size > 0, size <= 4 << 30, stored > 0, stored <= 2 * size + 65536,
                   flags & 4 != 0 || stored == size else { throw Self.invalid }
             while left > 0, let volume = volumes[number] {
-                let length = try Self.regular(volume), stream = try Self.open(volume)
+                let length = volume.size, stream = try volume.open()
                 defer { try? stream.close() }
                 let info = try stream.read(upToCount: 84) ?? Data()
                 guard try info.discInt(0) == 0x28635349 else { throw Self.invalid }
@@ -113,6 +213,7 @@ struct DiscInstall: Sendable {
                 number += 1
             }
             if left == 0 { try add(name, Archive(parts: parts, size: size, compressed: flags & 4 != 0)) }
+            else { needsVolume = true }
         }
     }
 
@@ -133,7 +234,7 @@ struct DiscInstall: Sendable {
             defer { try? output.close() }
             var written = 0, pending = Data()
             for part in archive.parts {
-                let input = try Self.open(part.file)
+                let input = try part.file.open()
                 defer { try? input.close() }
                 try input.seek(toOffset: UInt64(part.offset))
                 var left = part.bytes

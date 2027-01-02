@@ -84,7 +84,10 @@ struct SetupView: View {
             case .welcome: welcome
             case .data:
                 if let selection = model.discs {
-                    head("Install from discs", "Choose your DVD or add the folders from your CDs. Setup copies only game archives.")
+                    let hint = selection.busy ? "Keep the disc in the drive until Setup finishes reading it." :
+                        selection.plan?.canEject == true && model.setupError.isEmpty ? "You can eject this disc now. Setup keeps a temporary copy until you install or cancel." :
+                        "Choose your DVD or add your CDs one at a time. You can also use folders copied from the discs."
+                    head("Install from discs", hint)
                     discPanel(selection)
                 } else if model.steamActive {
                     head(model.steamHeading.title, model.steamHeading.detail)
@@ -204,7 +207,8 @@ struct SetupView: View {
     private func discPanel(_ selection: DiscSelection) -> some View {
         let missing = selection.plan?.missing ?? GameArchives.names
         let detail = missing.isEmpty ? GameFilesWords.about(selection.plan?.bytes ?? 0) :
-            missing == ["iw_15.iwd"] ? "Add the version 1.3 folder with iw_15.iwd." : "Add another disc or a folder from your copy."
+            missing == ["iw_15.iwd"] && selection.plan?.needsVolume != true ? "Add the version 1.3 folder with iw_15.iwd." :
+            "Add another disc or a folder from your copy."
         return panel {
             group {
                 row("opticaldisc", "\(16 - missing.count) of 16 game archives found", detail, control: true) {

@@ -205,6 +205,14 @@ def exercise(client, root):
     for invalid in ('', '1e3', record + ' 4', record[:-2] + '41', record[:-2] + '22', '0'*513):
         run(settings=invalid)
         assert (profile / 'options').read_text() == record
+    options = '2' + record[1:] + ' 1'
+    configured = packet(stage, 3, setup='3.25 ' + keys)
+    assert run(steps='24 continue\n0', settings=options) == (
+        packet(setup='3.25 ' + keys) + b'reduced ' + configured)
+    assert run('--campaign', 'continue') == b'reduced ' + configured
+    for invalid in (options[:-1], options[:-1] + '01', options[:-1] + '2', options + ' 0'):
+        run(settings=invalid)
+        assert (profile / 'options').read_text() == options
     (profile / 'options').unlink()
     save = Path('campaign-local/current.sp')
     script = sweep.script_input({f'maps/{stage}.gsc': b'main() { wait .05; savegame("here"); wait .1; }'})

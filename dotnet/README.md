@@ -38,6 +38,14 @@ deterministic compilation. The catalogue reader uses source-generated JSON metad
 The existing bundled settings and commands catalogue is embedded directly from
 `launcher/Resources/ConfigCatalog.json`.
 
+### Windows CD check
+
+Mount an ISO 9660 image with a nonempty `data1.cab` and a `main` directory at
+its root. Synthetic files work. Set `COD2_TEST_CDFS_ROOT` to the drive root
+(for example, `F:\`) for the Windows test run above. This exercises the same
+handle checks as Setup on CDFS. A directory copied to NTFS misses the case
+where Windows can read attributes but cannot return reparse tags.
+
 ## Linux platform checks
 
 The container command also runs `CoD2Unbound.Linux.Tests` as an ordinary

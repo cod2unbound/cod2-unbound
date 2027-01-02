@@ -8,24 +8,30 @@ namespace CoD2Unbound.Windows.Views;
 public sealed partial class SetupPage
 {
     private DiscInstall? discPlan;
-    private string[] discSources = [];
+    private DiscSelection discs = new();
     private string? saveDiscsTo;
 
     private void LeaveDiscs()
     {
         discPlan = null;
-        discSources = [];
+        discs.Dispose();
+        discs = new();
         saveDiscsTo = null;
     }
 
     private async void AddDisc(object sender, RoutedEventArgs args) => await shell.RunAsync(async () =>
     {
-        if (await shell.PickFolderAsync() is not { } folder)
+        if (await shell.PickFolderAsync("Choose your DVD, a CD or a folder copied from a disc.") is not { } folder)
             return;
         StopSteamWatch();
-        string[] sources = [.. discSources, folder];
-        discPlan = await Task.Run(() => WindowsLauncherSession.ReadDiscs(sources));
-        discSources = sources;
+        string previous = SetupDescription.Text;
+        SetupDescription.Text = "Keep the disc in the drive until Setup finishes reading it.";
+        try { discPlan = await Task.Run(() => WindowsLauncherSession.ReadDisc(discs, folder)); }
+        catch
+        {
+            SetupDescription.Text = discs.CanEject ? "Check the disc and try again." : previous;
+            throw;
+        }
         focusPending = true;
         await RefreshAsync();
     });
@@ -33,12 +39,14 @@ public sealed partial class SetupPage
     private void RenderDiscs(DiscInstall plan)
     {
         SetupTitle.Text = "Install from discs";
-        SetupDescription.Text = "Choose your DVD or add the folders from your CDs. Setup copies only game archives.";
+        SetupDescription.Text = discs.CanEject
+            ? "You can eject this disc now. Setup keeps a temporary copy until you install or cancel."
+            : "Choose your DVD or add your CDs one at a time. You can also use folders copied from the discs.";
         string[] missing = plan.Missing;
         string detail = missing switch
         {
             [] => plan.Size,
-            ["iw_15.iwd"] => "Add the version 1.3 folder with iw_15.iwd.",
+            ["iw_15.iwd"] when !plan.NeedsVolume => "Add the version 1.3 folder with iw_15.iwd.",
             _ => "Add another disc or a folder from your copy."
         };
         var add = Action("Add Disc…", AddDisc);
@@ -48,11 +56,11 @@ public sealed partial class SetupPage
                 saveDiscsTo = path;
             await RefreshAsync();
         }));
-        var cancel = Action("Cancel", async (_, _) =>
+        var cancel = Action("Cancel", async (_, _) => await shell.RunAsync(async () =>
         {
             LeaveDiscs();
             await RefreshAsync();
-        });
+        }));
         var install = Action("Install", async (_, _) => await shell.RunAsync(async () =>
         {
             if (saveDiscsTo is not { } parent)

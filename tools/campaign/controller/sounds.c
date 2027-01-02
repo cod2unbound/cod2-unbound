@@ -1,5 +1,6 @@
 /* Only WAV timing and alias names go to the simulation. The renderer
    still reads the actual sounds from the player's own installation. */
+#include "../csv.h"
 #include "records.h"
 #include <ctype.h>
 #include <stdlib.h>
@@ -51,36 +52,6 @@ static int Duration(const SpMember *m, unsigned *ticks)
     return 1;
 }
 
-/* Return the next row in place, unquoting CSV without splitting an
-   embedded comma, escaped double quote or line break. */
-static int Row(char **input, char **fields, int capacity)
-{
-    char *p = *input, *out = p;
-    int count = 0;
-    if (!*p) return 0;
-    for (;;) {
-        if (count == capacity) return -1;
-        fields[count++] = out;
-        if (*p == '"') {
-            ++p;
-            while (*p) {
-                if (*p == '"') {
-                    ++p;
-                    if (*p != '"') break;
-                }
-                *out++ = *p++;
-            }
-        }
-        while (*p && *p != ',' && *p != '\n' && *p != '\r') *out++ = *p++;
-        char separator = *p;
-        if (separator) ++p;
-        if (separator == '\r' && *p == '\n') ++p;
-        *out++ = 0;
-        if (separator != ',') break;
-    }
-    *input = p;
-    return count;
-}
 
 static char *Normalize(char *text)
 {
@@ -142,7 +113,7 @@ static int Table(Sounds *sounds, const SpStock *stock, char *csv)
 {
     char *fields[256];
     int count, title = 0, name = -1, spec = -1, wave = -1;
-    while ((count = Row(&csv, fields, 256)) > 0) {
+    while ((count = SpCsvRow(&csv, fields, 256, 0)) > 0) {
         if (!*fields[0] || *fields[0] == '#') continue;
         if (!title) {
             for (int i = 0; i < count; ++i) {

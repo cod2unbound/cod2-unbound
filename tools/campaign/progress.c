@@ -134,7 +134,7 @@ void SpSettings(unsigned char *out, const SpOrder *order, const SpProgress *p,
 
 SpResult SpDecodeProgress(const SpOrder *order, const SpSave *save, SpProgress *out)
 {
-    if (save->progress.size != SP_PROGRESS_BYTES)
+    if (!SpProfileProgress(&save->progress))
         return SP_DAMAGED;
     const unsigned char *b = save->progress.data;
     SpProgress p = {.skill = b[SP_CURRENT_SKILL], .stage = SpWord(b+4), .finished = SpWord(b+8)};
