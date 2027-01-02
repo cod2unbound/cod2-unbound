@@ -10,6 +10,7 @@ typedef struct {
     SpId target, follow, friendlyChain, volume;
     int order, goal, cover, anchor, next, stance, hopStep, hopRise;
     int passive, pacifist, ignoreMe, arrived, pendingGoal, noclip, threatBias;
+    /* ACT_POSITION destination or ACT_NODE sample on an optional cover walk. */
     float position[3], heard[3], radius, sight2;
     unsigned listenUntil, painUntil, fireAt;
 } SpSoldier;

@@ -7,6 +7,9 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 19 && stance) return to[0] > 0 || (to[1] > 0 && to[1] < 7);
+    if (wall == 17 && stance) return to[0] > 12 && to[0] <= 40;
+    if (wall == 18 && stance) return to[0] > 12 && to[0] < 40;
     if (wall == 16 && stance) return to[0] < 52 && to[1] != 0;
     if (wall == 15 && stance) return from[0] < 30 && from[1] < -10 && to[0] == 195;
     if (wall == 14 && (stance & NAV_STEP)) return from[0] < 60 && to[0] >= 60;
@@ -846,7 +849,7 @@ static void SharedArea(int waiting)
         nodes[0].count = 0;
         g.groundMarks = 1;
     }
-    if (waiting) {
+    if (waiting && waiting != 4) {
         /* The first goal notification wakes the script at the edge.
            An unchanged area order still sends the squad to cover. */
         squad.goalListener = AreaListener;
@@ -854,6 +857,27 @@ static void SharedArea(int waiting)
         assert(h.pending == before+2);
         assert(!h.entities[1].pose.origin[0] && !h.entities[2].pose.origin[1]);
         squad.goalListener = NULL;
+    }
+    if (waiting == 5) {
+        /* The only free sidestep would take the soldier back out of
+           the area and start the same failed reservation again. */
+        a->radius = 71;
+        memcpy(h.entities[2].pose.origin,nodes[2].pos,sizeof(nodes[2].pos));
+        wall = 19;
+    }
+    if (waiting >= 3) {
+        /* One obstruction blocks the edge. The other lets the long
+           sweep pass but the next footstep only sidesteps the wall. */
+        if (waiting != 5) wall = waiting == 3 ? 17 : 18;
+        for (h.state.tick = 1; h.state.tick <= 100; ++h.state.tick) {
+            assert(ActorTick(&squad));
+            assert(NavDistance2(h.entities[1].pose.origin,nodes[3].pos) <= a->radius*a->radius);
+        }
+        assert(a->arrived && a->goal == 3 && a->cover == -1 && !nodes[1].owner.generation);
+        assert(b->arrived && b->cover == 2 && h.pending == before+2);
+        assert(!NavDistance2(h.entities[2].pose.origin,nodes[2].pos));
+        SpEnd(&h);
+        return;
     }
     for (int i = 0; i < 15; ++i) assert(ActorTick(&squad));
     assert(h.pending == before+2);
@@ -1144,6 +1168,9 @@ int main(void)
     SharedArea(0);
     SharedArea(1);
     SharedArea(2);
+    SharedArea(3);
+    SharedArea(4);
+    SharedArea(5);
     Traversal();
     FILE *one = tmpfile(), *two = tmpfile();
     assert(one && two);
