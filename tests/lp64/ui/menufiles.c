@@ -924,27 +924,30 @@ static void unknownType(void)
     }
 }
 
-/* Sample every submitted color at several simulated display cadences.
- * Pointer movement within the button must not restart its pulse. */
+/* A stationary pointer sends no further events. Moving within the
+ * button must produce the same pulse at the same clock times. */
 static void hoverTiming(void)
 {
     const int rates[] = {30, 50, 60, 120, 144, 240};
     for (size_t r = 0; r < sizeof(rates) / sizeof(*rates); ++r) {
-        reset();
-        open(MENU("focuscolor 1 1 1 1 " BUTTON));
-        itemDef_t *item = Menu_GetFocused(dc)->items[0];
-        for (int frame = 0; frame < 10 * rates[r]; ++frame) {
-            drawCount = 0;
-            dc->realTime = frame * 1000 / rates[r];
-            point(110 + frame % 20, 305);
-            Menu_PaintAll(dc);
-            const draw_t *label = findDraw("fine");
-            assert((item->window.dynamicFlags[0] & 6) == 6);
-            float expected = 0.9f - 0.1f * sinf((float)(dc->realTime / 75));
-            assert(label && fabsf(label->red - expected) < 0.00001f);
+        for (int moving = 0; moving <= 1; ++moving) {
+            reset();
+            open(MENU("focuscolor 1 1 1 1 " BUTTON));
+            itemDef_t *item = Menu_GetFocused(dc)->items[0];
+            for (int frame = 0; frame < 10 * rates[r]; ++frame) {
+                drawCount = 0;
+                dc->realTime = frame * 1000 / rates[r];
+                if (!frame || moving)
+                    point(110 + frame % 20, 305);
+                Menu_PaintAll(dc);
+                const draw_t *label = findDraw("fine");
+                assert((item->window.dynamicFlags[0] & 6) == 6);
+                float expected = 0.9f - 0.1f * sinf((float)(dc->realTime / 75));
+                assert(label && fabsf(label->red - expected) < 0.00001f);
+            }
         }
     }
-    puts("PASS moving hover at simulated 30, 50, 60, 120, 144 and 240 Hz");
+    puts("PASS stationary and moving hover at simulated 30, 50, 60, 120, 144 and 240 Hz");
 }
 
 static void menuResponse(void)
