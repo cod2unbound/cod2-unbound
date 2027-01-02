@@ -1368,3 +1368,50 @@ test('a refused free camera gets the mouse with a movement key', async () => {
   keydown(event);
   assert.equal(requests,3);
 });
+
+test('touch fits the visible viewport immediately and refits the game once the turn settles', () => {
+  const values = new Map(), pending = new Set(), input = new AbortController();
+  const viewport = Object.assign(new EventTarget(),{width:440,height:796,offsetLeft:0,offsetTop:0});
+  const window = Object.assign(new EventTarget(),{innerWidth:440,innerHeight:796,visualViewport:viewport});
+  const canvas = {
+    style:{setProperty:(name,value) => values.set(name,value)},
+    getBoundingClientRect:() => ({width:440,height:796}),
+  };
+  const src = readFileSync(new URL('../../src/web/game_start.js',import.meta.url),'utf8');
+  const size = runInNewContext(src + '\nGameStart.canvasSize', {
+    window,document:new EventTarget(),ResizeObserver:class {observe() {} disconnect() {}},
+    setTimeout(fn) { pending.add(fn); return fn; }, clearTimeout(fn) { pending.delete(fn); },
+  })(canvas,{publish:()=>()=>{},signal:()=>input.signal});
+  let refits = 0;
+  size.fitCanvas(1320,2388);
+  size.watchCanvasSize(() => refits++);
+  function visible(width,height,left = 0,top = 0) {
+    assert.deepEqual(['width','height','left','top'].map(k => values.get('--visible-'+k)),
+      [width,height,left,top].map(n => n+'px'));
+  }
+  visible(440,796);
+  Object.assign(window,{innerWidth:832,innerHeight:330});
+  Object.assign(viewport,{width:832,height:330});
+  for (const target of [window,viewport,window]) target.dispatchEvent(new Event('resize'));
+  visible(832,330);
+  assert.equal(pending.size,1);
+  for (const fn of pending) fn();
+  pending.clear();
+  assert.equal(refits,1);
+  size.fitCanvas(2496,990);
+  // Safari's keyboard pans the visual viewport without resizing the layout viewport.
+  viewport.height = 42;
+  viewport.dispatchEvent(new Event('resize'));
+  viewport.offsetTop = 11;
+  viewport.dispatchEvent(new Event('scroll'));
+  visible(832,42,0,11);
+  assert.equal(pending.size,0);
+  window.innerHeight = viewport.height = 380;
+  window.dispatchEvent(new Event('resize'));
+  assert.equal(pending.size,1);
+  input.abort();
+  viewport.height = 330;
+  viewport.dispatchEvent(new Event('resize'));
+  visible(832,380,0,11);
+  assert.equal(pending.size,0);
+});
