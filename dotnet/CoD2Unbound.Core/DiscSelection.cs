@@ -2,14 +2,24 @@ namespace CoD2Unbound.Core;
 
 /// <summary>Retain incomplete CDs while their drive is reused. Setup serializes
 /// selection and installation, then disposes the set on Cancel, Back or success.</summary>
-public sealed class DiscSelection : IDisposable
+public sealed class DiscSelection(StringComparer? folderNames = null,
+    Func<(FileStream Output, Func<Stream> Open)>? temporaryCopy = null) : IDisposable
 {
     private readonly List<DiscFile> saved = [];
     private readonly List<FileStream> copies = [];
-    private readonly Dictionary<string, Func<IEnumerable<DiscFile>>> folders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Func<IEnumerable<DiscFile>>> folders = new(folderNames ?? StringComparer.OrdinalIgnoreCase);
     private int volumes;
     private long kept;
     public bool CanEject { get; private set; }
+
+    private static (FileStream, Func<Stream>) CreateCopy(string temp)
+    {
+        string path = Path.Join(temp, Path.GetRandomFileName());
+        var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write,
+            FileShare.Read, 4096, FileOptions.DeleteOnClose);
+        return (output, () => new FileStream(path, FileMode.Open,
+            FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+    }
 
     public DiscInstall Add(string folder, Func<IEnumerable<DiscFile>> read, bool optical, long? available = null)
     {
@@ -50,9 +60,7 @@ public sealed class DiscSelection : IDisposable
                 {
                     var file = incoming[i];
                     using var input = file.Open();
-                    string path = Path.Join(temp, Path.GetRandomFileName());
-                    var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write,
-                        FileShare.Read, 4096, FileOptions.DeleteOnClose);
+                    var (output, open) = temporaryCopy?.Invoke() ?? CreateCopy(temp);
                     pending.Add(output);
                     long left = file.Bytes;
                     while (left > 0)
@@ -63,8 +71,7 @@ public sealed class DiscSelection : IDisposable
                         left -= n;
                     }
                     output.Flush();
-                    incoming[i] = file with { Open = () => new FileStream(path, FileMode.Open,
-                        FileAccess.Read, FileShare.ReadWrite | FileShare.Delete) };
+                    incoming[i] = file with { Open = open };
                 }
                 plan = new DiscInstall(selected.Concat(incoming));
                 copies.AddRange(pending);
