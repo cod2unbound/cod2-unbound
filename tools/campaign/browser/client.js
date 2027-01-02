@@ -23,6 +23,8 @@ async function startCampaign({files, current, options, request, check, publish, 
         if (check) {
           if (check.session) Module.ENV.COD2_CAMPAIGN_SESSION = check.session;
           if (check.training) Module.ENV.COD2_CAMPAIGN_TRAINING = check.training;
+          if (check.route) Module.ENV.COD2_CAMPAIGN_ROUTE = check.route;
+          if (check.seed != null) Module.ENV.COD2_CAMPAIGN_DRIVE_SEED = String(check.seed);
           if (check.measure) Module.ENV.SP_DRAW_EVERY_TICK = '1';
           if (check.drive) Module.ENV.COD2_CAMPAIGN_DRIVE = String(check.drive);
         }

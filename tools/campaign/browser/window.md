@@ -67,3 +67,9 @@ reusable RGBA buffer. On the next refresh the page copies it into one
 reusable image for the display canvas. The worker never queues another
 image while that buffer is in use. This bounds display memory even when
 the synchronous game loop runs ahead of the browser.
+
+For a controlled comparison, pass the same numeric `seed` (including zero),
+`drive` tick limit and encoded `route` from `play.drive_route` to the check
+object in `runStage`. Use the same game files, skill and mission on both
+sides. The seed also selects the checked mixer's fixed clock. These controls
+are only for the test player. Launch leaves them unset.

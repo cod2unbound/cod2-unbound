@@ -59,7 +59,8 @@
     expect(resumed.includes('Checkpoint tick ' + tick + ' verified') &&
       resumed.includes('Campaign pause and resume checked at tick ' + tick + ' '), 'Continue failed.');
     const before = await readProfile(db);
-    const credits = await stage('credits', 'done', {drive:150});
+    const credits = await stage('credits', 'done', {drive:150, seed:0, route:'0 150 0 0 0 0 .;'});
+    expect(credits.includes('Drive client seed 0'), 'Missing test player seed.');
     const after = await readProfile(db);
     expect(credits.includes('Drive end 150') && before.length === after.length &&
       before.every((v, i) => after[i] === v), 'Credits changed the saved game.');
