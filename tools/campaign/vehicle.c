@@ -183,9 +183,10 @@ static void SettleDeck(Fleet *f, Vehicle *v, SpPose *pose)
     float yaw = pose->angles[1]*(float)(M_PI/180);
     float forward = dx*cosf(yaw)+dy*sinf(yaw), left = dy*cosf(yaw)-dx*sinf(yaw);
     float pitch = -atanf(forward)*(float)(180/M_PI);
-    /* As for waypoint bearings, round once after atan2. Single-precision
-       implementations can disagree on the roll inherited by the driver. */
-    float roll = (float)atan2(left,hypotf(1,forward))*(float)(180/M_PI);
+    /* Keep both float rounding points. Single-precision hypot and atan2
+       can each disagree across hosts on the roll inherited by riders. */
+    float run = (float)hypot(1,forward);
+    float roll = (float)atan2(left,run)*(float)(180/M_PI);
     pose->origin[2] = height;
     pose->angles[0] = fmaxf(-60,fminf(60,pitch));
     pose->angles[2] = fmaxf(-60,fminf(60,roll));
