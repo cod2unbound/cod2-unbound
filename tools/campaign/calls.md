@@ -134,9 +134,10 @@ accepting the position.
   through indexed slot zero before adding the next house. The host
   treats that clear as removing the primary vector only when slot zero
   has no explicit marker. This precedence is an estimate.
-* Each objective can have 32 extra marker slots. The ring expands for one
-  second, matching the repeated cue interval. Its original appearance and
-  duration are unknown.
+* Each objective can have 32 extra marker slots. Selecting a new current
+  objective or calling `objective_ring` starts a ten-second pulse. A primary
+  marker keeps the compass visible through that pulse, then the eight-second
+  compass timer runs. The one-second interval between rings is an estimate.
 * The player can reach a `trigger_use` brush with a clear line from the
   eye to its centre. The 128-unit range, view preference, 96-unit vertical
   search and solid trace come from this tree's `Player_GetUseList`.
