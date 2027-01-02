@@ -469,6 +469,14 @@ These are the behaviors in the map-backed worker.
 | Soldier fields | `enemy`, `node`, `covernode` | Read current target, route anchor and claim as live references. |
 | Soldier fields | `team`, `health`, `goalradius`, `maxsightdistsqrd`, `pacifist`, `ignoreme`, `threatbias` | Set or read affiliation, health, arrival and sight limits, withholding fire and exclusion from targeting. Health loss emits damage and, if lethal, death. |
 
+When a whole squad is sent to one area, each soldier can reserve a
+separate cover position. A script waiting for arrival still hears
+`goal` once at the perimeter. If the order stays in place, the soldier
+continues to cover, even from an isolated marker when the short approach
+passes the hull and floor checks. At standing cover a soldier who can
+crouch waits low and checks for targets from the exposed height.
+The idle pose uses the same stance for drawing and hit detection.
+
 In the scripted window, soldiers crowded around a shared starting node
 can join an open walking link from the side after a clear hull sweep.
 The same rule applies when an order changes mid-link and a wall or

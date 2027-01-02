@@ -802,13 +802,18 @@ static void CrowdedCorner(void)
     SpEnd(&h);
 }
 
-static void SharedArea(void)
+static int AreaListener(SpId id)
+{
+    return id.slot == 1 || id.slot == 2;
+}
+
+static void SharedArea(int waiting)
 {
     SpHost h = {0};
     SpRecord records[8] = {0};
     SpWorld w;
     assert(SpBegin(&h,8,1));
-    for (int i = 0; i < 7; ++i) assert(SpSpawn(&h));
+    for (int i = 0; i < 8; ++i) assert(SpSpawn(&h));
     assert(SpPrepare(&w,&h,records,""));
     NavNode nodes[] = {{.count=3}, {.pos={40,0,0},.cover=1}, {.pos={0,60,0},.cover=1},
                        {.pos={50,50,0}}};
@@ -821,21 +826,55 @@ static void SharedArea(void)
         nodes[i].stance = NAV_ANY;
     }
     SpSquad squad;
-    assert(ActorInit(&squad,&g,2,1,NULL));
+    assert(ActorInit(&squad,&g,3,1,NULL));
     squad.scripted = 1;
     SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,0);
     SpSoldier *b = ActorAdd(&squad,h.entities[2].pose.id,NAV_ALLY,0);
     assert(a && b);
+    h.entities[4].pose.angles[1] = 105;
+    nodes[1].type = nodes[2].type = "Cover Stand";
+    nodes[1].stance = nodes[2].stance = NAV_STAND;
+    b->agent.stances = NAV_STAND;
     a->radius = b->radius = w.bodies[nodes[3].id.slot].radius = 100;
     assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
     assert(ActorTick(&squad) && a->arrived && a->cover == -1);
     assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
     assert(ActorOrder(&squad,b,ACT_NODE,3,NULL,(SpId){0}));
+    unsigned before = h.pending;
+    if (waiting == 2) {
+        /* A script marker may have no outgoing navigation links. */
+        nodes[0].count = 0;
+        g.groundMarks = 1;
+    }
+    if (waiting) {
+        /* The first goal notification wakes the script at the edge.
+           An unchanged area order still sends the squad to cover. */
+        squad.goalListener = AreaListener;
+        assert(ActorTick(&squad) && a->arrived && b->arrived);
+        assert(h.pending == before+2);
+        assert(!h.entities[1].pose.origin[0] && !h.entities[2].pose.origin[1]);
+        squad.goalListener = NULL;
+    }
     for (int i = 0; i < 15; ++i) assert(ActorTick(&squad));
+    assert(h.pending == before+2);
     assert(a->arrived && b->arrived && a->goal == 3 && b->goal == 3);
     assert(a->cover == 1 && b->cover == 2);
+    assert(a->stance == NAV_CROUCH && b->stance == NAV_STAND);
+    assert(h.entities[1].pose.angles[1] == 105);
+    h.entities[1].pose.angles[1] = 32;
+    assert(ActorTick(&squad) && h.entities[1].pose.angles[1] == 32);
     assert(!NavDistance2(h.entities[1].pose.origin,nodes[1].pos));
     assert(!NavDistance2(h.entities[2].pose.origin,nodes[2].pos));
+    /* The crate blocks the hidden view. Scan over it before standing
+       to engage, then duck again after losing the target. */
+    wall = 2;
+    h.entities[7].pose.origin[0] = 200;
+    SpSoldier *enemy = ActorAdd(&squad,h.entities[7].pose.id,NAV_AXIS,1);
+    a->fireAt = b->fireAt = 100;
+    assert(enemy && !ActorVisible(&squad,a,enemy));
+    assert(ActorTick(&squad) && a->stance == NAV_STAND && a->target.slot == 7);
+    enemy->ignoreMe = 1;
+    assert(ActorTick(&squad) && a->stance == NAV_CROUCH && !a->target.generation);
     assert(ActorOrder(&squad,a,ACT_HOLD,-1,NULL,(SpId){0}) && !nodes[1].owner.generation);
     SpEnd(&h);
 }
@@ -1102,7 +1141,9 @@ int main(void)
     TeamContacts();
     CrowdedStart();
     CrowdedCorner();
-    SharedArea();
+    SharedArea(0);
+    SharedArea(1);
+    SharedArea(2);
     Traversal();
     FILE *one = tmpfile(), *two = tmpfile();
     assert(one && two);

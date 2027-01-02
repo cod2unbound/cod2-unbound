@@ -213,7 +213,7 @@ static const char *BasePose(const SpCastMember *a, int posture)
     if (posture == NAV_PRONE) return "prone_aim_idle";
     if (SpActorAiming(a->id))
         return posture == NAV_CROUCH ? "crouch_aim_straight" : "stand_aim_straight";
-    return "patrolstand_idle";
+    return posture == NAV_CROUCH ? "crouch_alert_a_idle" : "patrolstand_idle";
 }
 
 static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int posture, SpEntity *e)
