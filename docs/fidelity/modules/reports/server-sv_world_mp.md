@@ -24,7 +24,7 @@ No new tests, full CI, replays, or runtime checks were run. The existing `tests/
 
 `SV_LocationalTraceToEntity` remains unchecked. The Linux-only ledger row has no native body, no Mac code symbol, and no identified Mac caller containing its full wrapper. Its reference implementation was read, but that does not establish a Mac identity.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-server-world.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

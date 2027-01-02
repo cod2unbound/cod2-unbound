@@ -6,7 +6,7 @@ Updated 2026-11-04.
 
 The module compiled in the arm64 Release dedicated target. The function and constants were reviewed by hand after triage/constant checks. No runtime invocation, new tests, full CI or replays were run, and the inactive pre-1.3 branch was not reconciled.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-common.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

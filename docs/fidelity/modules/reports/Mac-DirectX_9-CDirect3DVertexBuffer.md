@@ -30,7 +30,7 @@ Pending System source c1be798, compared directly with d26c2d3, also changes the 
 
 Fresh-review correction verification: the actual Apple vertex/index owner objects compile. The existing GL buffer fixture and focused Metal resource runner pass ASan/UBSan, including the resource runner's 1,635-subresource parity checks. The GL fixture's existing boundary adapter permits only the two existing embedded memory-owner addresses; unexpected fence cleanup and populated VAO destruction still abort. No cases or existing assertions changed. That fixture installs no dispatcher hooks, and the resource oracle disables dispatch, so neither proves registry cleanup at runtime. The real registry path is compiled and reviewed only. Production OFF preprocessing and all ten actual-line-number comparisons against 16ef309 pass; the fixture-only plumbing differences are separate. The d404 frame retirement, fences and context teardown behavior remain unchanged. No shader source, dispatcher, pending System helper, full CI or replay changed.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-mac-buffers.noindex/`.
+The supporting records are private.
 
 ## Native skinned-cache caller follow-up
 

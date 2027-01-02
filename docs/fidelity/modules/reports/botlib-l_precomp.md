@@ -36,7 +36,7 @@ No new tests, runtime fixtures, full CI, replays, or pushes were run. The correc
 
 The 18 remaining unchecked entries have no complete verified Mac body or native replacement boundary: `LoadSourceMemory`, `PC_AddBuiltinDefines`, `PC_AddDefine`, `PC_AddGlobalDefine`, `PC_CheckOpenSourceHandles`, `PC_CheckTokenType`, `PC_DefineFromString`, `PC_ExpectAnyToken`, `PC_ExpectTokenString`, `PC_ExpectTokenType`, `PC_FindDefine`, `PC_RemoveAllGlobalDefines`, `PC_RemoveGlobalDefine`, `PC_SetIncludePath`, `PC_SetPunctuations`, `PC_SkipUntilString`, `PC_UnreadLastToken`, and `PC_UnreadToken`. Missing identity is not recorded as equality.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-botlib-precomp.noindex/`. Exact verdict IDs are in the external `botlib-precomp.ledger.json` unit ledger; global ledgers were not edited.
+The supporting records are private. Exact verdict IDs are in the external `botlib-precomp.ledger.json` unit ledger; global ledgers were not edited.
 
 ## Integrated batch verification
 

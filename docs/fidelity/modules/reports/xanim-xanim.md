@@ -29,7 +29,7 @@ The arm64 Release `cod2_macos_ded` target compiles with `taskpolicy -b nice -n 1
 
 The `COD2_X64=OFF` preprocessed source is byte-identical to the starting commit. Its SHA256 is `a50b4e09393ca537a0de4195cc2bef91458fe3a738e0541adcb4ce727fdf7963`. Only native branches changed. Full-binary disassembly misaligned the XAnimInit prologue; its exact-symbol disassembly was used instead.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-xanim-core.noindex/`. The complete 157-row private ledger is `xanim-core.ledger.json` in the orchestrator's units directory.
+The supporting records are private. The complete 157-row private ledger is `xanim-core.ledger.json` in the orchestrator's units directory.
 
 ## Integrated batch verification
 
@@ -49,7 +49,7 @@ The other nine helper rows remain unchecked. `DObjInitServerTime` at 0x3b554 upd
 
 Configured stock/CoD2x Release objects compiled. Existing full xanim/model/skeleton fixtures and all seven synchronized notification cases pass both modes under ASan/UBSan. The full fixture initially failed its existing model-name backslash assertion; the approved expectation correction is recorded in the xmodel report, with failed logs retained. No new tests, cases, assertions, CI or replays were added or run. No production source changed, so legacy text and actual diagnostic line expansions are unchanged. Empty/exhausted/nonfinite notify states were reviewed, not specifically exercised.
 
-Private follow-up evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-animation-remaining.noindex/`.
+The follow-up records are private.
 
 
 ## Original-address and semantic follow-up (inline-effects4)

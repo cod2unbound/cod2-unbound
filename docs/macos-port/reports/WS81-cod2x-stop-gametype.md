@@ -1,7 +1,6 @@
 # WS81 — bounded CoD2x StopGameType callback
 
-2026-10-07. Worker tree `/Users/stix/.codex/worktrees/dvar-ownership/cod2-native`,
-branch `codex/cod2x-stop-gametype`, base
+2026-10-07. Branch `codex/cod2x-stop-gametype`, base
 `f295e8cd7525bd3d930c0cdce15035dc4b973e12`. Changes are handed back without
 staging or commits. This is the current CoD2x callback followup from WS69;
 0.3 remains separate. CONTRIBUTING, WS68, WS69 and WS76 were read before work.
@@ -15,7 +14,7 @@ the earlier three-TU live receipt.
 
 ## Independently checked reference
 
-Read-only source `/Users/stix/Projects/cod2-native-refs/CoD2x`, exact HEAD
+Read-only source, exact HEAD
 `d8c54695a5239ac99d1dfe96212b809b1a54bfee`:
 
 - `src/shared/server.h:14–21`: source strings `map`, `fast_restart`,
@@ -168,7 +167,7 @@ add `--dedicated`, or `--baseline f295e8cd7525bd3d930c0cdce15035dc4b973e12` for
 the expanded red. The real-script runner accepts the same target/baseline
 options and `--ubsan`; optional `--compiler-source <Path>` overrides only the
 compiler TU for explicit private integration diagnosis. Actual databases used were
-`/Users/stix/.codex/worktrees/protocol-fidelity/cod2-native/build-macos/compile_commands.engine.json`
+`build-macos/compile_commands.engine.json`
 and its `build-macos-codx` counterpart; every source/include is remapped to
 this worker. Historical primary-tree databases were not used.
 
@@ -207,7 +206,7 @@ validation, not behavioral red evidence.
 
 The parent assigned the shared game slot. The initial acceptance binary links the completed
 read-only object set from
-`/Users/stix/.codex/worktrees/config-catalog/cod2-native/build-macos-codx`, exact
+`build-macos-codx`, exact
 HEAD `865743540c34e0a268e96eeafb45ae27b1118242`, replacing only the three WS81
 TUs with their actual Release objects above. Exact link command/replacements:
 `/tmp/ws81-fresh-overlay/receipt.json`; output
@@ -223,7 +222,7 @@ Release live run. Later parent source commits/rebuilds do not alter the already
 linked private executable.
 
 `tests/cod2x/stop_gametype_live.py` reads licensed IWD data from
-`/Users/stix/Games/CoD2` without modifying it. Its private mod preserves the
+`~/Games/CoD2` without modifying it. Its private mod preserves the
 original callback script, adds a synthetic StopGameType and driver, and runs
 the real dedicated engine at localhost:29967 with private writable home,
 empty master destinations and no players. The corrected 150-second bound includes clean
@@ -232,8 +231,8 @@ shutdown/termination fallback. Initial historical command (the fixture was subse
 ```
 taskpolicy -b nice -n 19 python3 tests/cod2x/stop_gametype_live.py \
   --binary /tmp/ws81-fresh-overlay/cod2_macos_ded \
-  --data /Users/stix/Games/CoD2 \
-  --output '/Users/stix/Library/Application Support/CoD2-native/ws81-stop-live3'
+  --data ~/Games/CoD2 \
+  --output "$HOME/Library/Application Support/CoD2-native/ws81-stop-live3"
 ```
 
 All 12 cases passed: console map_restart/fast_restart/devmap/map/map_rotate
@@ -249,8 +248,8 @@ The corrected final command, with real `true`/`false` script arguments:
 ```
 taskpolicy -b nice -n 19 python3 tests/cod2x/stop_gametype_live.py \
   --binary /tmp/ws81-recovery-overlay/cod2_macos_ded \
-  --data /Users/stix/Games/CoD2 \
-  --output '/Users/stix/Library/Application Support/CoD2-native/ws81-stop-live7'
+  --data ~/Games/CoD2 \
+  --output "$HOME/Library/Application Support/CoD2-native/ws81-stop-live7"
 ```
 
 **All 15 corrected cases pass.** In addition to the original source, veto and

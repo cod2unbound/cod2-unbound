@@ -1,8 +1,7 @@
 # F1 nonclient damage callback and trigger filter fixes
 
 Baseline `ff9d96c7c11cc8a817cfb5f45b30cbd5631b3746`, branch
-`decomp/f1-combat-trigger`, checkout
-`/Users/stix/Projects/cod2-native-wt/decomp-ref-mtld3d`. HEAD/branch/clean state
+`decomp/f1-combat-trigger`. HEAD/branch/clean state
 were verified before edits. Worker writes are limited to:
 
 - `src/PC/game_mp/g_combat_mp.c`
@@ -87,10 +86,10 @@ Exact final commands:
 ```sh
 OUT="$HOME/Library/Application Support/CoD2-native-decomp/F1-combat-trigger.noindex"
 taskpolicy -b nice -n 19 python3 tests/lp64/game/f1_damage.py \
-  --compile-db /Users/stix/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
+  --compile-db ~/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
   --output "$OUT/green-stock"
 taskpolicy -b nice -n 19 python3 tests/lp64/game/f1_damage.py \
-  --compile-db /Users/stix/Projects/cod2-native-wt/decomp-f1-script/build-macos-codx/compile_commands.engine.json \
+  --compile-db ~/Projects/cod2-native-wt/decomp-f1-script/build-macos-codx/compile_commands.engine.json \
   --output "$OUT/green-codx"
 ```
 

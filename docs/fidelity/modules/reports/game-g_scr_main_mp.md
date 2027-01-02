@@ -79,5 +79,4 @@ can still hide a similar slip. A search of this file for other NULL or world-ent
 no further case. The review also noted that the first `table` test covered few rows; it now covers
 every name, but not every handler.
 
-Private evidence:
-`/Users/stix/Library/Application Support/CoD2-native-decomp/g-scr-main-20261104.noindex/`.
+The supporting records are private.

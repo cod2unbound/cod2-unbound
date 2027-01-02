@@ -20,7 +20,7 @@ The arm64 Release `cod2_macos_ded` target compiled with two low-priority jobs. B
 
 Six Linux-only interfaces remain unchecked: `Huff_Compress`, `Huff_Decompress`, `Huff_Receive`, `Huff_getBit`, `Huff_putBit` and `Huff_transmit`. There is no native body or call and no matching Mac text symbol. The fixed-tree offset paths were compared, but an exact Mac identity for these unused standalone interfaces was not established.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-msg.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 
@@ -40,7 +40,7 @@ All six entries remain unchecked. No production defect was established, and no s
 
 Stock and CoD2x Release objects for both translation units compiled from their configured client commands. Existing message and transport fixtures and the four existing message/Huffman regression inputs passed in both configurations under low-priority execution with at most two build jobs. These checks exercise the existing codecs, not the absent standalone interfaces. No tests, cases or assertions were added; no full CI or replay ran. Source is byte-identical to base 3e8413bc3d8bdf66d088a2c706a31b69195d29c0, so legacy/OFF diagnostics and line expansions are unchanged.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-message-remaining.noindex/`.
+The supporting records are private.
 
 
 ## Original standalone operations

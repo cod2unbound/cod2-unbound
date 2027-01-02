@@ -8,7 +8,7 @@ Updated 2026-11-05.
 
 The arm64 Release dedicated target built successfully. Since that target excludes these client functions, the actual production `ui_atoms.c` translation unit was separately compiled with the configured client flags, with no warnings. No UI execution or replay was run and no tests were added. Windows comparison was unnecessary: the Mac rendering behavior is not a visible platform-specific difference.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-ui-support.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

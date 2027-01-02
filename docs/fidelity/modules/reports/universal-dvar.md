@@ -29,7 +29,7 @@ The arm64 Release `cod2_macos_ded` target compiled with `taskpolicy -b nice -n 1
 
 The corrected color, getter and load paths were compiled and reviewed but not exercised. The legacy OFF preprocessed bodies match the assigned base in all five OFF configurations; neither changed source uses `__LINE__`. No platform-specific behavior requiring a Windows decision was found.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-universal-dvar.noindex/`.
+The supporting records are private.
 
 ## Routed identities
 

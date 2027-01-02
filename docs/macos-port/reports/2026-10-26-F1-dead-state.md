@@ -54,7 +54,7 @@ assets and make no network requests.
 Commands, with fresh external output directories:
 
 ```sh
-base=/Users/stix/.codex/worktrees/metal-u1-integration/cod2-native
+base=~/.codex/worktrees/metal-u1-integration/cod2-native
 out="$HOME/Library/Application Support/CoD2-native-decomp/F1-dead-state.noindex"
 for mode in stock codx; do
     build=build-macos

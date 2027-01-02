@@ -1,8 +1,7 @@
 # WS76 — CoD2x local GSC identity and player methods
 
 2026-10-07. Base `754faec61bd728bd0c96ddee003f87792eb10ba0`, branch
-`codex/cod2x-script-identity`. Read-only reference
-`/Users/stix/Projects/cod2-native-refs/CoD2x`, pinned
+`codex/cod2x-script-identity`. Read-only reference, pinned
 `d8c54695a5239ac99d1dfe96212b809b1a54bfee` (1.4.6.8).
 This implements the bounded local-method contract identified by WS69. StopGameType,
 masters, UDP limiting, 0.3, Config Studio and Metal are separate work.
@@ -163,7 +162,7 @@ From this worker tree, reproduce the normal CoD2x fixture with:
 
 ```sh
 taskpolicy -b nice -n 19 python3 tests/lp64/script/identity_methods.py \
-  --compile-db /Users/stix/.codex/worktrees/protocol-fidelity/cod2-native/build-macos-codx/compile_commands.engine.json \
+  --compile-db ~/.codex/worktrees/protocol-fidelity/cod2-native/build-macos-codx/compile_commands.engine.json \
   --output /tmp/ws76-reproduce
 ```
 

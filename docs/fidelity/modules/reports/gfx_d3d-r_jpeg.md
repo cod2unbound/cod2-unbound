@@ -12,7 +12,7 @@ The native provider continues to own JPEG codec memory, malformed-input/dimensio
 
 The arm64 Release integration object compiles. The existing native JPEG provider fixture passes under ASan/UBSan: encode, RGB roundtrip, maximum-dimension rejection and invalid input. That fixture calls the provider directly and does not exercise the corrected engine allocator or screenshot/raw-image commands. Bundled codec helpers are not compiled in the selected Apple path. No new tests were written.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-images.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 14 verification
 

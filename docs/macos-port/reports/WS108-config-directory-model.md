@@ -1,7 +1,6 @@
 # WS108 — Config Studio I2 models and directory preparation
 
-2026-10-09. Branch `codex/config-directory-i2`, worktree
-`/Users/stix/Projects/cod2-native-wt/config-directory-i2`, base `e0f49b2`.
+2026-10-09. Branch `codex/config-directory-i2`, base `e0f49b2`.
 Model layer only: no SwiftUI views, presentation, gameplay, renderer, engine
 source or build-list changes. Nothing published, pushed, tagged, released,
 merged or rewritten. No player corpus or licensed data was read.

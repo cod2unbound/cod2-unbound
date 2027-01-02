@@ -116,10 +116,10 @@ no native instructions or test assertions changed.
 
 ```sh
 taskpolicy -b nice -n 19 python3 tests/platform/run_fx_primitives.py \
-  --compile-db /Users/stix/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
+  --compile-db ~/Projects/cod2-native-wt/decomp-f1-script/build-macos/compile_commands.engine.json \
   --output "$HOME/Library/Application Support/CoD2-native-decomp/F1-fx-emitter.noindex/green-update-stock"
 taskpolicy -b nice -n 19 python3 tests/platform/run_fx_primitives.py \
-  --compile-db /Users/stix/Projects/cod2-native-wt/decomp-f1-script/build-macos-codx/compile_commands.engine.json \
+  --compile-db ~/Projects/cod2-native-wt/decomp-f1-script/build-macos-codx/compile_commands.engine.json \
   --output "$HOME/Library/Application Support/CoD2-native-decomp/F1-fx-emitter.noindex/green-update-codx"
 git diff --check
 ```

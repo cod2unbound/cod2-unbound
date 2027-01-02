@@ -80,5 +80,4 @@ them. It found one stale `grenades` assertion, now fixed, and a relaxed fixture 
 now restored in that fixture's scenarios. Its remark about the end address of
 `G_BounceMissile` was checked and is wrong: the final 5-byte jump ends at 0x1ca0e2.
 
-Private evidence:
-`/Users/stix/Library/Application Support/CoD2-native-decomp/g-missile-20261104.noindex/`.
+The supporting records are private.

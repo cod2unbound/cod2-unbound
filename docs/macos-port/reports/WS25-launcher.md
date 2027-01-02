@@ -1,7 +1,6 @@
 # WS25 — native SwiftUI launcher
 
 Branch: `port/launcher`. Base: `3ef770ba088808f87805ba748839db2ca53e9dad`.
-Worktree: `/Users/stix/Projects/cod2-native-wt/launcher`.
 Verified on arm64 macOS 27.0.1 with Apple Swift 6.4, using the existing tools.
 
 ## Result and architecture

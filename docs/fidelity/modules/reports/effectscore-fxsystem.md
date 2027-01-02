@@ -28,7 +28,7 @@ The arm64 Release `cod2_macos_ded` target configured and built successfully usin
 
 All five changes are compiled and reviewed, not exercised. No tests, replays, full CI or gameplay sessions were run. Runtime validation belongs to integration. Other native platform paths were not compiled in this unit.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-fx-system.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

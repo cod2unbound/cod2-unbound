@@ -14,7 +14,7 @@ The COpenGL constructor rows at 0x22a0e/0x22b6e remain unchecked. The typed nati
 
 Triage and explicit-range constant checks ran. The three owned Apple arm64 renderer objects and the actual pending COpenGL provider object compile; the dedicated target builds. Five OFF configurations match with actual line-macro expansion. No tests were added or changed, no full CI or replays ran, and the renderer changes were not exercised. Integration and runtime validation remain with the parent worker.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-mac-arrays.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 16 verification
 

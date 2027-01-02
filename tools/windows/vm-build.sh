@@ -40,7 +40,7 @@ bounded() {
 
 guest() {
     require_utm || return
-    bounded "$(($1 + 60))" "/Users/stix/Library/Containers/com.utmapp.UTM/Data/Documents/win11-assets/tools/gx.sh" "$@"
+    bounded "$(($1 + 60))" "$HOME/Library/Containers/com.utmapp.UTM/Data/Documents/win11-assets/tools/gx.sh" "$@"
 }
 
 utm() {

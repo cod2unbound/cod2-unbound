@@ -117,7 +117,7 @@ zero mismatches. `snd.c` has no `__LINE__` diagnostics. No new tests, full CI,
 replays, game, physical audio or runtime initialization were run; the banner
 correction is compiled and reviewed, not exercised.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-sound.noindex/`.
+The supporting records are private.
 
 The 2026-11-05 provenance follow-up configured and built its own arm64 Release
 `cod2_macos_ded` with `taskpolicy -b nice -n 19` and two jobs. The build passed.
@@ -128,8 +128,7 @@ The linked dedicated binary retains `Com_LoadSoundAliases`, `Com_FindSoundAlias`
 symbols, and links no AudioToolbox/CoreAudio framework. These checks establish
 the selected native dependency boundary, not runtime audio or original-name
 recovery. No production source changed or required a new client compile.
-Private follow-up evidence:
-`/Users/stix/Library/Application Support/CoD2-native-decomp/recon-null-sound-provenance.noindex/`.
+The follow-up records are private.
 
 ## Integrated batch verification
 

@@ -30,7 +30,7 @@ The existing cgame layout test passed with assertions enabled, checking 72 anima
 
 All ten source-body comparisons in the five `COD2_X64=OFF` configurations passed. Neither changed production file uses `__LINE__`. No full CI, replays or live client session were run. Graphics loading, the smoke time-zero case and full initialization remain compiled and reviewed, not exercised in a game session. The registration fixture checks final sound storage rather than alias lookup order.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-main.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

@@ -20,7 +20,7 @@ The arm64 Release `cod2_macos_ded` target linked at low priority with two jobs. 
 
 The five inactive preprocessing configurations and actual SDK preprocessing with `COD2_X64` removed have no differences. The changed files' active raw-offset inventory has no new violations, and `git diff --check` passed. No tests, replays or full CI were run. The correction is compiled and reviewed, not exercised. No entries remain unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-network.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

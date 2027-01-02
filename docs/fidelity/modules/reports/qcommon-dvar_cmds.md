@@ -20,7 +20,7 @@ Call/string triage, constant checks, manual branch comparison and jump-table dec
 
 The arm64 Release `cod2_macos_ded` target compiled with two low-priority jobs. `unifdef -UCOD2_X64` and `unifdef -DCOD2_X64=0` both produced byte-identical legacy source against the base revision, and `git diff --check` passed. No new tests, full CI, game execution or replays ran. No assigned entry remains unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-cmd.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

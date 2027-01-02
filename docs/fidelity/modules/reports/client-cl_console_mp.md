@@ -31,7 +31,7 @@ The arm64 Release `cod2_macos_ded` target built successfully under `taskpolicy -
 
 Five port-off preprocessing configurations match base `e785f197d5aa556d383c1cb10aa30ffb4bfd8866` exactly. This file has no `__LINE__` expansions. `git diff --check` passes. No new tests, full CI, replays or runtime rendering/input checks were run. Corrections are compiled and reviewed, not exercised. No assigned row remains unchecked. Invalid pointers, overflowing engine counters and out-of-range color conversions are outside the valid engine contracts claimed equal here.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-console.noindex/`. The 48 private verdicts are in the orchestrator's `client-console.ledger.json`.
+The supporting records are private. The 48 private verdicts are in the orchestrator's `client-console.ledger.json`.
 
 ## Integrated batch verification
 

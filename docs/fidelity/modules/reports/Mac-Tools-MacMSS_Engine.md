@@ -56,7 +56,7 @@ Original acoustic, surround, elevation, Doppler and latency parity remains a
 WS3 replacement limit. Four stream query/seek contracts remain unchecked in
 MacMSS/MacMSS_Stream, as detailed in the linked report.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-mac-audio.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 13 verification
 

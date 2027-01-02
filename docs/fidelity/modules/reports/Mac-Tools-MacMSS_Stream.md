@@ -64,7 +64,7 @@ Original acoustic, surround, elevation, Doppler and latency parity remains a
 WS3 replacement limit. The later stream-clock follow-up above resolves the four query/seek contracts;
 this earlier validation paragraph describes the original platform batch.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-mac-audio.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 13 verification
 

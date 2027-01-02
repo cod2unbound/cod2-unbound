@@ -47,13 +47,12 @@ Its 64 synthetic packets check incoming compatibility, not original PCM parity.
 No assumption about DXMT or a newer Speex release was used to establish the
 original decoder's behavior.
 
-The original-function oracle reads the owned, external Mac 1.3 i386 binary at
-`/Users/stix/Projects/cod2-native-refs/macbin/cod2mp_mac_1.3_i386`, SHA-256
+The original-function oracle reads the owned, external Mac 1.3 i386 binary
+`cod2mp_mac_1.3_i386`, SHA-256
 `15efec53aa25a3bc686745edbb32ad4b565b9e82606e1cc5349c61753a708f12`.
 It executes actual decoder, bitstream and helper instructions under Unicorn
-2.1.4. It uses the original mode data in memory. The task-local environment is
-`/Users/stix/Projects/cod2-native-wt/_agents/research/voice/oracle-venv`; no package
-was installed globally. Capstone 5.0.7 was used for private instruction review
+2.1.4. It uses the original mode data in memory. The test used a private
+virtual environment. No package was installed globally. Capstone 5.0.7 was used for private instruction review
 and is not a fixture dependency.
 
 The oracle models zeroing allocation, bounded arena/free behavior, overlap-safe
@@ -208,8 +207,7 @@ isolates innovation RMS, PLC excitation and the recovery pitch-gain limit with
 the already verified history-fill loop as a control. A new behavioral repair
 needs those function-level observations before widening this patch.
 
-Private reports, archive/source builds and observations are in
-`/Users/stix/Projects/cod2-native-wt/_agents/research/voice/evidence.noindex`.
+The reports, archive and source builds, and observations are private.
 The final report files are `repaired-stock.json`,
 `repaired-stock-sanitized.json` and `repaired-codx-sanitized.json`; original
 output stays private and only aggregate errors appear above. The public fixture

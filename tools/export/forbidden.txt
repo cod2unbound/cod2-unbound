@@ -1,4 +1,28 @@
-# What exported paths and text must not contain. Entries are regular expressions.
+# Checks for tracked text and exported files. Entries are regular expressions.
+
+[tracked home paths]
+# Git extended regex, case insensitive. Check the checkout before excluding docs and packaging.
+/Users/[[:alnum:]_.-]+
+
+[home examples]
+# Full matches against "file: example" for documented placeholders and synthetic redaction inputs.
+docs/server\.md: you
+docs/macos-port/release-0\.4\.4-verification\.md: player
+launcher/Model(?:Setup)?\.swift: player
+tools/release-content-rules\.json: player
+dotnet/CoD2Unbound\.Core/CrashReporting\.cs: bob
+dotnet/CoD2Unbound\.Core\.Tests/.*: (?:bob|player)
+tests/browser/launcher_core_report\.mjs: alice
+tests/browser/player_report_cases\.json: sam
+tests/launcher/(?:ConfigImportTests\.swift|fixtures/core-parity/import\.json): example
+tests/launcher/(?:CoreParityLibrary\.swift|fixtures/core-parity/library\.json): synthetic
+tests/launcher/CoreTests\.swift: (?:a|jane\.doe|sam)
+tests/launcher/HostingTests\.swift: sample
+tests/launcher/ProblemReportTests\.swift: (?:alice|bob)
+tests/launcher/SteamDownloadTests\.swift: (?:player|playerother)
+tests/launcher/UsageDataTests\.swift: private
+tests/matches/last_minute\.c: tellinguser
+tools/tests/test_release_content\.py: (?:example|player|player2)
 
 [names]
 # This project's own names, in exported paths and text.

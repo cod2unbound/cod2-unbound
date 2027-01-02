@@ -14,7 +14,7 @@ The remaining two-pass parser, valid-name filter, failed-precache count adjustme
 
 The binary's four error strings were read directly and the string triage rerun after the change; no string difference remains. Extra Mac parse/copy calls in triage are loop expansion, checked in the full body. A script removed only the newly added `COD2_X64` branches and reproduced the original source bytes exactly. The corrections were compiled and reviewed, not exercised with invalid map entities.
 
-The arm64 Release `cod2_macos_ded` target compiled and linked with `COD2_X64=ON`, using `taskpolicy -b nice -n 19` and two jobs. No new tests, full CI or replays were run. Runtime paths were not exercised. Private disassembly, constant checks and the build log are in `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cm-world.noindex/`.
+The arm64 Release `cod2_macos_ded` target compiled and linked with `COD2_X64=ON`, using `taskpolicy -b nice -n 19` and two jobs. No new tests, full CI or replays were run. Runtime paths were not exercised. The disassembly, constant checks and build log are private.
 
 ## Integrated batch verification
 

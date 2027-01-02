@@ -14,7 +14,7 @@ The five intentional rows describe renderer capability helpers and surface wrapp
 
 The arm64 Release `cod2_macos_ded` target compiled at low priority with two jobs. Changes are compiled and reviewed, not exercised; its dedicated path skips rendering surfaces. No tests or replays were added or run. Preprocessed output with `COD2_X64` undefined is identical to the base source. The non-dedicated renderer branch was read but was not compiled by this target.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-xanim-model.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

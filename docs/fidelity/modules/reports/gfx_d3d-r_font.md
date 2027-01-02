@@ -10,7 +10,7 @@ Preserve the documented WS12 callback ABI adaptations: direct void draw submissi
 
 The arm64 Release object compiles. All six existing font-icon ASan/UBSan cases pass: material, width, height, color, flip and measurement. They exercise parsing, drawing and width accumulation; font duplication and full frontend rendering were not exercised. No new tests were written.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-images.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 14 verification
 

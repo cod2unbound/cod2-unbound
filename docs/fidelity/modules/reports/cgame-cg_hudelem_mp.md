@@ -22,7 +22,7 @@ Both changed engine source objects compile with the arm64 Release flags, and `co
 
 Existing native handling of invalid font indices, missing font handles and null/empty string calls remains defined. Mac can leave font state uninitialized for an invalid font index; that storage behavior was not introduced into native code. The existing native player-name lookup uses the typed `bgs.clientinfo` array and rejects negative indices, matching Mac's unsigned 0–63 bound while avoiding legacy raw offsets. These are specific native storage/interface adaptations, not evidence that malformed font inputs match Mac.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-hud.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

@@ -14,7 +14,7 @@ The Linux-only `Decode`, `Encode` and `MD4Init` entries were checked in their Ma
 
 The arm64 Release `cod2_macos_ded` build completed with exit 0 and compiled this file. The existing `tests/online/md4.c` fixture was inspected but not run. No tests were added or changed, and no full CI or replay was run; the parent owns runtime validation. This reconciliation establishes a source/disassembly comparison, not exercised checksum behavior.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-utils.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

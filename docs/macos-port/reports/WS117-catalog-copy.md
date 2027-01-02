@@ -77,7 +77,7 @@ A further group is developer, debug and engine-internal state (the `r_show*`, `s
 
 ## Verification
 
-Everything ran under `taskpolicy -b nice -n 19`. The source export is `git -C /Users/stix/Projects/cod2-native archive 048ff5e` extracted into a scratch directory (never checked out).
+Everything ran under `taskpolicy -b nice -n 19`. The source export is `git -C ~/Projects/cod2-native archive 048ff5e` extracted into a scratch directory (never checked out).
 
 - **Baseline:** before any edit, regenerating from the untouched `copy.json` reproduced the committed `ConfigCatalog.json` byte for byte (`cmp`).
 - **Per commit:** `python3 tools/catalog/catalog.py generate --source-root <export> --source-revision 048ff5e --copy <snapshot of copy.json> --output <path>` ran twice to distinct paths and the two outputs were `cmp`-identical; the installed resource is that output and equals a faster cached-facts regeneration used while iterating. Then `python3 -m unittest discover -s tools/catalog -v`: **24 tests OK**, and `sh tests/launcher/config_catalog.sh`: **PASS: ConfigCatalog Swift 6 tests (733 settings, 235 commands)**. Both passed for all eleven copy commits.

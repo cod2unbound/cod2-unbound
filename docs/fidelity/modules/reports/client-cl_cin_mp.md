@@ -16,7 +16,7 @@ Apple cinematic playback remains the documented unsupported backend from `WS11-b
 
 No new tests, full CI or replays were run. The arm64 Release dedicated target built; both affected client translation units compiled separately with the configured client flags. Five OFF preprocessing configurations match the base for all dependency files; none contains `__LINE__` expansions. Corrections are compiled and reviewed, not exercised. No rows remain unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-screen.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

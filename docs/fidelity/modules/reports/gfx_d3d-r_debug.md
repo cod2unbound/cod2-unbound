@@ -10,7 +10,7 @@ Native typed allocation sizes were checked: DebugGlobals grows from 84 to 112 by
 
 Verification: r_debug.c compiled with the actual local arm64 Release command. The dedicated target also built at low priority with two jobs. No new tests, full CI or replays were run; debug rendering and allocation/error boundaries were not runtime exercised. The other units' renderer/provider work is not evidence of whole-frame parity.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-commands.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 16 verification
 

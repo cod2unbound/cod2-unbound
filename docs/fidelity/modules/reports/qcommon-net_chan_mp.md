@@ -18,7 +18,7 @@ The retained intentional differences are unsigned port display in CoD2x, dedicat
 
 No shared headers were changed. `unifdef -UCOD2_X64` output is byte-identical to base 98acbdda83af69946e5a87fa94a85e40bf07a580. `cod2_macos_ded` compiled in the worker's arm64 Release build with `taskpolicy -b nice -n 19` and two jobs. The changes are compiled and reviewed, not exercised. No new tests, full CI or replays were run; the client-only profiling branches were not compiled by this dedicated target. Nothing in this module remains unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-net.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

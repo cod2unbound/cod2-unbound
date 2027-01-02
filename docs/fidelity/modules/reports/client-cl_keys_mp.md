@@ -30,7 +30,7 @@ The arm64 Release dedicated build succeeded. Both owned client sources compiled 
 
 The restored dispatcher branches, Ctrl+Left change and nonpositive-width scroll retry were compiled and reviewed but not exercised individually. The UI fixture exercises the existing bypass routing slice, not the complete event dispatcher. Parent integration owns runtime validation.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-input.noindex/`. The complete per-entry verdicts are in the private `client-input.ledger.json` unit ledger.
+The supporting records are private. The complete per-entry verdicts are in the private `client-input.ledger.json` unit ledger.
 
 ## Integrated batch verification
 

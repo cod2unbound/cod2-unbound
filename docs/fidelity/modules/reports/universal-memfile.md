@@ -22,7 +22,7 @@ The string reader already has Mac's unchecked initial byte read: calling it with
 
 The arm64 Release `cod2_macos_ded` target compiled at low priority with two jobs. The existing string-length narrowing warning in `MemFile_WriteCString` remains. No per-fix tests, full CI or replays were run, and no memory-file operations were exercised at runtime. The legacy source is unchanged. No engine zlib wrapper occurs in this assigned module; bundled zlib was not examined.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-universal-memfile.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

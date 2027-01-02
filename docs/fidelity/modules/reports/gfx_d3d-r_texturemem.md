@@ -10,7 +10,7 @@ The native Apple path intentionally uses typed DxGlobals.device and src/platform
 
 The arm64 Release object compiles. The hardware memory query was not exercised. No code or tests changed.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-gfx-images.noindex/`.
+The supporting records are private.
 
 ## Integrated batch 14 verification
 

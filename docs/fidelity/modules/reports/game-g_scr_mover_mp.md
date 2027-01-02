@@ -38,4 +38,4 @@ had passed, so a single `equal` row can still hide a slip. It did not check `g_t
 `Reached_ScriptMover`, `InitScriptMover`, `ScriptEntCmd_RotateVelocity`, `AddIP`, `G_LoadStructs`,
 `SP_worldspawn`, `Scr_GetEnt` or `Scr_GetEntArray`.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/g-batch-20261104.noindex/`.
+The supporting records are private.

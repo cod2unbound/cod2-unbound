@@ -32,7 +32,7 @@ Call/string triage and the constant checker ran for every row. Exact-symbol-entr
 
 All corrections are compiled and reviewed but not exercised in a running client. No new tests, full CI, replays, pushes or shared-header edits were made. Runtime weapon sway, reload transitions, landing/lean/stance motion, notetrack repetition, ammo switching and fallback warnings remain for parent integration validation. No assigned rows remain unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-weapons.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

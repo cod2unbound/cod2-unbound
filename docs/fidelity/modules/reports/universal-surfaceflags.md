@@ -10,7 +10,7 @@ A private script compared all 54 native `infoParms` names and all four integer f
 
 The arm64 Release dedicated-server build passed at low priority with two jobs. Functions were hand-compared and data was checked directly; no runtime surface-name test, full CI or replay was run by this worker. No new tests were written.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-universal-text.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

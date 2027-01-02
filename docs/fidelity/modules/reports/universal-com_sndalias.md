@@ -24,7 +24,7 @@ The arm64 Release `cod2_macos_ded` build passed with two low-priority jobs. Both
 
 No new tests, full CI or replays were run. Corrections are compiled and reviewed, not exercised. Runtime validation belongs to integration.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-universal-sound.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

@@ -2,6 +2,8 @@
 import importlib.util
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import unittest
 
 spec = importlib.util.spec_from_file_location("source_export", Path(__file__).parents[1] / "export/export.py")
@@ -17,6 +19,20 @@ class ExportReview(unittest.TestCase):
         self.assertFalse(export.review_line("src/client.c", line, []))
         self.assertFalse(export.review_line("tests/client.c", line, patterns))
         self.assertFalse(export.review_line("src/client.c", export.without_comments(line), patterns))
+
+    def test_home_paths_in_unexported_text(self):
+        rules = export.sections("forbidden.txt")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", folder], check=True)
+            (root / "docs").mkdir()
+            report = root / "docs/server.md"
+            report.write_text("Use ~/Games or /Users/" + "you/Games.\n")
+            subprocess.run(["git", "-C", folder, "add", "docs/server.md"], check=True)
+            self.assertEqual(list(export.personal_paths(root, rules)), [])
+            report.write_text("Private logs\n/Users/" + "example-person/work\n")
+            self.assertEqual(list(export.personal_paths(root, rules)),
+                             ["docs/server.md:2: personal home path"])
 
     def test_renderer_in_both_profiles(self):
         for path in ("tests/check.py", "src/client.c"):

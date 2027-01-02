@@ -18,7 +18,7 @@ New/delete profile directories remain under writable `fs_homepath` and the curre
 
 The isolated arm64 Release `cod2_macos_ded` build passed with two jobs at low priority. Both changed translation units compiled. The inactive-source guard against 15c8f12 reports zero mismatches in ten legacy configurations; this is a token check, not a byte-identical i386 build. The existing stock profile fixture passed with zero failures; it covers the reviewed profile lifecycle and paths, not the corrected missing-file fallback. No new tests, full CI or replays were run. The corrected missing-file path is compiled and reviewed, not exercised. No assigned entry remains unchecked.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-qcommon-profile.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

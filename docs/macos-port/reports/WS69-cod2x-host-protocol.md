@@ -1,7 +1,6 @@
 # WS69 — CoD2x host protocol, admission and identity
 
-2026-10-07. Native base `8a1cb60`; read-only reference
-`/Users/stix/Projects/cod2-native-refs/CoD2x`, clean pinned HEAD
+2026-10-07. Native base `8a1cb60`; read-only reference, clean pinned HEAD
 `d8c54695a5239ac99d1dfe96212b809b1a54bfee` (1.4.6.8).
 This unit addresses WS56 CR07 current-release contracts. It does not start
 0.3, Config Studio, Metal, match services or platform updater work.

@@ -18,7 +18,7 @@ One storage adaptation is intentional. The shake temporary now starts at zero: M
 
 The arm64 Release client translation unit compiled with stock and CoD2x flags. The dedicated target linked, but excludes this client module. All eight existing HUD fixture groups passed with ASan/UBSan in both stock and CoD2x modes; seven camera and five active-frame groups also passed. The newly restored damage/grenade, compass-independent HUD, chat, crosshair/name, FPS and shake paths were compiled and reviewed, not exercised. No new tests, full CI or replays were run. All five inactive source configurations match the baseline, and this source contains no `__LINE__` expansions.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-view.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

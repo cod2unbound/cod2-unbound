@@ -28,7 +28,7 @@ History and `UI_OwnerDraw` were checked before changing fixture expectations: th
 
 Existing native validation around absent snapshots, invalid client indices, missing fonts/materials and weapon metadata is retained where present. It defines storage/interface behavior outside the normal valid engine contracts rather than reproducing invalid Mac memory accesses. Existing CoD2x compass visibility/offset controls remain intentional product extensions.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-cgame-hud.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

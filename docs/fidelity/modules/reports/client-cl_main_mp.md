@@ -30,7 +30,7 @@ The changed client object compiles in stock and CoD2x arm64 Release configuratio
 
 `CL_SyncGpu` and `CL_RunOncePerClientFrame` remain unchecked. Mac 0x14a726 obtains an integer cycle budget, polls a GPU fence with elapsed-tick limits and sleeps between polls. Native `refexport_t.SyncGpu` and `RB_AdaptiveGpuSyncWait` return void, and the renderer's `rdtsc_lo` is a zero-returning stub. Restoring that behavior requires the renderer/header/timer owner; no return-value cast or invented timing contract was introduced. The rest of the frame-timing caller was compared.
 
-The complete 96-entry private ledger is `client-main.ledger.json` in the reconciliation unit directory. Private evidence and the renderer dependency manifest are under `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-main.noindex/`.
+The complete 96-entry private ledger is `client-main.ledger.json` in the reconciliation unit directory. The supporting records and renderer dependency manifest are private.
 
 ## Existing fixture preflight
 

@@ -117,8 +117,7 @@ or unsupported-stride change is justified here; that part of FA12 remains open.
 
 ## Validation and reproducibility
 
-Local evidence directory:
-`/Users/stix/Library/Application Support/CoD2-native-ws75/qa.noindex/water`.
+The supporting files are private.
 Actual engine databases came from the parent's `build-macos` and
 `build-macos-codx` directories in the protocol-fidelity checkout. Scoped audit
 databases contain the three changed translation units plus unchanged `r_init.c`,
@@ -153,11 +152,11 @@ Reproduce the new fixtures from the checkout containing this report:
 
 ```sh
 taskpolicy -b nice -n 19 python3 tests/lp64/renderer/run_water.py \
-  --compile-commands /Users/stix/.codex/worktrees/protocol-fidelity/cod2-native/build-macos/compile_commands.engine.json
+  --compile-commands ~/.codex/worktrees/protocol-fidelity/cod2-native/build-macos/compile_commands.engine.json
 taskpolicy -b nice -n 19 python3 tests/lp64/renderer/run_water.py \
-  --compile-commands /Users/stix/.codex/worktrees/protocol-fidelity/cod2-native/build-macos-codx/compile_commands.engine.json
+  --compile-commands ~/.codex/worktrees/protocol-fidelity/cod2-native/build-macos-codx/compile_commands.engine.json
 taskpolicy -b nice -n 19 python3 tests/lp64/renderer/run_water.py \
-  --compile-commands /Users/stix/.codex/worktrees/protocol-fidelity/cod2-native/build-macos/compile_commands.engine.json \
+  --compile-commands ~/.codex/worktrees/protocol-fidelity/cod2-native/build-macos/compile_commands.engine.json \
   --baseline 0f07adc
 ```
 

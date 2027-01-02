@@ -26,7 +26,7 @@ The arm64 Release `cod2_macos_ded` target compiled and linked with two jobs at l
 
 The five legacy-off guard configurations pass. Actual SDK preprocessing with `COD2_X64` removed is byte-equal to the base, including actual `__LINE__` expansions. `git diff --check` passes. No tests were added or changed, and no full CI, replay, live browser, rcon send or HTTP transfer was run. The positive `pb` value, rcon byte count and every corrected master edge decision were compiled and reviewed without targeted runtime coverage. The parent owns integration and runtime validation.
 
-Private evidence: `/Users/stix/Library/Application Support/CoD2-native-decomp/recon-client-platform.noindex/`.
+The supporting records are private.
 
 ## Integrated batch verification
 

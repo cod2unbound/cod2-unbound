@@ -97,8 +97,7 @@ passes scoped ABI audits in both modes. Both source-specific legacy checks pass
 all ten inactive configurations against `a94ecc4`; no i386 binary identity claim
 is made. No public signatures or layouts changed.
 
-Machine-local evidence:
-`/Users/stix/Library/Application Support/CoD2-native-decomp/g-client-20261103.noindex/`.
+The supporting records are private.
 Baseline and fixed fixture logs, build/ABI results, review receipt and native replay
 comparisons are retained there. Original-server evidence remains unchanged.
 

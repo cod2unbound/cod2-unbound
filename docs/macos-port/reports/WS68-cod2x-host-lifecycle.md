@@ -2,9 +2,8 @@
 
 2026-10-07. Clean starting HEAD
 `8a1cb60910d295b6ab0934b3c2478af70c5666d0`, branch
-`codex/cod2x-host-lifecycle`, isolated tree
-`/Users/stix/.codex/worktrees/cod2x-client-fixes/cod2-native`.
-Read-only reference: `/Users/stix/Projects/cod2-native-refs/CoD2x`, verified
+`codex/cod2x-host-lifecycle`.
+Read-only CoD2x reference, verified
 pin `d8c54695a5239ac99d1dfe96212b809b1a54bfee`, version 1.4.6.8.
 Repository CONTRIBUTING instructions and WS56 were read. No third-party
 implementation was copied. No game, benchmark, proprietary input, installation,
@@ -81,10 +80,9 @@ production behavior requires positive native and CoD2x gates. Protocol remains
 
 ## Verification receipt
 
-Private outputs are under
-`/Users/stix/Library/Application Support/CoD2-native/ws68-*`.
+The supporting files are private.
 The actual engine databases were read from
-`/Users/stix/Projects/cod2-native/build-macos/compile_commands.json` and
+`build-macos/compile_commands.json` and
 `build-macos-codx/compile_commands.json`; their paths were remapped to the owned
 tree. Compilation and fixtures ran with `taskpolicy -b nice -n 19`.
 

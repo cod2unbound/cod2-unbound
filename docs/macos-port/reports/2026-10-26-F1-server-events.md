@@ -66,7 +66,7 @@ After the repair all ten groups pass in both stock and CoD2x with ASan/UBSan.
 Commands from this worktree (the runner rebases database source paths):
 
 ```sh
-integration=/Users/stix/.codex/worktrees/metal-u1-integration/cod2-native
+integration=~/.codex/worktrees/metal-u1-integration/cod2-native
 evidence="$HOME/Library/Application Support/CoD2-native-decomp/F1-server-events.noindex"
 for mode in stock codx; do
   build=build-macos
