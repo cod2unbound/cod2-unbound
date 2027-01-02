@@ -43,7 +43,10 @@ current and previous generations separately from multiplayer. The native
 reader checks the format version, content identity and checksum and replays
 the input before accepting a checkpoint. Return to the same origin, including
 the port, for Continue. Use a dedicated test profile. Clearing its site data
-also removes progress.
+also removes progress and window options. Controls, sound, subtitles and
+Battle detail carry over between stages. Reduced Battle detail uses the
+installed game’s configuration table. Changing the option leaves the current
+checkpoint untouched and takes effect on a fresh mission.
 
 The [single-stage viewer](README.md) is a separate geometry diagnostic.
 It cannot validate this client's materials, actors, sound or progression.
