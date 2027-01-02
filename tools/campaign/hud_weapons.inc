@@ -36,7 +36,7 @@ static void HudAim(const SpMission *m, int mounted)
     int trace = !(hud.tick%20) && getenv("COD2_CAMPAIGN_TRACE");
     if (center && *center && def->iReticleCenterSize > 0) {
         float w = def->iReticleCenterSize*scale;
-        re.DrawStretchPic(x-w*.5f,y-w*.5f,w,w,0,0,1,1,light,CL_RegisterMaterial(center,7));
+        re.DrawStretchPic(x-w*.5f,y-w*.5f,w,w,0,0,1,1,light,SpHudMaterial(center,7));
         if (trace) fprintf(stderr,"AimHUD %u center %s size %.2f\n",hud.tick,center,w);
     }
     if (!side || !*side || def->iReticleSideSize <= 0) return;
@@ -51,7 +51,7 @@ static void HudAim(const SpMission *m, int mounted)
     float radius = fmaxf(def->iReticleMinOfs,gap)*sy + size*(.5f-def->fHipReticleSidePos);
     const float color[4] = {1,1,1,1-fraction};
     const int dx[] = {0,1,0,-1}, dy[] = {-1,0,1,0};
-    MaterialHandle material = CL_RegisterMaterial(side,7);
+    MaterialHandle material = SpHudMaterial(side,7);
     /* Match CG_DrawCrosshair's eighth-tile correction when the same
        asymmetric image is rotated for the other three arms. */
     for (int i = 0; i < 4; ++i) {
@@ -97,7 +97,7 @@ static void HudEquipment(const itemDef_t *item, rectDef_t r, const SpMission *m)
         break;
     case 100: case 101: {
         const char *name = def->szHudIcon;
-        HudPicture(item,r,name && *name ? CL_RegisterMaterial(name,7) : item->window.background,0,alpha);
+        HudPicture(item,r,name && *name ? SpHudMaterial(name,7) : item->window.background,0,alpha);
         break;
     }
     case 102: case 103:

@@ -1,7 +1,6 @@
 #include "probe.h"
-#include "live.h"
+#include "overlay.h"
 
-extern MaterialHandle CL_RegisterMaterial(const char *, int);
 extern void CL_AddPolyToScene(MaterialHandle, unsigned short, unsigned short, const GfxWorldVertex *);
 
 /* Extrude a camera-facing ribbon in world space so walls occlude it. */
@@ -33,6 +32,6 @@ void CallsDrawTracers(const SpPresentation *ui, unsigned tick, const refdef_t *c
             v[j].texCoord[0] = j < 2;
             v[j].texCoord[1] = positive;
         }
-        CL_AddPolyToScene(CL_RegisterMaterial("gfx/misc/tracer",6),0x1f,4,v);
+        CL_AddPolyToScene(SpHudMaterial("gfx/misc/tracer",6),0x1f,4,v);
     }
 }
