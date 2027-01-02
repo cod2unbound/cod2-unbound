@@ -106,10 +106,7 @@ float VehicleRoadOffset(Fleet *f, const Vehicle *v)
 static float Road(Fleet *f, const Vehicle *v)
 {
     if (!v || v->grounded || v->parkedBelowNode || v->wreck || !f->line) return 0;
-    /* A mounted gunner owns the turret while the chassis stays on its
-       scripted route, including the stationary ends of the crossing. */
-    if (v->wakeHeight) return VehicleRoadOffset(f,v);
-    if (v->owner.generation) return 0;
+    if (v->wakeHeight || v->owner.generation) return 0;
     if (strcmp(v->def->kind,"tank") && (!v->distance || strcmp(v->def->kind,"4_wheel"))) return 0;
     return VehicleRoadOffset(f,v);
 }
@@ -228,9 +225,7 @@ int Ride(Fleet *f, SpId who, SpId base, const char *tag, int snap, int absolute)
         else for (int k = 0; k < 3; ++k)
             r->local[j] += rider->relative[k]*axes[j][k];
     }
-    Vehicle *vehicle = FleetFind(f,base);
-    SpPose seat = vehicle && vehicle->wakeHeight ? VehicleBody(f,base) : parent->pose;
-    LocalPoint(&seat,r->local,rider->pose.origin);
+    LocalPoint(&parent->pose,r->local,rider->pose.origin);
     return SpLink(h,who,base);
 }
 
@@ -245,8 +240,7 @@ int LeaveRide(Fleet *f, SpId who, int place)
     if (parent && place) {
         const float *out = VehicleTag(f,base,"tag_detach");
         float point[3];
-        SpPose seat = v && v->wakeHeight ? VehicleBody(f,base) : parent->pose;
-        LocalPoint(&seat,out ? out : (float[3]){0,-100,0},point);
+        LocalPoint(&parent->pose,out ? out : (float[3]){0,-100,0},point);
         if (f->line && f->line(f->world,e->pose.origin,point,base).fraction < 1) return 0;
         memcpy(e->pose.origin,point,sizeof(point));
     }

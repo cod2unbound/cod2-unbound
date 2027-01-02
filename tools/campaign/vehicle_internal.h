@@ -30,6 +30,7 @@ typedef struct {
     float impulse[3];
     int wreck, tracked, burning, fullHealth, compass, silent;
     SpId owner;
+    float routeHeight; /* Authored path height above the physical hull. */
     float wakeHeight; /* Derived from the model at spawn, not journal state. */
     char label[160];
     unsigned nameLength; /* Rebuilt by setvehiclelookattext on replay. */
@@ -98,6 +99,7 @@ Vehicle *FleetAdd(Fleet *, SpId);
 Waypoint *FleetPoint(Fleet *, SpId);
 Vehicle *FleetFind(Fleet *, SpId);
 int RouteAttach(Fleet *, Vehicle *, SpId);
+void VehiclePlace(Fleet *, Vehicle *);
 int RouteStep(Fleet *, Vehicle *);
 float Approach(float, float, float);
 float TurnToward(float, float, float);

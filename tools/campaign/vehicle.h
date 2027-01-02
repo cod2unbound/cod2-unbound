@@ -44,6 +44,7 @@ int VehicleDefinition(const char *);
 void VehicleReady(SpMission *, SpLineTrace, const SpPair *, const float (*)[4][3], unsigned);
 void VehicleLink(SpId, SpId, const char *);
 void VehicleSpawn(SpId);
+void VehicleRelocated(SpId);
 void VehicleAttach(SpId, SpId);
 int VehicleSpeed(SpId, float *);
 int VehicleField(SpId, const char *, int);

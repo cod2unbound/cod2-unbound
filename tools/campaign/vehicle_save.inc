@@ -39,6 +39,7 @@ void SpCaptureVehicles(SpBuffer *out)
     for (unsigned i = 0; i < f->count; ++i) {
         const Vehicle *v = f->bySlot[f->slots[i]];
         SpFields(out,v,vehicleFields,NULL);
+        if (v->wakeHeight) SpWords(out,&v->routeHeight,1);
         SpString(out,v->def->name);
     }
     SpNumber(out,f->riderCount);

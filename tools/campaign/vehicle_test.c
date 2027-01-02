@@ -936,6 +936,14 @@ static SpRayHit RiverBed(SpWorld *w, const float *from, const float *to, SpId ig
     return (SpRayHit){.fraction=(from[2]-z)/(from[2]-to[2]),.normal={0,0,slope}};
 }
 
+static int BankContact(SpWorld *w, SpId id, unsigned hull, const float *from, const float *to)
+{
+    assert(id.slot == 1 && from[0] == 600 && to[0] == 800);
+    assert(fabsf(from[2]-6) < .001f && fabsf(to[2]-6) < .001f);
+    assert(!memcmp(w->host->entities[id.slot].pose.origin,from,sizeof(vec3_t)));
+    return 1;
+}
+
 static void Crossing(void)
 {
     SpHost h = {0};
@@ -944,7 +952,8 @@ static void Crossing(void)
     Fleet f;
     const char map[] =
         "{\"classname\" \"script_vehicle\" \"origin\" \"0 0 258\" \"model\" \"demo\" \"vehicletype\" \"carrier\"}"
-        "{\"classname\" \"actor_ally_demo\"}";
+        "{\"classname\" \"actor_ally_demo\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"bank\" \"origin\" \"800 0 258\"}";
     const VehicleDef def = {.kind="4_wheel",.name="carrier",.weapon="main",.left=60,.traverse=60};
     assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
     assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,&def,1));
@@ -958,6 +967,7 @@ static void Crossing(void)
     Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
     assert(v);
     v->wakeHeight = 44;
+    VehiclePlace(&f,v);
     SpId player = h.entities[0].pose.id;
     assert(VehicleUse(&f,v,player,1));
     assert(Ride(&f,h.entities[2].pose.id,v->id,"tag_guy1",1,0));
@@ -969,10 +979,13 @@ static void Crossing(void)
         float z = expected[step], muzzle[3];
         h.entities[1].pose.origin[0] = 200*step;
         ++h.state.tick;
+        assert(RouteStep(&f,v));
         RidersStep(&f);
         assert(PlayerGun(&f,g));
         GunMuzzle(&f,g,muzzle);
-        assert(h.entities[1].pose.origin[2] == 258);
+        /* Scripts copy the entity origin when spawning sinking pieces. */
+        assert(fabsf(h.entities[1].pose.origin[2]-z) < .001f);
+        assert(v->routeHeight == 258);
         assert(fabsf(VehicleBody(&f,v->id).origin[2]-z) < .001f);
         assert(fabsf(h.state.eye[2]-z-116) < .001f);
         assert(fabsf(h.state.eye[0]-(200*step-14)) < .001f);
@@ -1008,6 +1021,17 @@ static void Crossing(void)
     assert(fabsf(f.input.yaw-18) < .001f);
     assert(LeaveRide(&f,player,0));
     assert(fabsf(VehicleBody(&f,v->id).origin[2]-6) < .001f);
+    /* Sweep the actual hull across trigger volumes, charging only
+       the distance between waypoints, even high above the bank. */
+    assert(RouteAttach(&f,v,h.entities[3].pose.id));
+    f.contacts = BankContact;
+    v->running = 1;
+    v->override = 250;
+    assert(RouteStep(&f,v) && !v->running && v->distance == 200);
+    assert(v->routeHeight == 258 && fabsf(h.entities[1].pose.origin[2]-6) < .001f);
+    assert(SpHurt(&w,v->id,2000));
+    h.entities[1].visible = 0; /* The script substituted a sinking model. */
+    assert(DamageStep(&f,v) && v->wreck && !h.entities[1].visible);
     SpEnd(&h);
 }
 

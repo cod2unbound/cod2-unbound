@@ -128,10 +128,50 @@ static void Moving(const char *scenario)
     SpMissionFinish();
 }
 
+static SpRayHit Clear(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    return (SpRayHit){.fraction=1};
+}
+
+static SpRayHit Lake(SpWorld *w, const float *from, const float *to, SpId ignore, int mask)
+{
+    if (mask != 0x20 || from[2] <= 10 || to[2] >= 10)
+        return (SpRayHit){.fraction=1};
+    return (SpRayHit){.fraction=(from[2]-10)/(from[2]-to[2]),.normal={0,0,1}};
+}
+
+static void Landing(void)
+{
+    SpSetLineTrace(Clear);
+    SpSetMaskedLine(Lake);
+    SpMission *m = SpMissionStart("maps/demo",NULL);
+    assert(m && !m->stop);
+    SpHost *h = m->world->host;
+    SpEntity *live = h->entities+2;
+    /* The first marker is directly above the launch. The next one
+       is 100 units ahead. At 10 mph each tick covers 8.8 units. */
+    for (int tick = 1; tick <= 26; ++tick) {
+        assert(SpAdvance(h,SP_TICK_MS,SpMissionTick,NULL,NULL) && !m->stop);
+        assert(fabsf(live->pose.origin[2]+34) < .001f);
+        if (tick <= 12) assert(!live->pose.origin[0]);
+        if (tick == 13) assert(fabsf(live->pose.origin[0]-4.4f) < .01f);
+        if (tick == 24) {
+            assert(live->pose.origin[0] == 100);
+            assert(SpHurt(m->world,live->pose.id,2000));
+        }
+    }
+    assert(m->world->bodies[2].dead && !live->visible);
+    SpEntity *copy = h->entities+5;
+    assert(h->count > 5 && copy->visible);
+    assert(copy->pose.origin[0] == 100 && fabsf(copy->pose.origin[2]+34) < .001f);
+    SpMissionFinish();
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2) {
-        Moving(argv[1]);
+        if (!strcmp(argv[1],"landing")) Landing();
+        else Moving(argv[1]);
         return 0;
     }
     Crossings();

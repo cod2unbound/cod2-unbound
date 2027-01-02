@@ -269,11 +269,32 @@ static void RoundTurn(Fleet *f, Vehicle *v, const Waypoint *p, float *goal)
     goal[1] = b[1];
 }
 
+/* Only the route integrator needs the height of the authored marker.
+   Publish the hull itself for script origins, tags, sound and damage,
+   including the tick on which a script replaces it with a wreck. */
+void VehiclePlace(Fleet *f, Vehicle *v)
+{
+    if (!v || !v->wakeHeight || v->wreck || !f->line) return;
+    SpPose *pose = &f->world->host->entities[v->id.slot].pose;
+    v->routeHeight = pose->origin[2];
+    pose->origin[2] += VehicleRoadOffset(f,v);
+}
+
 int RouteStep(Fleet *f, Vehicle *v)
 {
     SpHost *h = f->world->host;
     SpEntity *e = SpResolve(h,v->id);
-    if (!e || !v->running || v->wreck || v->tracked) return 1;
+    if (!e || v->wreck) return 1;
+    float course[3], *o = e->pose.origin;
+    int floating = v->wakeHeight && f->line;
+    if (floating) {
+        /* A ramp can move or disappear underneath a stationary hull. */
+        memcpy(course,o,sizeof(course));
+        course[2] = v->routeHeight;
+        o[2] = course[2]+VehicleRoadAt(f,v,course);
+        o = course;
+    }
+    if (!v->running || v->tracked) return 1;
     float goal = v->override >= 0 ? v->override : v->cruise;
     /* A slower waypoint is a speed to reach at the marker. Starting
        to brake only after crossing can carry a vehicle through the
@@ -282,7 +303,7 @@ int RouteStep(Fleet *f, Vehicle *v)
     Waypoint *marker = FleetPoint(f,v->node);
     if (v->override < 0 && v->rate > 0 && marker && marker->speed > 0 && marker->speed < goal) {
         const float *to = h->entities[marker->id.slot].pose.origin;
-        const float *from = e->pose.origin;
+        const float *from = o;
         float length = hypotf(hypotf(to[0]-from[0],to[1]-from[1]),to[2]-from[2]);
         /* Reserve this tick's travel at the new speed before braking
            over the remaining distance. Never drop below the marker. */
@@ -306,7 +327,7 @@ int RouteStep(Fleet *f, Vehicle *v)
         SpPose waypoint = h->entities[p->id.slot].pose;
         RoundTurn(f,v,p,waypoint.origin);
         const SpPose *dest = &waypoint;
-        float *o = e->pose.origin, delta[3], to[3];
+        float delta[3], to[3];
         /* Start the authored route at this waypoint. Suspension then
            follows the road, without charging for a vertical journey. */
         if (v->parkedBelowNode) {
@@ -359,8 +380,18 @@ int RouteStep(Fleet *f, Vehicle *v)
             } else if (horizontal > 0) {
                 a[1] = TurnToward(a[1],yaw,step);
             }
-            if (f->contacts && !f->contacts(f->world,v->id,v->hull,o,to)) return 0;
-            memcpy(o,to,sizeof(to));
+            float hull[3], *end = to;
+            if (floating) {
+                memcpy(hull,to,sizeof(hull));
+                hull[2] += VehicleRoadAt(f,v,to);
+                end = hull;
+            }
+            if (f->contacts && !f->contacts(f->world,v->id,v->hull,e->pose.origin,end)) return 0;
+            memcpy(e->pose.origin,end,sizeof(to));
+            if (floating) {
+                memcpy(course,to,sizeof(course));
+                v->routeHeight = course[2];
+            }
             v->distance += travel;
             if (!p->rotate && horizontal > 0) VehicleRouteSlope(f,v,&e->pose);
             budget -= travel;
