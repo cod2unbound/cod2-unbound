@@ -1081,6 +1081,12 @@ Initialize the server skeleton cache before running the first game script
 on each map and restart. A trace against an animated model can request
 bone storage during startup, before the first normal server frame.
 
+## CoD2x HUD settings before a match
+
+With `COD2_CODX_147` enabled, the Interface menu can show and reset Cursor
+Hints and compass size before the first map loads. Both settings start with
+the same defaults and limits that the game uses during a match.
+
 ## Playing a recording from the CoD2x menu
 
 With `COD2_CODX_147` enabled, Play opens the selected recording in the
