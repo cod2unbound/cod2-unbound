@@ -202,6 +202,11 @@ static int CheckLoops(void)
     return 0;
 }
 
+static void Glow(const char *name, float value)
+{
+    printf("Glow %s %.6g\n",name,value);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1],"throw")) return CheckThrow();
@@ -210,6 +215,11 @@ int main(int argc, char **argv)
     SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo",Contact);
     assert(mission && !mission->stop);
+    if (argc == 2 && !strcmp(argv[1],"glow")) {
+        SpApplyGlow(Glow);
+        SpMissionFinish();
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1],"loops")) return CheckLoops();
     if (argc == 2 && !strcmp(argv[1],"failure")) {
         SpHost *host = mission->world->host;
