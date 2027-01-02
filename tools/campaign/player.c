@@ -168,6 +168,10 @@ int SpPlayerCommand(SpPlayer *p, int passenger)
     SpBody *support = SpBodyFor(p->scene,lastSupport);
     if (!seat && support && (support->contents & 0x00800000) && !support->brush)
         Dismount(p,lastSupport,pm.tracemask);
+    /* The linked movement path keeps weapon and stance controls active.
+       Normal movement treats a seat above the ground as free fall and
+       drives the weapon spread to its maximum even at rest. */
+    ps->pm_type = seat && passenger ? 1 : 0;
     pm.oldcmd = p->previous;
     pm.cmd.serverTime = ps->commandTime + SP_TICK_MS;
     pm.cmd.forwardmove = seat ? 0 : p->input.forward;
