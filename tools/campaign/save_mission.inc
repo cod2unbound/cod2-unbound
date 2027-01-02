@@ -1,18 +1,21 @@
 /* Register the private mission tables here so the checkpoint code never
    needs to duplicate the mission layout or export pointers into its arena. */
 #include "save_state.h"
+#include "detail.h"
 static unsigned saveSkill = 1;
 static int saving, outcome;
 static const char *lastRequest, *written, *prepared, *reportedFailure;
 static unsigned failureTick;
 static const unsigned char *profileSettings;
+static const char *battleDetail;
 static const char *destination;
 
-int SpConfigureSave(unsigned skill, const unsigned char *settings)
+int SpConfigureSave(unsigned skill, const unsigned char *settings, const char *detail)
 {
-    if (skill > 3 || host.entities)
+    if (skill > 3 || host.entities || (detail && !SpDetailValid(detail)))
         return 0;
     profileSettings = settings;
+    battleDetail = detail;
     saveSkill = skill;
     saving = 1;
     return 1;
@@ -27,6 +30,9 @@ static void RegisterSkill(void)
     mission.difficulty = names[saveSkill];
     mission.live.display.skill = saveSkill;
     FindSetting("g_gameskill", 1)->value = digits[saveSkill];
+    if (battleDetail)
+        for (int i = 0; i < SP_DETAIL_COUNT; ++i)
+            FindSetting(SpDetailKey(i), 1)->value = battleDetail[i] == '1' ? "1" : "0";
     if (profileSettings) {
         char key[24], value[51];
         for (int i = 0; i < 10; ++i) {

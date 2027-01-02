@@ -238,6 +238,10 @@ def window_options(profile, stage=None):
         with path.open('rb') as stream:
             data = stream.read(513)
         fields = data.decode('ascii').split()
+        reduced = None
+        if len(fields) == 26 and fields[0] == '2' and fields[-1] in ('0', '1'):
+            reduced = fields.pop()
+            fields[0] = '1'
         if (len(data) > 512 or len(fields) != 25 or fields[0] != '1' or
                 fields[4] not in ('0', '1') or
                 not all(re.fullmatch(r'-?[0-9]+(?:[.][0-9]+)?', v) for v in fields[1:4]) or
@@ -266,9 +270,12 @@ def window_options(profile, stage=None):
             os.replace(out.name, profile/'options')
         finally:
             Path(out.name).unlink(missing_ok=True)
-    return dict(COD2_CAMPAIGN_SENSITIVITY=fields[1], COD2_CAMPAIGN_M_PITCH=fields[2],
-                COD2_CAMPAIGN_SND_VOLUME=fields[3], COD2_CAMPAIGN_CG_SUBTITLES=fields[4],
-                COD2_CAMPAIGN_KEYS=' '.join(map(str, keys)))
+    options = dict(COD2_CAMPAIGN_SENSITIVITY=fields[1], COD2_CAMPAIGN_M_PITCH=fields[2],
+                   COD2_CAMPAIGN_SND_VOLUME=fields[3], COD2_CAMPAIGN_CG_SUBTITLES=fields[4],
+                   COD2_CAMPAIGN_KEYS=' '.join(map(str, keys)))
+    if reduced is not None:
+        options['COD2_CAMPAIGN_REDUCED'] = reduced
+    return options
 
 
 def run_client(cmd, home, payload, env, **options):
@@ -490,7 +497,7 @@ def play(stack):
                COD2X_TEST_SERVICE_URL='http://127.0.0.1:9',
                COD2X_TEST_UPDATER_ADDRESS='127.0.0.1:9',
                COD2X_TEST_UPDATER_URL='http://127.0.0.1:9/api/updater/check')
-    for key in ('COD2_CAMPAIGN_KEYS', 'COD2_CAMPAIGN_SLOTS', 'COD2_CAMPAIGN_READ_SLOT',
+    for key in ('COD2_CAMPAIGN_KEYS', 'COD2_CAMPAIGN_REDUCED', 'COD2_CAMPAIGN_SLOTS', 'COD2_CAMPAIGN_READ_SLOT',
                 'COD2_CAMPAIGN_LOAD_ERROR'):
         env.pop(key, None)
     if campaign and slots:

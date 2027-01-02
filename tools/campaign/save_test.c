@@ -1,4 +1,5 @@
-#include "save.h"
+#include "progress.h"
+#include "detail_table.h"
 #include "run_file.h"
 #undef NDEBUG
 #include <assert.h>
@@ -29,8 +30,67 @@ static void Check(unsigned char *p, size_t n, SpResult expected, SpSave *live)
     assert(live->state.data == old && SpWord(old) == 7);
 }
 
+static void BattleTable(void)
+{
+    /* Extra columns may contain commas. The preset columns can move. */
+    char header[1024] = "gpu,comment", row[256] = "\"Radeon 7*\",\"one, two\"";
+    const char pattern[] = "0100001111001";
+    for (int i = SP_DETAIL_COUNT-1; i >= 0; --i) {
+        size_t used = strlen(header);
+        snprintf(header+used,sizeof(header)-used,",%s",SpDetailKey(i));
+        used = strlen(row);
+        snprintf(row+used,sizeof(row)-used,",%c",pattern[i]);
+    }
+    char text[3072], switches[SP_DETAIL_COUNT+1];
+    snprintf(text,sizeof(text),"other,settings\r\n%s\r\n%s\r\n",header,row);
+    assert(SpDetailTable(text,switches) && !strcmp(switches,pattern));
+    snprintf(text,sizeof(text),"%s\n%s\n%s",header,row,row);
+    assert(!SpDetailTable(text,switches));
+    snprintf(text,sizeof(text),"%s,%s\n%s,1",header,SpDetailKey(0),row);
+    assert(!SpDetailTable(text,switches));
+    snprintf(text,sizeof(text),"%s\n%s",header,row);
+    *strstr(text,SpDetailKey(2)) = 'X';
+    assert(!SpDetailTable(text,switches));
+    row[strlen(row)-1] = '2';
+    snprintf(text,sizeof(text),"%s\n%s",header,row);
+    assert(!SpDetailTable(text,switches));
+    row[strlen(row)-1] = 0;
+    snprintf(text,sizeof(text),"%s\n%s\"0",header,row);
+    assert(!SpDetailTable(text,switches)); /* Missing closing quote. */
+}
+
+static void BattleDetail(void)
+{
+    const char first[] = "0100001111001", other[] = "1011110000110";
+    SpSave save = {0};
+    unsigned char base[SP_PROGRESS_BYTES] = {0};
+    SpBytes(&save.progress,base,sizeof(base));
+    assert(SpFreezeDetail(&save,NULL,first) && save.progress.size == sizeof(base));
+    assert(SpFreezeDetail(&save,"1","01") && !SpSavedDetail(&save.progress));
+    save.state.size = 1;
+    assert(SpFreezeDetail(&save,"1",first) && save.progress.size == sizeof(base));
+    save.state.size = 0;
+    assert(SpFreezeDetail(&save,"1",first) && save.progress.size == SP_PROGRESS_MAX);
+    assert(!memcmp(save.progress.data,base,sizeof(base)));
+    save.state.size = 1;
+    assert(SpFreezeDetail(&save,"0",NULL));
+    assert(SpFreezeDetail(&save,"1",other));
+    assert(!strcmp(SpSavedDetail(&save.progress),first));
+    for (size_t i = sizeof(base); i < SP_PROGRESS_MAX; ++i) {
+        unsigned char previous = save.progress.data[i];
+        save.progress.data[i] = 'x';
+        assert(!SpProfileProgress(&save.progress));
+        save.progress.data[i] = previous;
+    }
+    --save.progress.size;
+    assert(!SpProfileProgress(&save.progress));
+    SpClear(&save.progress);
+}
+
 int main(void)
 {
+    BattleTable();
+    BattleDetail();
 #ifdef _WIN32
     char dir[64];
     snprintf(dir, sizeof(dir), "profile-test-%d", _getpid());

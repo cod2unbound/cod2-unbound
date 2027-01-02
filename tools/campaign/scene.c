@@ -430,13 +430,15 @@ static int JournalStart(Journal *j, const char *map)
     if (resume) {
         SpResult r = SpReadSave(resume,0,map,s->content,s);
         if (r == SP_OK && (slot || !profile || s->state.size)) r = SpCheckInputs(s);
-        if (r != SP_OK || s->progress.size != (profile ? SP_PROGRESS_BYTES : 4) || (skill = SpWord(s->progress.data)) > 3) {
+        if (r != SP_OK || (profile ? !SpProfileProgress(&s->progress) : s->progress.size != 4) ||
+            (skill = SpWord(s->progress.data)) > 3) {
             fprintf(stderr,"Cannot resume campaign. %s\n",SpMessage(r == SP_OK ? SP_DAMAGED : r));
             return 0;
         }
     } else SpNumber(&s->progress,skill);
     if (profile && fread(j->settings,1,sizeof(j->settings),stdin) != sizeof(j->settings)) return 0;
-    return SpConfigureSave(skill,profile ? j->settings : NULL);
+    if (profile && !SpFreezeDetail(s,getenv("COD2_CAMPAIGN_REDUCED"),SpBattleTable())) return 0;
+    return SpConfigureSave(skill,profile ? j->settings : NULL,SpSavedDetail(&s->progress));
 }
 
 static void Publish(Journal *j, SpMission *m, SpPlayer *player)

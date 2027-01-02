@@ -27,7 +27,12 @@ static int Apply(char *text, const char *dest, const SpBuffer *data)
         fields[i] = strtok(i ? NULL : text, delim);
         if (!fields[i]) return 0;
     }
-    if (strtok(NULL, delim) || strcmp(fields[0], "1") ||
+    const char *reduced = "0";
+    if (!strcmp(fields[0], "2")) {
+        reduced = strtok(NULL, delim);
+        if (!reduced || (strcmp(reduced, "0") && strcmp(reduced, "1"))) return 0;
+    } else if (strcmp(fields[0], "1")) return 0;
+    if (strtok(NULL, delim) ||
         !Decimal(fields[1], .01, 100) || !Decimal(fields[2], -1, 1) || !Decimal(fields[3], 0, 1) ||
         (strcmp(fields[4], "0") && strcmp(fields[4], "1"))) return 0;
     char keys[100], used[517] = {0};
@@ -44,7 +49,7 @@ static int Apply(char *text, const char *dest, const SpBuffer *data)
     if (dest && !SpWriteLocal(dest, data->data, data->size)) return 0;
     return SpEnv("COD2_CAMPAIGN_SENSITIVITY", fields[1]) && SpEnv("COD2_CAMPAIGN_M_PITCH", fields[2]) &&
            SpEnv("COD2_CAMPAIGN_SND_VOLUME", fields[3]) && SpEnv("COD2_CAMPAIGN_CG_SUBTITLES", fields[4]) &&
-           SpEnv("COD2_CAMPAIGN_KEYS", keys);
+           SpEnv("COD2_CAMPAIGN_KEYS", keys) && SpEnv("COD2_CAMPAIGN_REDUCED", reduced);
 }
 
 int SpOptions(const char *home, const char *run)

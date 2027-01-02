@@ -115,7 +115,7 @@ static int Prepare(void)
         "KEYS", "RECORD", "LOADOUT", "SKIP", "TRAINING", "RESUME", "SESSION", "VEHICLE_CHECK",
         "DRIVE", "ROUTE", "SPARSE", "HEADLESS", "PLAY_ERRORS", "PROTECT_SQUAD", "DRIVE_SEED",
         "TRACE", "VARIABLES", "WAITS", "WALK", "FAILURE_CHOICE", "SHOT_RAY", "SENSITIVITY",
-        "M_PITCH", "SND_VOLUME", "CG_SUBTITLES"
+        "M_PITCH", "SND_VOLUME", "CG_SUBTITLES", "REDUCED"
     };
     for (unsigned i = 0; i < sizeof(clear)/sizeof(*clear); ++i) {
         char name[64];

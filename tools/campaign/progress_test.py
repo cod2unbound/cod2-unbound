@@ -348,6 +348,46 @@ class ProgressTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'damaged'):
             self.call('continue')
 
+    def test_battle_detail_is_frozen_until_restart(self):
+        self.call('select', 'map0_0', 2)
+        script = sweep.script_input({'maps/map0_0.gsc': b"""
+            main() {
+                if (getcvarint("scr_moscow_fx") && !getcvarint("scr_rhine_fast")) {
+                    wait .05;
+                    savegame("reduced");
+                }
+                wait .1;
+                missionsuccess("map0_1", false);
+            }
+        """})
+        def run(route):
+            payload = progress.settings(self.stages, self.call('continue')) + script
+            return save_sweep.lines(save_sweep.worker(BUILD, self.home, 'map0_0', payload,
+                                                      'profile', route, identity=IDENTITY))
+
+        # A fresh Full journal has the same layout as earlier builds.
+        original = self.file.read_bytes()
+        self.assertEqual(struct.unpack_from('<I', original, 92), (52,))
+        self.assertNotIn('saved 1 1', run('.'))
+        settings = bytearray(original[:-4])
+        settings.extend(b'BD10100001111001\0')
+        struct.pack_into('<I', settings, 92, 69)
+        for pos in (156, 159, 172):
+            damaged = settings.copy()
+            damaged[pos] = ord('x')
+            self.file.write_bytes(damaged + struct.pack('<I', zlib.crc32(damaged)))
+            with self.assertRaisesRegex(ValueError, 'damaged'):
+                self.call('continue')
+        self.file.write_bytes(settings + struct.pack('<I', zlib.crc32(settings)))
+        self.assertIn('saved 1 1', run('.'))
+        self.assertEqual(self.file.read_bytes()[156:173], settings[156:173])
+        after = run('...')
+        self.assertIn('restored 1', after)
+        self.assertIn('outcome success map0_1', after)
+        self.call('restart_level')
+        self.assertEqual(self.file.read_bytes(), original)
+        self.assertNotIn('saved 1 1', run('.'))
+
     def test_script_success_after_restart(self):
         self.call('select', 'map0_0', 2)
         script = sweep.script_input({'maps/map0_0.gsc': b"""

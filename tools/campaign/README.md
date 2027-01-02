@@ -275,6 +275,14 @@ switches weapons. Controllers are off. When the window closes normally
 or changes missions the controller saves these settings to
 `window-profile/options`. They are separate from checkpoints.
 
+Under Options, choose **Battle detail** to change the number of distant
+soldiers and the amount of fire and smoke. **Full** is the default.
+**Reduced** uses a preset from your game files. If the preset is missing
+or unreadable, only Full is available. When paused, choose **Keep playing**
+to apply the change on the next mission. Choose **Restart mission** to
+start this mission again with the new setting. A checkpoint keeps the
+setting it was saved with.
+
 Use `--config PATH` to read settings from a local configuration file.
 Its supported values take precedence at launch.
 The client accepts numeric `sensitivity`, `m_pitch`, `m_yaw`, `snd_volume`,
@@ -318,7 +326,7 @@ difficulty, pause and restart panels. It exercises mouse and keyboard
 selection without starting or restarting a mission. Use `--check-profile`
 for a separate disposable profile. It waits for the opening film to finish,
 plays the Moscow check and verifies pause and checkpoint replay. It saves
-a copy through Pause, changes the forward key and subtitles, switches
+a copy through Pause, changes the forward key, subtitles and Battle detail, switches
 difficulty, then restores the copy with those settings in a fresh process.
 It opens credits and checks that restart clears the checkpoint. Use `--check` alone
 for a silent Moscow route. On macOS check the shader log with

@@ -13,7 +13,7 @@ void SpCaptureActors(SpBuffer *, SpCaptureBrushes);
 void SpCaptureArms(SpBuffer *);
 void SpCaptureVehicles(SpBuffer *);
 unsigned SpArchiveThreads(SpBuffer *);
-SP_API int SpConfigureSave(unsigned skill, const unsigned char *settings);
+SP_API int SpConfigureSave(unsigned skill, const unsigned char *settings, const char *detail);
 SP_API int SpMissionOutcome(void);
 SP_API const char *SpMissionDestination(void);
 SP_API const char *SpMissionAward(unsigned);
