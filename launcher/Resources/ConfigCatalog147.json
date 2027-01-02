@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "2b73d01c0ae43dbd5e60bce234ee68fe1cfd6412",
+  "sourceRevision": "445a51d99bacf179a4d96c8e22c308345d12bc29",
   "groups": [
     {
       "id": "aim",
@@ -2280,7 +2280,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 174,
+              "line": 175,
               "mechanism": "Dvar_RegisterString",
               "type": "string",
               "flags": 4097,
@@ -2310,7 +2310,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:174"
+        "src/PC/client_mp/cl_scrn_mp.c:175"
       ],
       "guided": false,
       "control": {
@@ -3380,7 +3380,7 @@
             },
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 170,
+              "line": 171,
               "mechanism": "Dvar_RegisterEnum",
               "type": "enum",
               "flags": 4097,
@@ -3423,7 +3423,7 @@
       "details": "Simple shows frames per second, with the lowest and highest recent values and a figure for how much they vary. Verbose adds counts of triangles drawn and texture memory in use. Time shows milliseconds per frame instead, with the same extra counts. It averages the last 32 frames and is not a benchmark.",
       "sources": [
         "src/PC/cgame_mp/cg_main_mp.c:1096",
-        "src/PC/client_mp/cl_scrn_mp.c:170"
+        "src/PC/client_mp/cl_scrn_mp.c:171"
       ],
       "guided": true,
       "control": {
@@ -3441,7 +3441,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 171,
+              "line": 172,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -3479,7 +3479,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:171"
+        "src/PC/client_mp/cl_scrn_mp.c:172"
       ],
       "guided": false,
       "control": {
@@ -3494,7 +3494,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 172,
+              "line": 173,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -3532,7 +3532,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:172"
+        "src/PC/client_mp/cl_scrn_mp.c:173"
       ],
       "guided": false,
       "control": {
@@ -3547,7 +3547,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 173,
+              "line": 174,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -3585,7 +3585,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:173"
+        "src/PC/client_mp/cl_scrn_mp.c:174"
       ],
       "guided": false,
       "control": {
@@ -3841,7 +3841,7 @@
             },
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 176,
+              "line": 177,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4097,
@@ -3873,7 +3873,7 @@
       "details": "One trace shows how old your newest update is and the other shows your ping, marking updates that were lost. It appears only when you are connected to another player's server. It helps you read your connection and does not fix it.",
       "sources": [
         "src/PC/cgame_mp/cg_main_mp.c:1135",
-        "src/PC/client_mp/cl_scrn_mp.c:176"
+        "src/PC/client_mp/cl_scrn_mp.c:177"
       ],
       "guided": true,
       "control": {
@@ -3892,7 +3892,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 177,
+              "line": 178,
               "mechanism": "Dvar_RegisterBool",
               "type": "bool",
               "flags": 4097,
@@ -3922,7 +3922,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:177"
+        "src/PC/client_mp/cl_scrn_mp.c:178"
       ],
       "guided": false,
       "control": {
@@ -53936,7 +53936,7 @@
           "sites": [
             {
               "path": "src/PC/client_mp/cl_scrn_mp.c",
-              "line": 175,
+              "line": 176,
               "mechanism": "Dvar_RegisterFloat",
               "type": "float",
               "flags": 4097,
@@ -53974,7 +53974,7 @@
       "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
       "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
       "sources": [
-        "src/PC/client_mp/cl_scrn_mp.c:175"
+        "src/PC/client_mp/cl_scrn_mp.c:176"
       ],
       "guided": false,
       "control": {
@@ -62329,6 +62329,48 @@
       }
     },
     {
+      "name": "ui_background_hide",
+      "availability": "registered",
+      "variants": {
+        "cod2x": {
+          "sites": [
+            {
+              "path": "src/PC/ui_mp/ui_cod2x_menu.c",
+              "line": 746,
+              "mechanism": "Dvar_RegisterBool",
+              "type": "bool",
+              "flags": 0,
+              "default": {
+                "status": "literal",
+                "value": false
+              },
+              "name": "ui_background_hide"
+            }
+          ],
+          "flags": 0,
+          "flagNames": [],
+          "flagsDynamic": false,
+          "serverControlled": false,
+          "editable": true
+        }
+      },
+      "cod2x": "added",
+      "origins": [
+        "cod2x"
+      ],
+      "group": "other",
+      "title": "Background hide",
+      "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
+      "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
+      "sources": [
+        "src/PC/ui_mp/ui_cod2x_menu.c:746"
+      ],
+      "guided": false,
+      "control": {
+        "kind": "switch"
+      }
+    },
+    {
       "name": "ui_bigFont",
       "availability": "registered",
       "variants": {
@@ -64996,6 +65038,98 @@
       }
     },
     {
+      "name": "ui_options_previewShown",
+      "availability": "registered",
+      "variants": {
+        "cod2x": {
+          "sites": [
+            {
+              "path": "src/PC/ui_mp/ui_cod2x_menu.c",
+              "line": 748,
+              "mechanism": "Dvar_RegisterString",
+              "type": "string",
+              "flags": 0,
+              "default": {
+                "status": "literal",
+                "value": "0"
+              },
+              "name": "ui_options_previewShown"
+            }
+          ],
+          "flags": 0,
+          "flagNames": [],
+          "flagsDynamic": false,
+          "serverControlled": false,
+          "editable": true
+        }
+      },
+      "cod2x": "added",
+      "origins": [
+        "cod2x"
+      ],
+      "group": "other",
+      "title": "Options preview shown",
+      "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
+      "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
+      "sources": [
+        "src/PC/ui_mp/ui_cod2x_menu.c:748"
+      ],
+      "guided": false,
+      "control": {
+        "kind": "text"
+      }
+    },
+    {
+      "name": "ui_options_showGame",
+      "availability": "registered",
+      "variants": {
+        "cod2x": {
+          "sites": [
+            {
+              "path": "src/PC/ui_mp/ui_cod2x_menu.c",
+              "line": 747,
+              "mechanism": "Dvar_RegisterInt",
+              "type": "int",
+              "flags": 0,
+              "default": {
+                "status": "literal",
+                "value": 0
+              },
+              "minimum": {
+                "status": "literal",
+                "value": 0
+              },
+              "maximum": {
+                "status": "literal",
+                "value": 2
+              },
+              "name": "ui_options_showGame"
+            }
+          ],
+          "flags": 0,
+          "flagNames": [],
+          "flagsDynamic": false,
+          "serverControlled": false,
+          "editable": true
+        }
+      },
+      "cod2x": "added",
+      "origins": [
+        "cod2x"
+      ],
+      "group": "other",
+      "title": "Options show game",
+      "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
+      "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
+      "sources": [
+        "src/PC/ui_mp/ui_cod2x_menu.c:747"
+      ],
+      "guided": false,
+      "control": {
+        "kind": "number"
+      }
+    },
+    {
       "name": "ui_playerProfileAlreadyChosen",
       "availability": "registered",
       "variants": {
@@ -65386,6 +65520,48 @@
       "control": {
         "kind": "number",
         "unit": "ms"
+      }
+    },
+    {
+      "name": "ui_showGame",
+      "availability": "registered",
+      "variants": {
+        "cod2x": {
+          "sites": [
+            {
+              "path": "src/PC/ui_mp/ui_cod2x_menu.c",
+              "line": 745,
+              "mechanism": "Dvar_RegisterBool",
+              "type": "bool",
+              "flags": 0,
+              "default": {
+                "status": "literal",
+                "value": false
+              },
+              "name": "ui_showGame"
+            }
+          ],
+          "flags": 0,
+          "flagNames": [],
+          "flagsDynamic": false,
+          "serverControlled": false,
+          "editable": true
+        }
+      },
+      "cod2x": "added",
+      "origins": [
+        "cod2x"
+      ],
+      "group": "other",
+      "title": "Show game",
+      "summary": "An engine reference setting. See Expert for its registered values and restrictions.",
+      "details": "The source establishes registration metadata. Its effect has not been independently documented here.",
+      "sources": [
+        "src/PC/ui_mp/ui_cod2x_menu.c:745"
+      ],
+      "guided": false,
+      "control": {
+        "kind": "switch"
       }
     },
     {
