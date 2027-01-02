@@ -1,5 +1,5 @@
 'use strict';
-async function startCampaign({files, current, request, check, publish, finished, failed}) {
+async function startCampaign({files, current, options, request, check, publish, finished, failed}) {
   const linked = new Set(), failedShaders = new Set();
   let total = 0, stages = 0;
   const canvas = document.querySelector('canvas');
@@ -14,7 +14,7 @@ async function startCampaign({files, current, request, check, publish, finished,
   await new Promise((resolve, reject) => {
     window.Module = {
       preRun() {
-        Object.assign(Module.ENV, {
+        Object.assign(Module.ENV, options, {
           COD2_CAMPAIGN_HOME:'/run', SP_REQUEST:request,
           COD2X_TEST_SERVICE_URL:'http://127.0.0.1:9',
           COD2X_TEST_UPDATER_ADDRESS:'127.0.0.1:9',
@@ -23,6 +23,8 @@ async function startCampaign({files, current, request, check, publish, finished,
         if (check) {
           if (check.session) Module.ENV.COD2_CAMPAIGN_SESSION = check.session;
           if (check.training) Module.ENV.COD2_CAMPAIGN_TRAINING = check.training;
+          if (check.route) Module.ENV.COD2_CAMPAIGN_ROUTE = check.route;
+          if (check.seed != null) Module.ENV.COD2_CAMPAIGN_DRIVE_SEED = String(check.seed);
           if (check.measure) Module.ENV.SP_DRAW_EVERY_TICK = '1';
           if (check.drive) Module.ENV.COD2_CAMPAIGN_DRIVE = String(check.drive);
         }
@@ -44,7 +46,9 @@ async function startCampaign({files, current, request, check, publish, finished,
           for (const name of failedShaders) output('Missing stage ' + name);
           check.observe?.(Module);
         }
-        finished(code, next);
+        const record = fs.readdir('/run').includes('options')
+          ? fs.readFile('/run/options', {encoding:'utf8'}) : null;
+        finished(code, next, record);
       },
       onExit: code => failed('Campaign exited with code ' + code),
       onAbort: reason => failed(String(reason)),

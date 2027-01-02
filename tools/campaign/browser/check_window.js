@@ -20,21 +20,47 @@
     return lines.join('\n');
   }
   try {
-    expect((await stage('menu', 'done')).includes('Campaign menu checked:'), 'Menu check failed.');
+    const keys = Array.from({length:20}, (_, i) => i + 4).join(' ');
+    const options = '2 3.5 -0.02 0.6 1 ' + keys + ' 1\n';
+    for (const bad of [options + 'extra', options.replace(' 4 ', ' 5 '),
+                       options.replace(' 6 ', ' 41 '), options.replace('0.6', '1.1'),
+                       options.replace('3.5', 'NaN'), options.replace(' 1\n', ' 2\n')]) {
+      expect(!windowOptions(bad), 'Invalid window options accepted.');
+    }
+    const menu = await stage('menu', 'done', {
+      observe: module => module.FS.writeFile('/run/options', options)
+    });
+    expect(menu.includes('Campaign menu checked:'), 'Menu check failed.');
+    expect(!await readProfile(db), 'Changing options created a checkpoint.');
+    expect(await readProfile(db, 'options') === options, 'Menu options lost.');
     await stage('menu', 'continue', {session:'new 1'});
-    const film = await stage('continue', 'continue', {session:'continue'});
+    let settings;
+    const film = await stage('continue', 'continue', {
+      session:'continue', observe: module => { settings = module.ENV; }
+    });
+    expect(settings.COD2_CAMPAIGN_REDUCED === '1' && settings.COD2_CAMPAIGN_KEYS === keys &&
+      settings.COD2_CAMPAIGN_SENSITIVITY === '3.5', 'Options lost on mission change.');
     expect(/Briefing ended at tick \d+, \d+ rendered, next moscow/.test(film), 'No handoff to Moscow.');
     expect(/Mix .* peak 0\.[0-9]*[1-9]/.test(film), 'The film mixer was silent.');
     const opening = await stage('continue', 'done');
     const saves = [...opening.matchAll(/^Checkpoint tick (\d+) saved$/gm)];
     const tick = saves.at(-1)?.[1];
     expect(tick && Number(tick) > 0, 'No saved checkpoint.');
-    await stage('menu', 'continue', {session:'continue'});
+    const checkpoint = await readProfile(db);
+    const header = new TextDecoder().decode(checkpoint.subarray(0, 256));
+    expect(/BD1[01]{13}\0/.test(header), 'Reduced Battle detail missing from checkpoint.');
+    await stage('menu', 'continue', {session:'continue', observe: module => {
+      module.FS.writeFile('/run/options', options.replace(' 1\n', ' 0\n'));
+    }});
+    const unchanged = await readProfile(db);
+    expect(unchanged.length === checkpoint.length && unchanged.every((v, i) => checkpoint[i] === v),
+      'Changing Battle detail rewrote the checkpoint.');
     const resumed = await stage('continue', 'done');
     expect(resumed.includes('Checkpoint tick ' + tick + ' verified') &&
       resumed.includes('Campaign pause and resume checked at tick ' + tick + ' '), 'Continue failed.');
     const before = await readProfile(db);
-    const credits = await stage('credits', 'done', {drive:150});
+    const credits = await stage('credits', 'done', {drive:150, seed:0, route:'0 150 0 0 0 0 .;'});
+    expect(credits.includes('Drive client seed 0'), 'Missing test player seed.');
     const after = await readProfile(db);
     expect(credits.includes('Drive end 150') && before.length === after.length &&
       before.every((v, i) => after[i] === v), 'Credits changed the saved game.');
