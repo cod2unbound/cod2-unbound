@@ -119,6 +119,16 @@ int SpPlayerStep(SpPlayer *p)
     return SpPlayerCommand(p,0);
 }
 
+void SpPlayerFreeze(SpPlayer *p)
+{
+    p->input.forward = p->input.right = p->input.buttons = p->input.use = 0;
+    /* Vehicle motion and setplayerangles can both turn a passenger
+       after the last movement command. Freeze only the player's input. */
+    const float *angles = p->scene->host->entities[0].pose.angles;
+    p->input.yaw = angles[1];
+    p->input.pitch = angles[0];
+}
+
 int SpPlayerCommand(SpPlayer *p, int passenger)
 {
     SpHost *h = p->scene->host;
